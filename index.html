@@ -188,6 +188,10 @@
     background:rgba(30,126,88,.84);
     border-color:rgba(143,240,196,.4);
   }
+  .vbadge.cooldown{
+    background:rgba(180,98,24,.86);
+    border-color:rgba(255,216,158,.45);
+  }
   .vbadge.action{
     pointer-events:auto;
     cursor:pointer;
@@ -412,6 +416,7 @@
           <div class="actionrow">
             <span class="verdict" id="verdict" aria-live="polite"></span>
             <div style="flex:1"></div>
+            <button type="button" class="btn-ghost hidden" id="retrybtn">🔄 重新載入影片</button>
             <button type="button" class="btn-ghost" id="skipbtn">略過</button>
             <button type="button" class="btn-next hidden" id="nextbtn">下一題 ▸</button>
           </div>
@@ -451,6 +456,15 @@
             <option value="unmuted" selected>🔊 影音同步（預設有聲）</option>
             <option value="muted">🔇 純看畫面（預設靜音盲猜）</option>
           </select>
+        </div>
+        <div>
+          <label class="field-label" for="videoPreloadCount">背景預載槽位（防伺服器限流）</label>
+          <select id="videoPreloadCount" style="width:100%" aria-label="背景預載槽位">
+            <option value="1" selected>⚡ 預載 1 題（平衡速度與防 503 推薦）</option>
+            <option value="2">⚡⚡ 預載 2 題（3 槽全開，適合慢速猜題）</option>
+            <option value="0">🛡️ 關閉預載（最不易觸發 503 限流）</option>
+          </select>
+          <div class="field-hint">AnimeThemes 影片伺服器有每 IP 短時間請求上限，快節奏跳題時建議選「預載 1 題」或「關閉預載」。</div>
         </div>
         <div>
           <label class="check"><input type="checkbox" id="ncOnly"> 僅限官方無字幕 (NC)</label>
@@ -857,6 +871,7 @@ const S = {
     opOnly: false,
     videoPlayMode: "random_seek", // "random_seek" | "clip10"
     videoAudioMode: "unmuted",    // "unmuted" | "muted"
+    videoPreloadCount: 1,         // 0 | 1 | 2（3 槽位中最多啟用幾個背景預載槽）
     ncOnly: false,
   },
 };
@@ -938,6 +953,10 @@ function applyUrlQueryToSettings() {
     if (qVaudio === "unmuted" || qVaudio === "muted") {
       el("videoAudioMode").value = qVaudio;
     }
+    const qVpre = sp.get("vpre");
+    if (qVpre === "0" || qVpre === "1" || qVpre === "2") {
+      el("videoPreloadCount").value = qVpre;
+    }
     const qNc = sp.get("nc");
     if (qNc === "1" || qNc === "true") {
       el("ncOnly").checked = true;
@@ -981,6 +1000,7 @@ function buildShareUrl() {
     sp.set("mode", "video");
     sp.set("vplay", el("videoPlayMode").value);
     sp.set("vaudio", el("videoAudioMode").value);
+    if (el("videoPreloadCount").value !== "1") sp.set("vpre", el("videoPreloadCount").value);
     if (el("ncOnly").checked) sp.set("nc", "1");
   }
   sp.set("from", String(f));
@@ -1419,8 +1439,12 @@ const videoSlots = [el("video-a"), el("video-b"), el("video-c")];
 const slotCleanups = [null, null, null];
 const slotState = [null, null, null]; // 僅追蹤背景預載槽位狀態
 let activeVideoIdx = 0;
-let activeVideoRetry = null;          // { token, urls, urlIdx, retries, timer }
+let activeVideoRetry = null;          // { token, urls, urlIdx, retries, timer, countdownTimer }
 let preloadScheduleTimer = null;
+let preloadCooldownUntil = 0;         // 偵測到 503 限流時，全域暫停背景預載直到此時間點
+const FIRST_STANDBY_DELAY_MS = 4500;
+const SECOND_STANDBY_DELAY_MS = 9000;
+const COOLDOWN_AFTER_503_MS = 28000;
 
 const preloadAudio = el("preload-audio");
 let curObjUrl = null;
@@ -1436,10 +1460,31 @@ function getActiveMedia() {
 }
 
 function clearActiveRetry() {
-  if (activeVideoRetry && activeVideoRetry.timer) {
-    clearTimeout(activeVideoRetry.timer);
+  if (activeVideoRetry) {
+    if (activeVideoRetry.timer) clearTimeout(activeVideoRetry.timer);
+    if (activeVideoRetry.countdownTimer) clearInterval(activeVideoRetry.countdownTimer);
   }
   activeVideoRetry = null;
+  const rb = el("retrybtn");
+  if (rb) rb.classList.add("hidden");
+}
+
+function triggerPreloadCooldown(ms = COOLDOWN_AFTER_503_MS) {
+  const until = Date.now() + ms;
+  if (until > preloadCooldownUntil) preloadCooldownUntil = until;
+  if (preloadScheduleTimer) {
+    clearTimeout(preloadScheduleTimer);
+    preloadScheduleTimer = null;
+  }
+  // 僅中止「正在下載中」的背景槽位，把所有伺服器配額讓給目前播放中的主影片；已就緒槽位保留！
+  for (let i = 0; i < slotState.length; i++) {
+    if (i === activeVideoIdx) continue;
+    const st = slotState[i];
+    if (st && !st.ready) {
+      resetVideoSlot(i);
+    }
+  }
+  updatePreloadPill();
 }
 
 function resetVideoSlot(idx) {
@@ -1468,14 +1513,21 @@ function updatePreloadPill() {
     pill.classList.add("hidden");
     return;
   }
+  const maxPre = S.cfg.videoPreloadCount;
   let readyCount = 0;
   for (let i = 0; i < slotState.length; i++) {
     if (i !== activeVideoIdx && slotState[i] && slotState[i].ready && !slotState[i].failed) {
       readyCount++;
     }
   }
-  if (readyCount > 0) {
-    pill.textContent = `⚡ 已預載 ${readyCount}/2 題`;
+  pill.classList.remove("preload-ok", "cooldown");
+  if (readyCount > 0 && maxPre > 0) {
+    pill.textContent = `⚡ 已預載 ${Math.min(readyCount, maxPre)}/${maxPre} 題`;
+    pill.classList.add("preload-ok");
+    pill.classList.remove("hidden");
+  } else if (Date.now() < preloadCooldownUntil && maxPre > 0) {
+    pill.textContent = "🛡️ 伺服器限流保護冷卻中";
+    pill.classList.add("cooldown");
     pill.classList.remove("hidden");
   } else {
     pill.classList.add("hidden");
@@ -1491,29 +1543,42 @@ function prewarmNextTrack() {
   }
 }
 
-/* 節流排程：一次只讓 1 個背景槽位向 v.animethemes.moe 發請求，徹底避開 HTTP 503 並發限流 */
-function schedulePreloadVideos(delayMs = 600) {
+/* 限流保護節流排程：嚴格遵守冷卻時間與槽位上限，避免觸發 v.animethemes.moe Nginx burst=5 503 */
+function schedulePreloadVideos(delayMs = FIRST_STANDBY_DELAY_MS) {
   if (S.cfg.mode !== "video") return;
+  if (S.cfg.videoPreloadCount <= 0) {
+    updatePreloadPill();
+    return;
+  }
+  const cooldownRemain = Math.max(0, preloadCooldownUntil - Date.now());
+  const waitMs = Math.max(delayMs, cooldownRemain);
   if (preloadScheduleTimer) clearTimeout(preloadScheduleTimer);
   preloadScheduleTimer = setTimeout(() => {
     preloadScheduleTimer = null;
     pumpPreloadQueue();
-  }, delayMs);
+  }, waitMs);
+  updatePreloadPill();
 }
 
 function pumpPreloadQueue() {
-  if (S.cfg.mode !== "video" || S.pool.length === 0) {
+  if (S.cfg.mode !== "video" || S.pool.length === 0 || S.cfg.videoPreloadCount <= 0) {
     updatePreloadPill();
     return;
   }
+  if (Date.now() < preloadCooldownUntil) {
+    schedulePreloadVideos(preloadCooldownUntil - Date.now() + 300);
+    return;
+  }
 
-  // 接下來 2 題（pool 尾端為下一題、倒數第二為再下一題）
+  // 依據設定取得要預載的接下來 1 或 2 題
+  const limit = Math.min(2, Math.max(0, S.cfg.videoPreloadCount));
   const targets = [];
-  if (S.pool.length >= 1) targets.push(S.pool[S.pool.length - 1]);
-  if (S.pool.length >= 2) targets.push(S.pool[S.pool.length - 2]);
+  for (let offset = 1; offset <= limit; offset++) {
+    if (S.pool.length >= offset) targets.push(S.pool[S.pool.length - offset]);
+  }
   const targetIds = new Set(targets.map(t => t.id));
 
-  // 1. 清理不再屬於接下來的 2 題或模式不符的背景槽位
+  // 1. 清理不再屬於目標清單或模式不符的背景槽位
   for (let i = 0; i < slotState.length; i++) {
     if (i === activeVideoIdx) continue;
     const st = slotState[i];
@@ -1524,7 +1589,7 @@ function pumpPreloadQueue() {
 
   updatePreloadPill();
 
-  // 2. 若已有任何背景槽位正在下載/重試中，等它完成再載第 2 個（避免並發觸發 503）
+  // 2. 若已有任何背景槽位正在下載中，等它完成再載第 2 個
   for (let i = 0; i < slotState.length; i++) {
     if (i === activeVideoIdx) continue;
     const st = slotState[i];
@@ -1542,7 +1607,7 @@ function pumpPreloadQueue() {
     if (freeIdx === -1) return;
 
     startStandbyPreload(freeIdx, targetQ);
-    return; // 循序一次只載 1 支
+    return; // 一次僅載 1 支
   }
 }
 
@@ -1550,11 +1615,7 @@ function startStandbyPreload(slotIdx, q) {
   const urls = (Array.isArray(q.videoUrls) && q.videoUrls.length)
     ? q.videoUrls.filter(Boolean)
     : (q.video ? [q.video] : []);
-  if (!urls.length) {
-    discardBrokenFromPool(q.id);
-    schedulePreloadVideos(300);
-    return;
-  }
+  if (!urls.length) return;
 
   resetVideoSlot(slotIdx);
   const v = videoSlots[slotIdx];
@@ -1579,10 +1640,12 @@ function startStandbyPreload(slotIdx, q) {
     if (slotState[slotIdx] !== entry || entry.ready || entry.failed || !entry.win) return;
     if (stallTimer) { clearTimeout(stallTimer); stallTimer = null; }
     entry.ready = true;
-    try { v.pause(); } catch (_) {} // 暫停在目標影格，避免閒置時繼續吃頻寬
+    try { v.pause(); } catch (_) {}
     updatePreloadPill();
-    // 槽位 1 就緒後，延遲 850ms 再循序預載槽位 2（溫和避開伺服器限流）
-    schedulePreloadVideos(850);
+    // 若設定預載 2 題，等 9 秒讓 Nginx 令牌桶回補後再載第 2 槽
+    if (S.cfg.videoPreloadCount >= 2) {
+      schedulePreloadVideos(SECOND_STANDBY_DELAY_MS);
+    }
   };
 
   const loadCurrentUrl = () => {
@@ -1597,8 +1660,7 @@ function startStandbyPreload(slotIdx, q) {
     const src = MEDIA_PROXY_PREFIX ? (MEDIA_PROXY_PREFIX + encodeURIComponent(rawUrl)) : rawUrl;
     v.muted = true;
     v.preload = "metadata";
-    v.src = src;
-    try { v.load(); } catch (_) {}
+    v.src = src; // 設定 src 即自動觸發載入，不重複呼叫 v.load() 避免多送一次請求
   };
 
   const onMeta = () => {
@@ -1624,27 +1686,11 @@ function startStandbyPreload(slotIdx, q) {
 
   const onError = () => {
     if (slotState[slotIdx] !== entry || entry.failed) return;
-    // 優先切換備用影片源；否則節流退避重試（處理 v.animethemes.moe 暫時 503）
-    if (entry.urlIdx + 1 < entry.urls.length) {
-      entry.urlIdx++;
-      entry.retries = 0;
-      entry.win = null;
-      entry.retryTimer = setTimeout(loadCurrentUrl, 1000);
-      return;
-    }
-    if (entry.retries < 2) {
-      entry.retries++;
-      entry.win = null;
-      const backoff = entry.retries === 1 ? 1600 : 3000;
-      entry.retryTimer = setTimeout(loadCurrentUrl, backoff);
-      return;
-    }
-    // 徹底失敗：靜默從題庫剔除此失效題目，改預載下一題健康影片！
+    // 背景槽位遇到錯誤（多半是 v.animethemes.moe 暫時 503 限流）：
+    // 絕對不連環重試、不丟棄題目，立刻觸發全域 28 秒預載冷卻，確保主影片不受干擾！
     entry.failed = true;
     resetVideoSlot(slotIdx);
-    discardBrokenFromPool(q.id);
-    updatePreloadPill();
-    schedulePreloadVideos(800);
+    triggerPreloadCooldown(COOLDOWN_AFTER_503_MS);
   };
 
   v.addEventListener("loadedmetadata", onMeta);
@@ -1661,12 +1707,6 @@ function startStandbyPreload(slotIdx, q) {
   };
 
   loadCurrentUrl();
-}
-
-function discardBrokenFromPool(qId) {
-  S.seen.add(qId);
-  const idx = S.pool.findIndex(item => item && item.id === qId);
-  if (idx !== -1) S.pool.splice(idx, 1);
 }
 
 function stopActiveMedia() {
@@ -1828,6 +1868,7 @@ function playRevealedActiveVideo(token) {
   const v = getActiveVideo();
   el("video-frame").classList.remove("seeking");
   el("chorusbtn").disabled = false;
+  el("retrybtn").classList.add("hidden");
   if (Number.isFinite(v.duration) && v.duration > 0) {
     el("dur").textContent = fmt(v.duration);
     el("seek").value = (v.currentTime / v.duration) * 100;
@@ -1838,8 +1879,8 @@ function playRevealedActiveVideo(token) {
   v.play().then(() => {
     if (mediaToken === token) {
       setBuffering(false);
-      // 目前影片穩定開播後，節流啟動其餘 2 個背景槽位預載
-      schedulePreloadVideos(600);
+      // 目前影片穩定開播後，等待 4.5 秒再溫和預載背景槽位，避免撞到伺服器 burst=5 限流
+      schedulePreloadVideos(FIRST_STANDBY_DELAY_MS);
     }
   }).catch(err => {
     if (mediaToken !== token) return;
@@ -1848,7 +1889,7 @@ function playRevealedActiveVideo(token) {
     } else {
       setBuffering(false);
     }
-    schedulePreloadVideos(700);
+    schedulePreloadVideos(FIRST_STANDBY_DELAY_MS);
   });
 }
 
@@ -1911,7 +1952,6 @@ function startActiveVideoSrc(token, rawUrl) {
 
   v.preload = "metadata";
   v.src = MEDIA_PROXY_PREFIX ? (MEDIA_PROXY_PREFIX + encodeURIComponent(safeOrig)) : safeOrig;
-  try { v.load(); } catch (_) {}
 }
 
 function handleActiveVideoError() {
@@ -1919,35 +1959,50 @@ function handleActiveVideoError() {
   const v = getActiveVideo();
   if (!retry || retry.token !== mediaToken || !v.getAttribute("src")) return;
 
-  // 策略 1：若還有備用影片網址，先切備用源
-  if (retry.urlIdx + 1 < retry.urls.length) {
-    retry.urlIdx++;
-    retry.retries = 0;
-    const msg = `⏳ 嘗試切換備用影片源 (${retry.urlIdx + 1}/${retry.urls.length})…`;
-    el("video-mask-msg").textContent = msg;
-    setBuffering(true, msg);
-    retry.timer = setTimeout(() => startActiveVideoSrc(retry.token, retry.urls[retry.urlIdx]), 900);
-    return;
-  }
+  // 立刻暫停背景預載 28 秒，讓所有 IP 限流配額專心留給目前播放中的主影片
+  triggerPreloadCooldown(COOLDOWN_AFTER_503_MS);
+  el("retrybtn").classList.remove("hidden");
 
-  // 策略 2：v.animethemes.moe 常見暫時性 503 限流 -> 退避自動重試最多 2 次
+  if (retry.timer) clearTimeout(retry.timer);
+  if (retry.countdownTimer) clearInterval(retry.countdownTimer);
+
+  // 503 限流需留足 5 秒 / 10 秒讓 Nginx 令牌桶回補，短間隔重試只會繼續 503
   if (retry.retries < 2) {
     retry.retries++;
-    const delay = retry.retries === 1 ? 1400 : 2800;
-    const msg = `⏳ 影片伺服器限流中，自動重試 (${retry.retries}/2)…`;
-    el("video-mask-msg").textContent = msg;
-    setBuffering(true, msg);
-    retry.timer = setTimeout(() => startActiveVideoSrc(retry.token, retry.urls[retry.urlIdx]), delay);
+    if (retry.urlIdx + 1 < retry.urls.length) {
+      retry.urlIdx++;
+    }
+    let remainSec = retry.retries === 1 ? 5 : 10;
+    const renderMsg = () => {
+      const msg = `⏳ AnimeThemes 影片伺服器限流 (503) 冷卻中，${remainSec} 秒後自動重試 (${retry.retries}/2)…`;
+      el("video-mask-msg").textContent = msg;
+      setBuffering(true, msg);
+    };
+    renderMsg();
+    retry.countdownTimer = setInterval(() => {
+      remainSec--;
+      if (remainSec > 0 && activeVideoRetry === retry && retry.token === mediaToken) {
+        renderMsg();
+      } else {
+        clearInterval(retry.countdownTimer);
+        retry.countdownTimer = null;
+      }
+    }, 1000);
+    retry.timer = setTimeout(() => {
+      if (retry.countdownTimer) {
+        clearInterval(retry.countdownTimer);
+        retry.countdownTimer = null;
+      }
+      startActiveVideoSrc(retry.token, retry.urls[retry.urlIdx]);
+    }, remainSec * 1000);
     return;
   }
 
-  // 徹底失敗
+  // 仍被限流：讓玩家等幾秒後可按「🔄 重新載入影片」或先按「略過」
   el("video-frame").classList.remove("seeking");
   el("chorusbtn").disabled = false;
   el("playbtn").disabled = false;
-  const actionName = S.answered ? "下一題" : "略過";
-  el("bufmsg").textContent = `這支影片多次重試仍無法載入，請按「${actionName}」換一題。`;
-  schedulePreloadVideos(900);
+  el("bufmsg").textContent = "目前觸發 AnimeThemes 影片伺服器頻率限制 (503)，請稍候 10～15 秒後按「🔄 重新載入影片」，或先調低右側「背景預載槽位」。";
 }
 
 function loadVideo(q) {
@@ -2120,6 +2175,7 @@ async function startGame() {
   S.cfg.opOnly = el("opOnly").checked;
   S.cfg.videoPlayMode = el("videoPlayMode").value;
   S.cfg.videoAudioMode = el("videoAudioMode").value;
+  S.cfg.videoPreloadCount = Math.min(2, Math.max(0, parseInt(el("videoPreloadCount").value, 10) || 0));
   S.cfg.ncOnly = el("ncOnly").checked;
 
   applyModeLayout();
@@ -2205,7 +2261,7 @@ async function nextQuestion(callerGen, callerSignal) {
   } else if (S.pool.length < CHOICES_BY_DIFF[S.cfg.difficulty] + 4) {
     ensurePool(CHOICES_BY_DIFF[S.cfg.difficulty] + 7, signal).then(() => {
       prewarmNextTrack();
-      schedulePreloadVideos(500);
+      schedulePreloadVideos(FIRST_STANDBY_DELAY_MS);
     }).catch(() => {});
   }
 
@@ -2394,7 +2450,7 @@ function revealAll(q) {
     prewarmNextTrack();
   } else {
     updateVideoHud();
-    schedulePreloadVideos(300);
+    schedulePreloadVideos(FIRST_STANDBY_DELAY_MS);
   }
 }
 
@@ -2657,6 +2713,26 @@ window.addEventListener("keydown", e => {
 });
 
 /* ---------- buttons ---------- */
+el("videoPreloadCount").onchange = () => {
+  S.cfg.videoPreloadCount = Math.min(2, Math.max(0, parseInt(el("videoPreloadCount").value, 10) || 0));
+  if (S.cfg.videoPreloadCount === 0) {
+    if (preloadScheduleTimer) {
+      clearTimeout(preloadScheduleTimer);
+      preloadScheduleTimer = null;
+    }
+    for (let i = 0; i < slotState.length; i++) {
+      if (i !== activeVideoIdx) resetVideoSlot(i);
+    }
+  } else {
+    schedulePreloadVideos(FIRST_STANDBY_DELAY_MS);
+  }
+  updatePreloadPill();
+};
+el("retrybtn").onclick = () => {
+  if (S.cfg.mode === "video" && S.cur) {
+    loadVideo(S.cur);
+  }
+};
 el("startbtn").onclick = () => startGame();
 el("nextbtn").onclick = () => nextQuestion();
 el("skipbtn").onclick = () => skip();
