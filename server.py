@@ -33,7 +33,12 @@ _cache_lock = threading.Lock()
 
 def _media_host_ok(host: str) -> bool:
     host = (host or "").lower().rstrip(".")
-    return host == "animethemes.moe" or host.endswith(".animethemes.moe")
+    return (
+        host == "animethemes.moe"
+        or host.endswith(".animethemes.moe")
+        or host == "openings.moe"
+        or host.endswith(".openings.moe")
+    )
 
 
 def _media_url_ok(url: str) -> bool:
