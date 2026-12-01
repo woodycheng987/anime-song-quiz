@@ -446,14 +446,6 @@
       <div class="block video-opts hidden" id="video-settings-block">
         <h4>🎬 影片猜題設定</h4>
         <div>
-          <label class="field-label" for="videoSource">影片片源</label>
-          <select id="videoSource" style="width:100%" aria-label="影片片源">
-            <option value="openings" selected>⚡ openings.moe（免 503 限流・2,913 首精選無字幕）</option>
-            <option value="animethemes">🌐 AnimeThemes（1963～2026 最新番・日文原名・可選年）</option>
-          </select>
-          <div class="field-hint" id="video-source-hint">openings.moe 無 503 限流且含 MP4/WebM 雙格式，可安心開啟 4 槽全速預載（連跳 3 題秒開播）。</div>
-        </div>
-        <div>
           <label class="field-label" for="videoPlayMode">隨機播放方式</label>
           <select id="videoPlayMode" style="width:100%" aria-label="隨機播放方式">
             <option value="random_seek" selected>🎲 隨機空降順播（避開頭尾標題卡）</option>
@@ -470,13 +462,14 @@
         <div>
           <label class="field-label" for="videoPreloadCount">背景預載槽位（4 槽上限）</label>
           <select id="videoPreloadCount" style="width:100%" aria-label="背景預載槽位">
-            <option value="3" selected>⚡⚡⚡ 預載 3 題（4 槽極速，推薦 openings.moe）</option>
-            <option value="2">⚡⚡ 預載 2 題（3 槽）</option>
-            <option value="1">⚡ 預載 1 題（2 槽，AnimeThemes 防 503 推薦）</option>
+            <option value="1" selected>⚡ 預載 1 題（防 503 限流推薦）</option>
             <option value="0">🛡️ 關閉預載（最省流量、最防限流）</option>
+            <option value="2">⚡⚡ 預載 2 題（適合慢速猜題）</option>
+            <option value="3">⚡⚡⚡ 預載 3 題（4 槽全開，限慢速遊玩）</option>
           </select>
+          <div class="field-hint">已啟用 #t= 省請求載入與 503 限流保護；若連跳過快遇到限流，可暫時調為「關閉預載」。</div>
         </div>
-        <div id="nc-only-wrap" class="hidden">
+        <div id="nc-only-wrap">
           <label class="check"><input type="checkbox" id="ncOnly"> 僅限官方無字幕 (NC)</label>
           <div class="field-hint">未勾選時仍會自動優先挑選無字幕版；勾選後可完全避免片頭人員字幕，較適合 2023 年以前番劇。</div>
         </div>
@@ -484,9 +477,6 @@
 
       <div class="block" id="year-block">
         <h4>所選年份範圍</h4>
-        <div id="year-openings-note" class="field-hint hidden" style="margin-bottom:8px;color:var(--coral-deep);font-weight:700">
-          目前使用 openings.moe 全年代精選題庫（不依年份篩選）；若要指定年份或猜 2021～2026 新番，請在上方切換片源為 AnimeThemes。
-        </div>
         <div class="rangelabel">目前：<b><span id="lbl-from">2010</span> ～ <span id="lbl-to">2026</span></b></div>
         <div class="row">
           <select id="yearFrom" aria-label="起始年份"></select>
@@ -522,16 +512,16 @@
       <button type="button" class="btn-share" id="sharebtn">🔗 複製目前題庫挑戰連結</button>
       <button type="button" class="hint-link" id="howto">點我看出題技巧</button>
       <div id="howbox" class="hidden" style="font-size:12.5px;color:var(--ink-soft);line-height:1.8">
-        系統內建跨局防重複記憶（最近 200 題）與真隨機抽樣。<br>
-        <b>🎵 聽歌模式</b>：由 AnimeThemes 即時抽題，可按「🔥 跳至副歌」直奔 0:45 精華段落。<br>
-        <b>🎬 影片模式</b>：支援雙片源！<b>openings.moe</b>（免 503 限流、4 槽全速預載接下來 3 題、支援 MP4/WebM）與 <b>AnimeThemes</b>（支援全年份與 2026 新番，採 `#t=` Media Fragment 減少 Range 請求）。<br>
-        資料與媒體來自 <b>AnimeThemes.moe</b> 與 <b>openings.moe</b>，需要連網。
+        年份越大、範圍越窄，題目越集中近年熱門番。系統內建跨局防重複記憶（最近 200 題）與真隨機抽樣。<br>
+        <b>🎵 聽歌模式</b>：可按「🔥 跳至副歌」直奔 0:45 精華段落。<br>
+        <b>🎬 影片模式</b>：支援全年份與 2026 新番，採 `#t=` Media Fragment 減少 Range 請求，並內建 4 槽位預載與 503 限流保護冷卻。<br>
+        資料與媒體來自 <b>AnimeThemes.moe</b>，需要連網。
       </div>
     </aside>
   </div>
 
   <footer>
-    資料來源：<a href="https://animethemes.moe" target="_blank" rel="noopener noreferrer">AnimeThemes.moe</a> 與 <a href="https://openings.moe" target="_blank" rel="noopener noreferrer">openings.moe</a>（社群維護的開放資料庫）。本工具僅供個人娛樂使用。
+    資料來源：<a href="https://animethemes.moe" target="_blank" rel="noopener noreferrer">AnimeThemes.moe</a>（社群維護的開放資料庫）。本工具僅供個人娛樂使用。
   </footer>
 </div>
 
@@ -544,8 +534,6 @@
  * ------------------------------------------------------------------ */
 const CFG = window.APP_CONFIG || {};
 const GQL_ENDPOINT = CFG.graphqlUrl || "https://graphql.animethemes.moe/";
-const OPENINGS_API_BASE = "https://openings.moe/api";
-const OPENINGS_SITE_BASE = "https://openings.moe";
 const MEDIA_PROXY_PREFIX = CFG.mediaProxyUrl || "";
 
 // 主力 AnimeThemes 抽題端點：伺服器端全區間真隨機抽樣
@@ -716,29 +704,6 @@ function rankVideos(entries, ncOnly = false) {
 function pickBestVideo(entries, ncOnly = false) {
   const ranked = rankVideos(entries, ncOnly);
   return ranked.length ? ranked[0] : null;
-}
-
-/* 從 openings.moe details.php 回傳建立相容的 MP4 + WebM 影片網址清單 */
-function buildOpeningsVideoUrls(detail, preferWebm = true) {
-  if (!detail || !detail.file) return [];
-  const subPath = String(detail.path || "video").replace(/^\/+|\/+$/g, "");
-  const encodedFile = encodeURIComponent(detail.file);
-  const mimes = Array.isArray(detail.mime) ? detail.mime : [];
-  const hasMp4 = mimes.length === 0 || mimes.some(m => /mp4/i.test(m));
-  const hasWebm = mimes.length === 0 || mimes.some(m => /webm/i.test(m));
-
-  const urls = [];
-  const mp4Url = safeHttpUrl(`${OPENINGS_SITE_BASE}/${subPath}/${encodedFile}.mp4`);
-  const webmUrl = safeHttpUrl(`${OPENINGS_SITE_BASE}/${subPath}/${encodedFile}.webm`);
-
-  if (preferWebm) {
-    if (hasWebm && webmUrl) urls.push(webmUrl);
-    if (hasMp4 && mp4Url) urls.push(mp4Url);
-  } else {
-    if (hasMp4 && mp4Url) urls.push(mp4Url);
-    if (hasWebm && webmUrl) urls.push(webmUrl);
-  }
-  return urls;
 }
 
 /* 預估安全中段起播秒數（用於 #t= Media Fragment，直接起播省下 1～2 次 Range 請求） */
@@ -935,14 +900,14 @@ const S = {
   clipRange: null,
   cfg: {
     mode: "audio",
-    videoSource: "openings",      // "openings" | "animethemes"
+    videoSource: "animethemes",   // 停用 openings.moe，固定使用 AnimeThemes 確保年份篩選正常
     from: 2010,
     to: NOW_YEAR,
     difficulty: "normal",
     opOnly: false,
     videoPlayMode: "random_seek", // "random_seek" | "clip10"
     videoAudioMode: "unmuted",    // "unmuted" | "muted"
-    videoPreloadCount: 3,         // 0 | 1 | 2 | 3（4 槽上限）
+    videoPreloadCount: 1,         // 0 | 1 | 2 | 3（預設 1 題防 503）
     ncOnly: false,
   },
 };
@@ -951,8 +916,6 @@ const CHOICES_BY_DIFF = { easy: 3, normal: 4, hard: 6 };
 const pageCache = new Map();
 const yearLastPage = new Map();
 const visitedYearPages = new Set();
-let openingsCatalog = null;        // 快取 openings.moe 全部 2,913 筆清單
-const openingsDetailCache = new Map();
 
 /* ---------- DOM helpers ---------- */
 const el = id => document.getElementById(id);
@@ -963,24 +926,6 @@ function syncBodyModeClass() {
     : (S.cfg.mode === "video");
   if (document.body && document.body.classList) {
     document.body.classList.toggle("mode-video", isVideo);
-  }
-}
-
-function syncVideoSourceUi(adjustPreloadDefault = false) {
-  const isVideo = S.uiMode === "video";
-  const src = el("videoSource").value;
-  const isOpenings = isVideo && src === "openings";
-
-  el("nc-only-wrap").classList.toggle("hidden", src !== "animethemes");
-  el("year-openings-note").classList.toggle("hidden", !isOpenings);
-  el("year-block").classList.toggle("muted-block", isOpenings);
-
-  el("video-source-hint").textContent = src === "openings"
-    ? "openings.moe 無 503 限流且含 MP4/WebM 雙格式，可安心開啟 4 槽全速預載（連跳 3 題秒開播）。"
-    : "AnimeThemes 支援全年份與 2026 新番及日文原名，已啟用 #t= 省請求優化；建議預載設為 1 題以避開 503 限流。";
-
-  if (adjustPreloadDefault) {
-    el("videoPreloadCount").value = src === "openings" ? "3" : "1";
   }
 }
 
@@ -995,14 +940,13 @@ function setUiMode(mode) {
 
   el("video-settings-block").classList.toggle("hidden", !isVideo);
   el("startbtn").textContent = isVideo ? "🎬 開始看影片猜題！" : "🎵 開始聽歌猜題！";
-  syncVideoSourceUi(false);
   syncBodyModeClass();
 
   if (!el("hero").classList.contains("hidden")) {
     el("hero-note").textContent = isVideo ? "🎬" : "♪";
     el("hero-title").textContent = isVideo ? "看 OP/ED 猜動畫！" : "我要猜動漫歌！";
     el("hero-desc").textContent = isVideo
-      ? "支援免 503 限流的 openings.moe（2,913 首精選無字幕、4 槽全速預載接下來 3 題）與 AnimeThemes（1963～2026 全年份新番）雙片源，大畫面流暢看 OP/ED 猜動畫！"
+      ? "從 AnimeThemes 資料庫依所選年份即時真隨機抽題，採 #t= 省請求載入與限流保護預載，大畫面流暢看 OP/ED 猜動畫！"
       : "從 AnimeThemes 資料庫即時真隨機抽題，聽片頭/片尾曲猜是哪部動畫。挑選右側的模式、年份與難度，按「開始聽歌猜題！」開始。";
   }
 }
@@ -1035,11 +979,6 @@ function applyUrlQueryToSettings() {
   try {
     const sp = new URLSearchParams(location.search || "");
     const qMode = sp.get("mode");
-    const qVsrc = sp.get("vsrc");
-    if (qVsrc === "openings" || qVsrc === "animethemes") {
-      el("videoSource").value = qVsrc;
-      el("videoPreloadCount").value = qVsrc === "openings" ? "3" : "1";
-    }
     setUiMode(qMode === "video" ? "video" : "audio");
 
     const qVplay = sp.get("vplay");
@@ -1084,7 +1023,6 @@ function applyUrlQueryToSettings() {
     } else if (op === "0" || op === "false") {
       el("opOnly").checked = false;
     }
-    syncVideoSourceUi(false);
     syncYearLabels();
   } catch (_) {}
 }
@@ -1095,18 +1033,14 @@ function buildShareUrl() {
   if (f > t) [f, t] = [t, f];
   const sp = new URLSearchParams();
   if (S.uiMode === "video") {
-    const vsrc = el("videoSource").value;
     sp.set("mode", "video");
-    sp.set("vsrc", vsrc);
     sp.set("vplay", el("videoPlayMode").value);
     sp.set("vaudio", el("videoAudioMode").value);
-    sp.set("vpre", el("videoPreloadCount").value);
-    if (vsrc === "animethemes" && el("ncOnly").checked) sp.set("nc", "1");
+    if (el("videoPreloadCount").value !== "1") sp.set("vpre", el("videoPreloadCount").value);
+    if (el("ncOnly").checked) sp.set("nc", "1");
   }
-  if (!(S.uiMode === "video" && el("videoSource").value === "openings")) {
-    sp.set("from", String(f));
-    sp.set("to", String(t));
-  }
+  sp.set("from", String(f));
+  sp.set("to", String(t));
   sp.set("diff", el("difficulty").value);
   if (el("opOnly").checked) sp.set("op", "1");
   const base = location.href.split("?")[0].split("#")[0];
@@ -1143,7 +1077,6 @@ function buildShareUrl() {
 
   el("mode-audio").onclick = () => setUiMode("audio");
   el("mode-video").onclick = () => setUiMode("video");
-  el("videoSource").onchange = () => syncVideoSourceUi(true);
 
   applyUrlQueryToSettings();
 })();
@@ -1175,15 +1108,6 @@ function fmt(t) {
   const m = Math.floor(t / 60);
   const s = Math.floor(t % 60);
   return String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
-}
-
-function browserPrefersWebm() {
-  try {
-    const v = videoSlots[0];
-    return Boolean(v && typeof v.canPlayType === "function" && v.canPlayType('video/webm; codecs="vp9,opus"') !== "");
-  } catch (_) {
-    return true;
-  }
 }
 
 /* 將單一 AnimeThemes theme + anime 轉為標準化題目物件 */
@@ -1272,35 +1196,7 @@ function extractThemes(anime) {
   return out;
 }
 
-/* 將 openings.moe details 轉為標準化題目物件 */
-function extractOpeningsTheme(detail, preferWebm = true) {
-  if (!detail || !detail.uid || !detail.source) return null;
-  const urls = buildOpeningsVideoUrls(detail, preferWebm);
-  if (!urls.length) return null;
-
-  const song = detail.song || {};
-  const isOp = (detail.type || "").toUpperCase() === "OP" || /^Opening/i.test(detail.uid);
-  if (S.cfg.opOnly && !isOp) return null;
-
-  return {
-    id: "om:" + detail.uid,
-    source: "openings",
-    animeId: "om_src:" + detail.source.trim().toLowerCase(),
-    animeDisplay: detail.source,
-    animeRomaji: detail.source,
-    year: null,
-    type: detail.title || (isOp ? "OP" : "ED"),
-    songTitle: song.title || "（無資料）",
-    artists: song.artist || "（無資料）",
-    cover: null,
-    audio: null,
-    video: urls[0],
-    videoUrls: urls,
-    videoNc: /NC/i.test(detail.file || ""),
-  };
-}
-
-/* ---- 高隨機雙片源抽題引擎 ---- */
+/* ---- 高隨機抽題引擎（AnimeThemes GraphQL animethemeShuffle + 備援分頁） ---- */
 const SHUFFLE_BATCH = 25;
 const FETCH_SIZE = 15;
 const PER_FILL = 8;
@@ -1368,85 +1264,7 @@ function enqueueCandidates(candidates, allowRecentFallback = false) {
   return chosen.length;
 }
 
-/* 片源 1：openings.moe（2,913 首精選無字幕、無 503 限流） */
-async function ensureOpeningsCatalog(signal) {
-  if (openingsCatalog) return openingsCatalog;
-  const res = await fetch(`${OPENINGS_API_BASE}/list.php`, {
-    headers: { "Accept": "application/json" },
-    signal,
-  });
-  if (!res.ok) throw new Error("openings.moe HTTP " + res.status);
-  const data = await res.json();
-  if (!Array.isArray(data) || data.length === 0) {
-    throw new Error("openings.moe 清單為空");
-  }
-  openingsCatalog = data;
-  return openingsCatalog;
-}
-
-async function fetchOpeningsDetail(uid, signal) {
-  if (openingsDetailCache.has(uid)) return openingsDetailCache.get(uid);
-  const res = await fetch(`${OPENINGS_API_BASE}/details.php?uid=${encodeURIComponent(uid)}`, {
-    headers: { "Accept": "application/json" },
-    signal,
-  });
-  if (!res.ok) throw new Error("openings.moe details HTTP " + res.status);
-  const json = await res.json();
-  const detail = (json && json.data) || json;
-  if (openingsDetailCache.size > 300) openingsDetailCache.clear();
-  openingsDetailCache.set(uid, detail);
-  return detail;
-}
-
-async function fillPoolOpenings(signal, allowRecentFallback = false) {
-  const catalog = await ensureOpeningsCatalog(signal);
-
-  // 把全站 2,913 首的動畫名稱都註冊成干擾項候選（超多樣不重複）
-  if (S.nameMap.size < 100) {
-    for (const item of catalog) {
-      if (item && item.source) {
-        S.nameMap.set("om_src:" + item.source.trim().toLowerCase(), item.source);
-      }
-    }
-  }
-
-  const eligible = catalog.filter(item => {
-    if (!item || !item.uid || !item.source) return false;
-    if (S.cfg.opOnly && !/^Opening/i.test(item.uid)) return false;
-    const id = "om:" + item.uid;
-    if (S.seen.has(id) || S.queued.has(id)) return false;
-    if (!allowRecentFallback && recentIdsSet.has(id)) return false;
-    return true;
-  });
-
-  if (eligible.length === 0) return 0;
-
-  // 隨機挑出 8 首不重複動畫並並行取得實際檔案詳情
-  const picks = [];
-  const usedSrc = new Set();
-  const samplePool = [...eligible];
-  shuffle(samplePool);
-  for (const item of samplePool) {
-    const key = item.source.trim().toLowerCase();
-    if (usedSrc.has(key)) continue;
-    usedSrc.add(key);
-    picks.push(item);
-    if (picks.length >= PER_FILL) break;
-  }
-
-  const preferWebm = browserPrefersWebm();
-  const results = await Promise.allSettled(picks.map(p => fetchOpeningsDetail(p.uid, signal)));
-  const candidates = [];
-  for (const r of results) {
-    if (r.status === "fulfilled" && r.value) {
-      const th = extractOpeningsTheme(r.value, preferWebm);
-      if (th) candidates.push(th);
-    }
-  }
-  return enqueueCandidates(candidates, allowRecentFallback);
-}
-
-/* 片源 2：AnimeThemes GraphQL animethemeShuffle + 分頁備援 */
+/* AnimeThemes GraphQL animethemeShuffle + 分頁備援 */
 async function fillPoolShuffle(signal, allowRecentFallback = false) {
   const vars = {
     gte: S.cfg.from,
@@ -1541,20 +1359,6 @@ async function fillPoolPagination(signal, allowRecentFallback = false) {
 }
 
 async function ensurePool(min, signal) {
-  if (S.cfg.mode === "video" && S.cfg.videoSource === "openings") {
-    let lastErr = null;
-    for (let r = 0; r < 3 && S.pool.length < min; r++) {
-      try {
-        await fillPoolOpenings(signal, r >= 1);
-      } catch (err) {
-        if (signal && signal.aborted) throw err;
-        lastErr = err;
-      }
-    }
-    if (S.pool.length === 0 && lastErr) throw lastErr;
-    return;
-  }
-
   const maxRounds = (S.cfg.mode === "video" && S.cfg.ncOnly) ? 6 : 4;
   let lastErr = null;
   let shuffleFailed = false;
@@ -1672,11 +1476,8 @@ let preloadScheduleTimer = null;
 let preloadCooldownUntil = 0;
 
 function getPreloadDelays() {
-  if (S.cfg.videoSource === "openings") {
-    return { firstMs: 350, nextMs: 450, cooldownMs: 8000 };
-  }
-  // AnimeThemes 採嚴格節流避開 Nginx burst=5 503
-  return { firstMs: 4200, nextMs: 8500, cooldownMs: 28000 };
+  // AnimeThemes 採溫和節流避開 Nginx burst=5 503（快跳題時不會白白發起預載）
+  return { firstMs: 5500, nextMs: 9000, cooldownMs: 28000 };
 }
 
 const preloadAudio = el("preload-audio");
@@ -2277,9 +2078,7 @@ function handleActiveVideoError() {
   el("video-frame").classList.remove("seeking");
   el("chorusbtn").disabled = false;
   el("playbtn").disabled = false;
-  el("bufmsg").textContent = S.cfg.videoSource === "animethemes"
-    ? "觸發 AnimeThemes 頻率限制 (503)，可稍候按「🔄 重新載入影片」，或改切右側片源為「openings.moe」免限流！"
-    : "這支影片載入失敗，請按「🔄 重新載入影片」或「略過」換一題。";
+  el("bufmsg").textContent = "目前觸發 AnimeThemes 影片伺服器頻率限制 (503)，請稍候 10～15 秒後按「🔄 重新載入影片」，或將右側「背景預載槽位」調為「關閉預載」。";
 }
 
 function loadVideo(q) {
@@ -2442,7 +2241,7 @@ async function startGame() {
     syncYearLabels();
   }
   S.cfg.mode = S.uiMode;
-  S.cfg.videoSource = el("videoSource").value;
+  S.cfg.videoSource = "animethemes";
   S.cfg.from = fromY;
   S.cfg.to = toY;
   S.cfg.difficulty = el("difficulty").value;
@@ -2482,17 +2281,15 @@ async function startGame() {
   el("error").classList.add("hidden");
   el("question").classList.add("hidden");
   el("loading").classList.remove("hidden");
-  el("loadmsg").textContent = S.cfg.mode === "video"
-    ? (S.cfg.videoSource === "openings" ? "正在從 openings.moe 隨機抽題…" : "正在從 AnimeThemes 隨機抽題…")
-    : "正在隨機抽題…";
+  el("loadmsg").textContent = S.cfg.mode === "video" ? "正在隨機抽取 OP/ED 影片題庫…" : "正在隨機抽題…";
 
   try {
     await ensurePool(CHOICES_BY_DIFF[S.cfg.difficulty] + 6, ctrl.signal);
     if (gen !== S.reqGen) return;
     if (S.pool.length === 0) {
-      const hintLine = S.cfg.mode === "video" && S.cfg.videoSource === "animethemes" && S.cfg.ncOnly
-        ? "這個年份範圍下找不到官方無字幕 (NC) 影片。試試取消勾選「僅限官方無字幕 (NC)」，或切換片源為 openings.moe。"
-        : "這個條件下找不到可用曲目。試試放寬年份範圍，或取消「僅限片頭」。";
+      const hintLine = S.cfg.mode === "video" && S.cfg.ncOnly
+        ? "這個年份範圍下找不到官方無字幕 (NC) 影片。試試取消勾選「僅限官方無字幕 (NC)」，或放寬年份範圍（2023 年以前較多無字幕版）。"
+        : "這個年份範圍／條件下找不到可用曲目。試試放寬年份範圍，或取消「僅限片頭」。";
       showError("抓不到題目 😢", [hintLine]);
       return;
     }
@@ -2501,7 +2298,7 @@ async function startGame() {
     if (gen !== S.reqGen || (ctrl.signal && ctrl.signal.aborted)) return;
     showError("抓不到題目 😢", [
       `錯誤：${err && err.message ? err.message : String(err)}`,
-      "請確認網路連線正常，或切換右側影片片源稍後再試。"
+      "請確認網路連線正常，或稍後再試（AnimeThemes 伺服器可能暫時忙線）。"
     ]);
   } finally {
     if (gen === S.reqGen) {
