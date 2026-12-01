@@ -34,9 +34,18 @@
       linear-gradient(160deg,var(--peach-1) 0%,var(--peach-2) 100%);
     -webkit-font-smoothing:antialiased;
   }
-  .wrap{max-width:1180px;margin:0 auto;padding:22px 22px 60px}
+  .wrap{
+    width:100%;
+    max-width:min(1440px, 95vw);
+    margin:0 auto;
+    padding:clamp(14px, 1.6vw, 22px) clamp(14px, 2vw, 28px) 48px;
+    transition:max-width .2s ease;
+  }
+  body.mode-video .wrap{
+    max-width:min(1800px, 96vw);
+  }
 
-  header.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+  header.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
   .logo{display:flex;align-items:center;gap:10px;background:#fff;padding:8px 16px;border-radius:14px;box-shadow:var(--ring-sm);font-weight:800;color:var(--coral);letter-spacing:.3px}
   .logo .dot{width:22px;height:22px;border-radius:8px;background:var(--coral);display:grid;place-items:center;color:#fff;font-size:13px}
   .scoreboard{display:flex;gap:8px;flex-wrap:wrap}
@@ -45,28 +54,38 @@
   .pill.best .n{color:var(--coral-deep)}
   .pill .l{font-size:11px;color:var(--ink-soft);margin-top:3px}
 
-  .grid{display:grid;grid-template-columns:1fr 360px;gap:22px;align-items:start}
-  @media(max-width:880px){.grid{grid-template-columns:1fr}}
+  .grid{
+    display:grid;
+    grid-template-columns:minmax(0, 1fr) clamp(310px, 23vw, 370px);
+    gap:clamp(16px, 1.6vw, 24px);
+    align-items:start;
+  }
+  body.mode-video .grid{
+    grid-template-columns:minmax(0, 1fr) clamp(300px, 21vw, 360px);
+  }
+  @media(max-width:920px){
+    .grid, body.mode-video .grid{grid-template-columns:1fr}
+  }
 
-  .card{background:var(--card);border-radius:26px;box-shadow:var(--ring);padding:26px}
-  @media(max-width:520px){.card{padding:20px 16px}}
+  .card{background:var(--card);border-radius:26px;box-shadow:var(--ring);padding:clamp(18px, 1.8vw, 26px)}
+  @media(max-width:520px){.card{padding:18px 14px}}
   .hero{background:linear-gradient(135deg,#fff 0%,var(--card-soft) 100%);position:relative;overflow:hidden}
-  .hero h1{margin:0;color:var(--coral);font-size:34px;font-weight:800}
-  .hero p{margin:8px 0 0;color:var(--ink-soft);font-size:14px;line-height:1.7}
+  .hero h1{margin:0;color:var(--coral);font-size:clamp(26px, 2.4vw, 36px);font-weight:800}
+  .hero p{margin:8px 0 0;color:var(--ink-soft);font-size:14.5px;line-height:1.7}
   .hero .note{position:absolute;right:-10px;top:-18px;font-size:120px;color:var(--coral-ghost);font-weight:800;transform:rotate(12deg);user-select:none;pointer-events:none}
 
   /* ---- settings panel ---- */
-  .panel{display:flex;flex-direction:column;gap:16px}
+  .panel{display:flex;flex-direction:column;gap:14px}
   .seg{display:flex;background:var(--coral-ghost);border-radius:16px;padding:5px;gap:4px}
-  .seg button{flex:1;border:0;background:transparent;padding:11px 8px;border-radius:12px;font-weight:700;color:var(--coral-deep);cursor:pointer;font-size:14px;font-family:inherit;transition:background-color .15s,color .15s}
+  .seg button{flex:1;border:0;background:transparent;padding:10px 8px;border-radius:12px;font-weight:700;color:var(--coral-deep);cursor:pointer;font-size:13.5px;font-family:inherit;transition:background-color .15s,color .15s}
   .seg button.on{background:var(--coral);color:#fff;box-shadow:var(--ring-sm)}
-  .block{border:2px solid var(--coral-ghost);border-radius:18px;padding:16px 18px}
+  .block{border:2px solid var(--coral-ghost);border-radius:18px;padding:14px 16px}
   .block h4{margin:0 0 10px;font-size:14px;color:var(--coral-deep);font-weight:800}
-  .block.video-opts{background:var(--card-soft);border-color:var(--coral-soft);display:flex;flex-direction:column;gap:12px}
+  .block.video-opts{background:var(--card-soft);border-color:var(--coral-soft);display:flex;flex-direction:column;gap:11px}
   .field-label{font-size:12px;font-weight:700;color:var(--ink-soft);margin-bottom:5px;display:block}
   .field-hint{font-size:11.5px;color:var(--ink-soft);line-height:1.5;margin-top:4px}
   .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-  select,input[type=number]{font-family:inherit;font-size:15px;color:var(--ink);background:#fff;border:2px solid var(--coral-ghost);border-radius:12px;padding:9px 12px;font-weight:600;cursor:pointer;outline:none}
+  select,input[type=number]{font-family:inherit;font-size:14.5px;color:var(--ink);background:#fff;border:2px solid var(--coral-ghost);border-radius:12px;padding:8px 11px;font-weight:600;cursor:pointer;outline:none}
   select:focus-visible,input:focus-visible,button:focus-visible{outline:2px solid var(--coral-deep);outline-offset:2px}
   .arrowsep{color:var(--ink-soft);font-weight:700}
   .presets{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
@@ -75,7 +94,7 @@
   .chip.active{background:var(--coral);color:#fff;border-color:var(--coral)}
   .check{display:flex;align-items:center;gap:10px;cursor:pointer;font-weight:600;color:var(--ink);font-size:14px}
   .check input{width:18px;height:18px;accent-color:var(--coral);cursor:pointer}
-  .btn{border:0;border-radius:18px;padding:16px;font-size:17px;font-weight:800;cursor:pointer;font-family:inherit;transition:background-color .15s,transform .15s;width:100%}
+  .btn{border:0;border-radius:18px;padding:15px;font-size:16.5px;font-weight:800;cursor:pointer;font-family:inherit;transition:background-color .15s,transform .15s;width:100%}
   .btn-primary{background:var(--coral);color:#fff;box-shadow:var(--ring)}
   .btn-primary:hover:not(:disabled){background:var(--coral-deep);transform:translateY(-1px)}
   .btn-primary:disabled{background:var(--coral-soft);cursor:not-allowed;transform:none}
@@ -85,22 +104,100 @@
   .rangelabel{font-size:13px;color:var(--ink-soft);margin-bottom:10px}
   .rangelabel b{color:var(--coral-deep)}
 
-  /* ---- video stage (Video Quiz Mode) ---- */
-  .video-stage{margin-bottom:18px}
-  .video-frame{position:relative;width:100%;aspect-ratio:16/9;background:#1A1412;border-radius:20px;overflow:hidden;box-shadow:var(--ring)}
-  .video-frame video{width:100%;height:100%;object-fit:contain;display:block;cursor:pointer;transition:opacity .2s ease}
-  .video-frame.seeking video{opacity:0}
-  .video-mask{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#1A1412;color:#FFE9DC;font-weight:700;font-size:14px;pointer-events:none;opacity:0;transition:opacity .15s ease}
+  /* ---- video stage (Auto-responsive Cinema Frame + Double Buffer) ---- */
+  .video-stage{margin-bottom:14px}
+  .video-frame{
+    position:relative;
+    width:100%;
+    aspect-ratio:16 / 9;
+    max-height:clamp(240px, 62vh, 760px);
+    background:#140F0E;
+    border-radius:20px;
+    overflow:hidden;
+    box-shadow:var(--ring);
+  }
+  @media(max-width:620px){
+    .video-frame{max-height:none}
+  }
+  .video-frame video{
+    position:absolute;
+    inset:0;
+    width:100%;
+    height:100%;
+    object-fit:contain;
+    display:block;
+    cursor:pointer;
+    opacity:0;
+    pointer-events:none;
+    visibility:hidden;
+    transition:opacity .18s ease;
+  }
+  .video-frame video.active{
+    opacity:1;
+    pointer-events:auto;
+    visibility:visible;
+  }
+  .video-frame.seeking video.active{
+    opacity:0;
+  }
+  .video-mask{
+    position:absolute;
+    inset:0;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    gap:10px;
+    background:#140F0E;
+    color:#FFE9DC;
+    font-weight:700;
+    font-size:14px;
+    pointer-events:none;
+    opacity:0;
+    z-index:2;
+    transition:opacity .15s ease;
+  }
   .video-frame.seeking .video-mask{opacity:1}
   .video-mask .spinner{margin:0;border-color:rgba(255,233,220,.25);border-top-color:var(--coral)}
-  .video-hud{position:absolute;top:12px;left:12px;right:12px;display:flex;align-items:center;justify-content:space-between;gap:8px;pointer-events:none;flex-wrap:wrap}
-  .vbadge{background:rgba(26,20,18,.78);backdrop-filter:blur(6px);color:#fff;font-size:12px;font-weight:700;padding:5px 11px;border-radius:999px;border:1px solid rgba(255,255,255,.15)}
-  .vbadge.action{pointer-events:auto;cursor:pointer;border-color:rgba(255,200,190,.45);font-family:inherit}
+  .video-hud{
+    position:absolute;
+    top:12px;
+    left:12px;
+    right:12px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:8px;
+    pointer-events:none;
+    flex-wrap:wrap;
+    z-index:3;
+  }
+  .video-hud-right{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .vbadge{
+    background:rgba(20,15,14,.76);
+    backdrop-filter:blur(6px);
+    color:#fff;
+    font-size:12px;
+    font-weight:700;
+    padding:5px 11px;
+    border-radius:999px;
+    border:1px solid rgba(255,255,255,.15);
+  }
+  .vbadge.preload-ok{
+    background:rgba(30,126,88,.82);
+    border-color:rgba(143,240,196,.4);
+  }
+  .vbadge.action{
+    pointer-events:auto;
+    cursor:pointer;
+    border-color:rgba(255,200,190,.45);
+    font-family:inherit;
+  }
   .vbadge.action:hover{background:rgba(232,88,74,.92)}
 
   /* ---- player / question ---- */
   .play-area{display:grid;grid-template-columns:200px 1fr;gap:24px;align-items:center}
-  .play-area.compact{grid-template-columns:1fr;gap:10px}
+  .play-area.compact{grid-template-columns:1fr;gap:6px}
   @media(max-width:620px){
     .play-area{grid-template-columns:1fr;gap:16px}
   }
@@ -111,22 +208,25 @@
   .cover .cap{position:absolute;bottom:16px;font-size:13px;font-weight:700;opacity:.9}
 
   .qinfo h2{margin:0 0 6px;font-size:26px;color:var(--coral);font-weight:800;letter-spacing:.5px;line-height:1.35;word-break:break-word}
-  .play-area.compact .qinfo h2{font-size:22px}
+  .play-area.compact .qinfo{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 18px}
+  .play-area.compact .qinfo-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+  .play-area.compact .qinfo h2{font-size:20px;margin:0}
   .qinfo .sub{font-size:12.5px;color:var(--ink-soft);margin-bottom:10px;font-weight:700}
+  .play-area.compact .qinfo .sub{margin-bottom:0}
   .facts{display:flex;flex-direction:column;gap:9px;margin-top:4px}
-  .play-area.compact .facts{flex-direction:row;flex-wrap:wrap;gap:10px 18px}
-  .fact{font-size:15px;font-weight:700;color:var(--coral-deep);display:flex;align-items:baseline;flex-wrap:wrap;gap:4px}
+  .play-area.compact .facts{flex-direction:row;flex-wrap:wrap;gap:8px 16px;margin-top:0}
+  .fact{font-size:14.5px;font-weight:700;color:var(--coral-deep);display:flex;align-items:baseline;flex-wrap:wrap;gap:4px}
   .fact .v{color:var(--ink);word-break:break-word}
   .fact .tip{border:0;background:transparent;padding:2px 6px;font-family:inherit;font-size:12px;color:var(--coral);text-decoration:underline;cursor:pointer;font-weight:700}
   .fact .tip.spent{color:var(--muted);text-decoration:none;cursor:default}
 
   /* audio / media bar */
-  .audiobar{margin-top:20px}
+  .audiobar{margin-top:16px}
   .seekrow{display:flex;align-items:center;gap:12px;font-size:13px;color:var(--ink-soft);font-weight:600}
   input[type=range]{-webkit-appearance:none;appearance:none;height:6px;border-radius:6px;background:var(--coral-ghost);cursor:pointer;flex:1}
   input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--coral);box-shadow:0 2px 6px rgba(0,0,0,.2)}
   input[type=range]::-moz-range-thumb{width:16px;height:16px;border:0;border-radius:50%;background:var(--coral)}
-  .controls{display:grid;grid-template-columns:150px 1fr 150px;align-items:center;margin-top:16px;gap:12px}
+  .controls{display:grid;grid-template-columns:150px 1fr 150px;align-items:center;margin-top:12px;gap:12px}
   @media(max-width:560px){
     .controls{grid-template-columns:1fr;justify-items:center}
   }
@@ -136,18 +236,18 @@
   .chorusbtn:hover:not(:disabled){background:#fff;border-color:var(--coral-soft)}
   .chorusbtn:disabled{opacity:.55;cursor:wait}
   @media(max-width:560px){.chorusbtn{justify-self:center}}
-  .playbtn{width:58px;height:58px;border-radius:50%;background:var(--coral);color:#fff;border:0;cursor:pointer;font-size:24px;display:grid;place-items:center;box-shadow:var(--ring);transition:background-color .15s,transform .15s}
+  .playbtn{width:54px;height:54px;border-radius:50%;background:var(--coral);color:#fff;border:0;cursor:pointer;font-size:22px;display:grid;place-items:center;box-shadow:var(--ring);transition:background-color .15s,transform .15s}
   .playbtn:hover:not(:disabled){background:var(--coral-deep);transform:scale(1.05)}
   .playbtn:disabled{background:var(--coral-soft);cursor:wait;transform:none}
   .vol{display:flex;align-items:center;gap:8px;width:150px}
   .vol input{flex:1}
   .mutebtn{border:0;background:transparent;cursor:pointer;font-size:18px;padding:2px 4px;line-height:1}
-  .bufmsg{text-align:center;color:var(--coral-deep);font-weight:700;font-size:13px;min-height:18px;margin-top:12px}
+  .bufmsg{text-align:center;color:var(--coral-deep);font-weight:700;font-size:13px;min-height:18px;margin-top:8px}
 
   /* answer choices */
-  .choices{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:22px}
+  .choices{display:grid;grid-template-columns:1fr 1fr;gap:11px;margin-top:16px}
   @media(max-width:620px){.choices{grid-template-columns:1fr}}
-  .choice{display:flex;align-items:flex-start;gap:10px;border:2px solid var(--coral-ghost);background:#fff;border-radius:16px;padding:14px 16px;font-size:15px;font-weight:700;color:var(--ink);cursor:pointer;text-align:left;font-family:inherit;transition:border-color .12s,background-color .12s;line-height:1.4;word-break:break-word}
+  .choice{display:flex;align-items:flex-start;gap:10px;border:2px solid var(--coral-ghost);background:#fff;border-radius:16px;padding:13px 15px;font-size:15px;font-weight:700;color:var(--ink);cursor:pointer;text-align:left;font-family:inherit;transition:border-color .12s,background-color .12s;line-height:1.4;word-break:break-word}
   .choice:hover:not(:disabled){border-color:var(--coral-soft);background:var(--card-soft)}
   .choice:disabled{cursor:default}
   .choice .kbd{flex-shrink:0;min-width:22px;height:22px;border-radius:7px;background:var(--coral-ghost);color:var(--coral-deep);font-size:12px;font-weight:800;display:inline-grid;place-items:center;margin-top:1px}
@@ -157,19 +257,19 @@
   .choice.wrong .kbd{background:#E8584A;color:#fff}
   .choice.dim{opacity:.55}
 
-  .kbd-bar{margin-top:14px;font-size:12px;color:var(--ink-soft);text-align:center;line-height:1.6}
+  .kbd-bar{margin-top:12px;font-size:12px;color:var(--ink-soft);text-align:center;line-height:1.6}
   .kbd-bar kbd{background:var(--card-soft);border:1px solid var(--coral-ghost);border-radius:5px;padding:1px 6px;font-family:inherit;font-weight:700;color:var(--coral-deep)}
 
-  .actionrow{display:flex;gap:12px;margin-top:18px;align-items:center;flex-wrap:wrap}
-  .btn-next{background:var(--coral);color:#fff;border:0;border-radius:16px;padding:14px 26px;font-weight:800;font-size:15px;cursor:pointer;box-shadow:var(--ring-sm);font-family:inherit}
+  .actionrow{display:flex;gap:12px;margin-top:14px;align-items:center;flex-wrap:wrap}
+  .btn-next{background:var(--coral);color:#fff;border:0;border-radius:16px;padding:13px 26px;font-weight:800;font-size:15px;cursor:pointer;box-shadow:var(--ring-sm);font-family:inherit}
   .btn-next:hover:not(:disabled){background:var(--coral-deep)}
   .btn-next:disabled{background:var(--coral-soft);cursor:wait}
-  .btn-ghost{background:var(--coral-ghost);color:var(--coral-deep);border:0;border-radius:16px;padding:14px 22px;font-weight:800;font-size:14px;cursor:pointer;font-family:inherit}
+  .btn-ghost{background:var(--coral-ghost);color:var(--coral-deep);border:0;border-radius:16px;padding:13px 22px;font-weight:800;font-size:14px;cursor:pointer;font-family:inherit}
   .verdict{font-weight:800;font-size:16px}
   .verdict.good{color:var(--good)}
   .verdict.bad{color:var(--bad)}
 
-  .reveal{margin-top:18px;padding:16px 18px;border-radius:16px;background:var(--card-soft);border:2px solid var(--coral-ghost);display:none}
+  .reveal{margin-top:16px;padding:15px 18px;border-radius:16px;background:var(--card-soft);border:2px solid var(--coral-ghost);display:none}
   .reveal.show{display:block;animation:pop .25s ease backwards}
   @keyframes pop{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
   .reveal .rtitle{font-size:19px;font-weight:800;color:var(--coral-deep);margin-bottom:6px;word-break:break-word}
@@ -192,7 +292,7 @@
   @keyframes spin{to{transform:rotate(360deg)}}
   .errbox{background:#FDEBE9;border:2px solid var(--bad);color:#9c2d22;border-radius:16px;padding:18px;font-size:14px;line-height:1.7;font-weight:600}
   .errbox b{display:block;margin-bottom:6px;font-size:15px}
-  footer{text-align:center;color:var(--ink-soft);font-size:12px;margin-top:30px;line-height:1.7}
+  footer{text-align:center;color:var(--ink-soft);font-size:12px;margin-top:26px;line-height:1.7}
   footer a{color:var(--coral-deep)}
 
   @media(prefers-reduced-motion:reduce){
@@ -220,7 +320,7 @@
       <section class="card hero" id="hero">
         <div class="note" id="hero-note" aria-hidden="true">♪</div>
         <h1 id="hero-title">我要猜動漫歌！</h1>
-        <p id="hero-desc">從 AnimeThemes 資料庫即時抽題，聽片頭/片尾曲猜是哪部動畫。<br>挑選右側的模式、年份與難度，按「出題！」開始。</p>
+        <p id="hero-desc">從 AnimeThemes 資料庫即時抽題，聽片頭/片尾曲猜是哪部動畫。<br>挑選右側的模式、年份與難度，按「開始聽歌猜題！」開始。</p>
       </section>
 
       <!-- GAME CARD -->
@@ -231,17 +331,22 @@
 
         <!-- question -->
         <div id="question" class="hidden">
-          <!-- VIDEO STAGE (only visible in Video Quiz Mode) -->
+          <!-- VIDEO STAGE (double-buffered videos for instant next-question swap) -->
           <div class="video-stage hidden" id="video-stage">
             <div class="video-frame" id="video-frame">
-              <video id="video" playsinline preload="metadata" referrerpolicy="no-referrer"></video>
+              <video id="video-a" class="active" playsinline preload="auto" referrerpolicy="no-referrer"></video>
+              <video id="video-b" playsinline preload="auto" referrerpolicy="no-referrer"></video>
               <div class="video-mask" id="video-mask">
                 <div class="spinner"></div>
                 <div id="video-mask-msg">🎲 正在隨機抽取片段…</div>
               </div>
               <div class="video-hud">
                 <span class="vbadge" id="video-badge">🎬 隨機片段</span>
-                <button type="button" class="vbadge action hidden" id="video-unmute-pill">🔇 靜音盲猜中 · 點此開聲</button>
+                <div class="video-hud-right">
+                  <span class="vbadge preload-ok hidden" id="video-preload-pill">⚡ 下一題已預載</span>
+                  <button type="button" class="vbadge action hidden" id="video-unmute-pill">🔇 靜音盲猜中 · 點此開聲</button>
+                  <button type="button" class="vbadge action" id="video-fs-btn" title="切換全螢幕 (F)" aria-label="切換全螢幕">⛶ 全螢幕</button>
+                </div>
               </div>
             </div>
           </div>
@@ -252,8 +357,10 @@
               <div class="cap">封面（提示）</div>
             </button>
             <div class="qinfo">
-              <div class="sub" id="qtype">???</div>
-              <h2 id="qtitle">???</h2>
+              <div class="qinfo-head">
+                <div class="sub" id="qtype">???</div>
+                <h2 id="qtitle">???</h2>
+              </div>
               <div class="facts">
                 <div class="fact">年份：<span class="v" id="f-year">????</span><button type="button" class="tip" id="tip-year">點我提示</button></div>
                 <div class="fact">歌名：<span class="v" id="f-song">????</span><button type="button" class="tip" id="tip-song">點我提示</button></div>
@@ -262,7 +369,7 @@
             </div>
           </div>
 
-          <!-- unified media controls bar (audio in audio mode, video in video mode) -->
+          <!-- unified media controls bar (audio in audio mode, active video in video mode) -->
           <div class="audiobar">
             <audio id="audio" preload="auto"></audio>
             <audio id="preload-audio" preload="auto" muted class="hidden"></audio>
@@ -382,13 +489,13 @@
         </div>
       </div>
 
-      <button type="button" class="btn btn-primary" id="startbtn">開始聽歌猜題！</button>
+      <button type="button" class="btn btn-primary" id="startbtn">🎵 開始聽歌猜題！</button>
       <button type="button" class="btn-share" id="sharebtn">🔗 複製目前題庫挑戰連結</button>
       <button type="button" class="hint-link" id="howto">點我看出題技巧</button>
       <div id="howbox" class="hidden" style="font-size:12.5px;color:var(--ink-soft);line-height:1.8">
         年份越大、範圍越窄，題目越集中近年熱門番。先用提示縮小範圍，再按選項作答。<br>
         <b>🎵 聽歌模式</b>：可按「🔥 跳至副歌」直奔 0:45 精華段落。<br>
-        <b>🎬 影片模式</b>：自動從影片中段隨機空降播放（避開開頭標題卡），卡關時可按「🎲 隨機換片段」重抽畫面，也能自由選擇「隨機空降順播」或「隨機 10 秒短片段」以及預設有聲／靜音盲猜！<br>
+        <b>🎬 影片模式</b>：自動從影片中段隨機空降播放並於背景預載下一題影片（切換零等待），支援全螢幕與「🎲 隨機換片段」！<br>
         資料、音檔與影片來自 <b>AnimeThemes.moe</b>，需要連網。
       </div>
     </aside>
@@ -580,6 +687,21 @@ function computeRandomWindow(duration, playMode, prevStart = null, randFn = Math
   };
 }
 
+/* 洗牌題庫時鎖定已預載好的下一題在池頂（確保 100% 命中預載） */
+function shufflePreservingPinned(pool, pinnedId) {
+  if (!Array.isArray(pool) || pool.length <= 1) return pool;
+  if (pinnedId) {
+    const idx = pool.findIndex(x => x && x.id === pinnedId);
+    if (idx !== -1) {
+      const [pinned] = pool.splice(idx, 1);
+      shuffle(pool);
+      pool.push(pinned);
+      return pool;
+    }
+  }
+  return shuffle(pool);
+}
+
 /* ---------- state ---------- */
 const NOW_YEAR = new Date().getFullYear();
 const BEST_KEY = "tanime_quiz_best_v1";
@@ -640,6 +762,15 @@ const yearLastPage = new Map();  // year -> lastPage
 /* ---------- DOM helpers ---------- */
 const el = id => document.getElementById(id);
 
+function syncBodyModeClass() {
+  const isVideo = el("game").classList.contains("hidden")
+    ? (S.uiMode === "video")
+    : (S.cfg.mode === "video");
+  if (document.body && document.body.classList) {
+    document.body.classList.toggle("mode-video", isVideo);
+  }
+}
+
 function setUiMode(mode) {
   S.uiMode = mode === "video" ? "video" : "audio";
   const isVideo = S.uiMode === "video";
@@ -651,12 +782,13 @@ function setUiMode(mode) {
 
   el("video-settings-block").classList.toggle("hidden", !isVideo);
   el("startbtn").textContent = isVideo ? "🎬 開始看影片猜題！" : "🎵 開始聽歌猜題！";
+  syncBodyModeClass();
 
   if (!el("hero").classList.contains("hidden")) {
     el("hero-note").textContent = isVideo ? "🎬" : "♪";
     el("hero-title").textContent = isVideo ? "看 OP/ED 猜動畫！" : "我要猜動漫歌！";
     el("hero-desc").textContent = isVideo
-      ? "從 AnimeThemes 資料庫即時抽題，隨機空降播放官方 OP/ED 動畫影片來猜是哪部作品！可於右側選擇「隨機空降順播」或「隨機 10 秒短片段」以及預設有聲／靜音盲猜。"
+      ? "從 AnimeThemes 資料庫即時抽題，隨機空降播放官方 OP/ED 動畫影片來猜是哪部作品！支援自適應大畫面與背景預載下一題，切換零等待。"
       : "從 AnimeThemes 資料庫即時抽題，聽片頭/片尾曲猜是哪部動畫。挑選右側的模式、年份與難度，按「開始聽歌猜題！」開始。";
   }
 }
@@ -987,13 +1119,14 @@ async function fillPool(signal) {
     }
   }
   shuffle(bucket);
+
   for (const th of bucket.slice(0, PER_FILL)) {
     if (!S.seen.has(th.id) && !S.queued.has(th.id)) {
       S.queued.add(th.id);
       S.pool.push(th);
     }
   }
-  shuffle(S.pool);
+  shufflePreservingPinned(S.pool, preloadedNext ? preloadedNext.qId : null);
 }
 
 /* 雙年份並行抽題，將首次開局等待時間減半 */
@@ -1085,20 +1218,53 @@ function recordHistory(q, statusIcon) {
   }
 }
 
-/* ---------- Unified Media Handling (Audio Mode & Video Mode) ---------- */
+/* ---------- Unified Media Handling + Double-Buffered Video Preload ---------- */
 const audio = el("audio");
-const video = el("video");
+const videoSlots = [el("video-a"), el("video-b")];
+const slotCleanups = [null, null];
+let activeVideoIdx = 0;
+let preloadedNext = null; // { token, qId, url, slotIdx, playMode, win, ready, failed, callbacks }
 const preloadAudio = el("preload-audio");
 let curObjUrl = null;
 let mediaAbort = null;
 let mediaToken = null;
 
+function getActiveVideo() {
+  return videoSlots[activeVideoIdx];
+}
+
 function getActiveMedia() {
-  return S.cfg.mode === "video" ? video : audio;
+  return S.cfg.mode === "video" ? getActiveVideo() : audio;
+}
+
+function resetVideoSlot(idx) {
+  if (slotCleanups[idx]) {
+    slotCleanups[idx]();
+    slotCleanups[idx] = null;
+  }
+  const v = videoSlots[idx];
+  if (!v) return;
+  v.classList.remove("active");
+  try { v.pause(); } catch (_) {}
+  v.removeAttribute("src");
+  try { v.load(); } catch (_) {}
+  v.muted = true;
+  if (preloadedNext && preloadedNext.slotIdx === idx) {
+    preloadedNext = null;
+  }
+}
+
+function updatePreloadPill() {
+  const pill = el("video-preload-pill");
+  if (!pill) return;
+  if (S.cfg.mode === "video" && preloadedNext && preloadedNext.ready && !preloadedNext.failed) {
+    pill.classList.remove("hidden");
+  } else {
+    pill.classList.add("hidden");
+  }
 }
 
 function prewarmNextTrack() {
-  // 僅在聽歌模式背景預熱下一首小檔案 .ogg；影片模式不預熱大檔 .webm 以免搶頻寬
   if (S.cfg.mode !== "audio" || !preloadAudio || S.pool.length === 0) return;
   const nextQ = S.pool[S.pool.length - 1];
   const safeNext = nextQ && safeHttpUrl(nextQ.audio);
@@ -1107,24 +1273,126 @@ function prewarmNextTrack() {
   }
 }
 
-function stopMedia() {
+/* 雙緩衝背景預載下一題影片（先載入 metadata 並預先 seek 到隨機片段緩衝影格） */
+function prewarmNextVideo() {
+  if (S.cfg.mode !== "video" || S.pool.length === 0) return;
+  const nextQ = S.pool[S.pool.length - 1];
+  const safeUrl = nextQ && safeHttpUrl(nextQ.video);
+  if (!safeUrl) return;
+
+  if (
+    preloadedNext &&
+    preloadedNext.qId === nextQ.id &&
+    preloadedNext.playMode === S.cfg.videoPlayMode &&
+    !preloadedNext.failed
+  ) {
+    updatePreloadPill();
+    return;
+  }
+
+  const standbyIdx = 1 - activeVideoIdx;
+  resetVideoSlot(standbyIdx);
+
+  const standbyEl = videoSlots[standbyIdx];
+  const entry = {
+    token: Symbol("preload"),
+    qId: nextQ.id,
+    url: safeUrl,
+    slotIdx: standbyIdx,
+    playMode: S.cfg.videoPlayMode,
+    win: null,
+    ready: false,
+    failed: false,
+    callbacks: [],
+  };
+  preloadedNext = entry;
+  updatePreloadPill();
+
+  const notifyAll = () => {
+    const cbs = entry.callbacks.splice(0, entry.callbacks.length);
+    for (const fn of cbs) fn();
+  };
+
+  const markReady = () => {
+    if (preloadedNext !== entry || entry.ready || entry.failed) return;
+    if (!entry.win) return;
+    entry.ready = true;
+    updatePreloadPill();
+    notifyAll();
+  };
+
+  const onMeta = () => {
+    if (preloadedNext !== entry) return;
+    entry.win = computeRandomWindow(standbyEl.duration, entry.playMode);
+    try {
+      standbyEl.currentTime = entry.win.start;
+    } catch (_) {
+      markReady();
+    }
+  };
+
+  const onSeeked = () => {
+    if (preloadedNext !== entry || !entry.win) return;
+    if (standbyEl.readyState >= 2) markReady();
+  };
+
+  const onCanPlay = () => {
+    if (preloadedNext !== entry || !entry.win) return;
+    if (!standbyEl.seeking) markReady();
+  };
+
+  const onError = () => {
+    if (preloadedNext !== entry) return;
+    entry.failed = true;
+    updatePreloadPill();
+    notifyAll();
+  };
+
+  standbyEl.addEventListener("loadedmetadata", onMeta);
+  standbyEl.addEventListener("seeked", onSeeked);
+  standbyEl.addEventListener("canplay", onCanPlay);
+  standbyEl.addEventListener("error", onError);
+
+  slotCleanups[standbyIdx] = () => {
+    standbyEl.removeEventListener("loadedmetadata", onMeta);
+    standbyEl.removeEventListener("seeked", onSeeked);
+    standbyEl.removeEventListener("canplay", onCanPlay);
+    standbyEl.removeEventListener("error", onError);
+  };
+
+  standbyEl.muted = true;
+  standbyEl.preload = "auto";
+  standbyEl.src = MEDIA_PROXY_PREFIX ? (MEDIA_PROXY_PREFIX + encodeURIComponent(safeUrl)) : safeUrl;
+  try { standbyEl.load(); } catch (_) {}
+}
+
+function stopActiveMedia() {
   mediaToken = Symbol("stopped");
   S.clipRange = null;
   if (mediaAbort) {
     mediaAbort.abort();
     mediaAbort = null;
   }
-  for (const m of [audio, video]) {
-    try { m.pause(); } catch (_) {}
-    m.removeAttribute("src");
-    try { m.load(); } catch (_) {}
-  }
+  try { audio.pause(); } catch (_) {}
+  audio.removeAttribute("src");
+  try { audio.load(); } catch (_) {}
+
+  resetVideoSlot(activeVideoIdx);
+
   if (curObjUrl) {
     URL.revokeObjectURL(curObjUrl);
     curObjUrl = null;
   }
   el("video-frame").classList.remove("seeking");
   el("playbtn").textContent = "▶";
+  updatePreloadPill();
+}
+
+function stopAllMedia() {
+  stopActiveMedia();
+  resetVideoSlot(1 - activeVideoIdx);
+  preloadedNext = null;
+  updatePreloadPill();
 }
 
 function setBuffering(on, msg = "") {
@@ -1140,6 +1408,7 @@ function setBuffering(on, msg = "") {
 
 function updateVideoHud() {
   if (S.cfg.mode !== "video" || !S.cur) return;
+  const v = getActiveVideo();
   const ncLabel = S.cur.videoNc ? "官方無字幕 (NC)" : "一般版 OP/ED";
   let clipText = "準備中…";
   if (S.clipRange) {
@@ -1154,12 +1423,13 @@ function updateVideoHud() {
   el("video-badge").textContent = `🎬 ${ncLabel} · ${clipText}`;
 
   const pill = el("video-unmute-pill");
-  if (video.muted || video.volume === 0) {
+  if (v.muted || v.volume === 0) {
     pill.classList.remove("hidden");
     pill.textContent = S.answered ? "🔇 點此開啟聲音" : "🔇 靜音盲猜中 · 點此開聲";
   } else {
     pill.classList.add("hidden");
   }
+  updatePreloadPill();
 }
 
 function syncMuteIcon() {
@@ -1173,6 +1443,7 @@ function applyModeLayout() {
   el("video-stage").classList.toggle("hidden", !isVideo);
   el("cover").classList.toggle("hidden", isVideo);
   el("play-area").classList.toggle("compact", isVideo);
+  syncBodyModeClass();
 
   const actionBtn = el("chorusbtn");
   if (isVideo) {
@@ -1186,7 +1457,7 @@ function applyModeLayout() {
   const kbdBar = el("kbd-bar");
   kbdBar.textContent = "";
   const items = isVideo
-    ? [["1~6", " 選答案 · "], ["Space", " 播放/暫停 · "], ["R", " 隨機換片段 · "], ["M", " 靜音 · "], ["←→", " ±10秒 · "], ["H", " 提示 · "], ["N", " 下一題/略過"]]
+    ? [["1~6", " 選答案 · "], ["Space", " 播放/暫停 · "], ["R", " 隨機換片段 · "], ["F", " 全螢幕 · "], ["M", " 靜音 · "], ["←→", " ±10秒 · "], ["H", " 提示 · "], ["N", " 下一題/略過"]]
     : [["1~6", " 選答案 · "], ["Space", " 播放/暫停 · "], ["←→", " ±10秒 · "], ["C", " 跳副歌 · "], ["H", " 提示 · "], ["N", " 下一題/略過"]];
   kbdBar.appendChild(document.createTextNode("快捷鍵："));
   for (const [k, desc] of items) {
@@ -1197,7 +1468,7 @@ function applyModeLayout() {
 }
 
 async function loadAudio(orig) {
-  stopMedia();
+  stopActiveMedia();
   const safeOrig = safeHttpUrl(orig);
   if (!safeOrig) {
     setBuffering(false, "音訊網址無效，請按「略過」換一首。");
@@ -1243,9 +1514,39 @@ async function loadAudio(orig) {
   }
 }
 
-function seekVideoToRandom(token, isReroll = false) {
-  if (mediaToken !== token || !video.src) return;
-  const dur = video.duration;
+function playRevealedActiveVideo(token) {
+  if (mediaToken !== token) return;
+  const v = getActiveVideo();
+  el("video-frame").classList.remove("seeking");
+  el("chorusbtn").disabled = false;
+  if (Number.isFinite(v.duration) && v.duration > 0) {
+    el("dur").textContent = fmt(v.duration);
+    el("seek").value = (v.currentTime / v.duration) * 100;
+  }
+  el("cur").textContent = fmt(v.currentTime);
+  updateVideoHud();
+
+  v.play().then(() => {
+    if (mediaToken === token) {
+      setBuffering(false);
+      // 目前影片開始順暢播放後，立即在背景預載下一題影片
+      prewarmNextVideo();
+    }
+  }).catch(err => {
+    if (mediaToken !== token) return;
+    if (err && err.name === "NotAllowedError") {
+      setBuffering(false, "瀏覽器已阻擋自動播放，請按 ▶ 開始播放（或先點 🔇 靜音播放）");
+    } else {
+      setBuffering(false);
+    }
+    prewarmNextVideo();
+  });
+}
+
+function seekActiveVideoToRandom(token, isReroll = false) {
+  const v = getActiveVideo();
+  if (mediaToken !== token || !v.src) return;
+  const dur = v.duration;
   const prevStart = isReroll && S.clipRange ? S.clipRange.start : null;
   const win = computeRandomWindow(dur, S.cfg.videoPlayMode, prevStart);
   S.clipRange = win;
@@ -1257,50 +1558,121 @@ function seekVideoToRandom(token, isReroll = false) {
   el("chorusbtn").disabled = true;
 
   let finished = false;
-  const finishSeek = async () => {
+  const finishSeek = () => {
     if (finished || mediaToken !== token) return;
     finished = true;
-    frame.classList.remove("seeking");
-    el("chorusbtn").disabled = false;
-    updateVideoHud();
-    try {
-      await video.play();
-      if (mediaToken === token) setBuffering(false);
-    } catch (err) {
-      if (mediaToken !== token) return;
-      if (err && err.name === "NotAllowedError") {
-        setBuffering(false, "瀏覽器已阻擋自動播放，請按 ▶ 開始播放（或先點 🔇 靜音播放）");
-      } else {
-        setBuffering(false);
-      }
-    }
+    playRevealedActiveVideo(token);
   };
 
-  video.addEventListener("seeked", finishSeek, { once: true });
-  // 安全保護：避免極少數瀏覽器在 seek 到相同秒數時未觸發 seeked
+  v.addEventListener("seeked", finishSeek, { once: true });
   setTimeout(finishSeek, 4500);
 
   try {
-    video.currentTime = win.start;
+    v.currentTime = win.start;
   } catch (_) {
     finishSeek();
   }
 }
 
-function loadVideo(orig) {
-  stopMedia();
-  const safeOrig = safeHttpUrl(orig);
+function loadVideo(q) {
+  const safeOrig = safeHttpUrl(q && q.video);
   if (!safeOrig) {
+    stopActiveMedia();
     setBuffering(false, "影片網址無效，請按「略過」換一題。");
     return;
   }
+
+  // 檢查是否命中背景雙緩衝預載（直接交換槽位，零等待秒播！）
+  const hit = (
+    preloadedNext &&
+    preloadedNext.qId === q.id &&
+    !preloadedNext.failed &&
+    preloadedNext.playMode === S.cfg.videoPlayMode
+  ) ? preloadedNext : null;
+
+  if (hit) {
+    // 先把監聽器從 standby 拆掉前，先保留狀態
+    preloadedNext = null;
+    stopActiveMedia(); // 只清舊 active slot，不動 hit.slotIdx！
+
+    activeVideoIdx = hit.slotIdx;
+    const v = getActiveVideo();
+    v.classList.add("active");
+    v.muted = S.cfg.videoAudioMode === "muted";
+    v.volume = savedVol;
+
+    const token = Symbol("video");
+    mediaToken = token;
+    syncMuteIcon();
+
+    if (hit.ready && hit.win) {
+      // 100% 預載並 seek 完成 -> 立即現身開播！
+      if (slotCleanups[activeVideoIdx]) {
+        slotCleanups[activeVideoIdx]();
+        slotCleanups[activeVideoIdx] = null;
+      }
+      S.clipRange = hit.win;
+      setBuffering(false);
+      playRevealedActiveVideo(token);
+      return;
+    }
+
+    // 預載進行到一半 -> 承接既有下載，不用重頭載入！
+    if (slotCleanups[activeVideoIdx]) {
+      slotCleanups[activeVideoIdx]();
+      slotCleanups[activeVideoIdx] = null;
+    }
+    el("video-frame").classList.add("seeking");
+    el("video-mask-msg").textContent = "⚡ 預載緩衝即將完成…";
+    el("chorusbtn").disabled = true;
+    setBuffering(true, "完成預載緩衝中…");
+
+    let settled = false;
+    const onPromotedReady = () => {
+      if (settled || mediaToken !== token) return;
+      settled = true;
+      if (hit.win) {
+        S.clipRange = hit.win;
+        playRevealedActiveVideo(token);
+      } else if (Number.isFinite(v.duration) && v.duration > 0) {
+        seekActiveVideoToRandom(token, false);
+      } else {
+        v.addEventListener("loadedmetadata", () => {
+          if (mediaToken === token) seekActiveVideoToRandom(token, false);
+        }, { once: true });
+      }
+    };
+
+    const checkPromoteMeta = () => {
+      if (mediaToken !== token || settled) return;
+      if (!hit.win) {
+        hit.win = computeRandomWindow(v.duration, S.cfg.videoPlayMode);
+        try { v.currentTime = hit.win.start; } catch (_) { onPromotedReady(); }
+      }
+    };
+    const checkPromoteSeeked = () => {
+      if (mediaToken !== token || settled) return;
+      if (hit.win) onPromotedReady();
+    };
+    v.addEventListener("loadedmetadata", checkPromoteMeta, { once: true });
+    v.addEventListener("seeked", checkPromoteSeeked, { once: true });
+    if (v.readyState >= 1 && !hit.win) checkPromoteMeta();
+    else if (hit.win && !v.seeking && v.readyState >= 2) onPromotedReady();
+    setTimeout(onPromotedReady, 5000);
+    return;
+  }
+
+  // 冷啟動載入（如第 1 題或重新抽池後）
+  stopActiveMedia();
+  const v = getActiveVideo();
+  v.classList.add("active");
 
   const token = Symbol("video");
   mediaToken = token;
   S.clipRange = null;
 
-  video.muted = S.cfg.videoAudioMode === "muted";
-  video.volume = savedVol;
+  v.muted = S.cfg.videoAudioMode === "muted";
+  v.volume = savedVol;
   syncMuteIcon();
 
   el("video-frame").classList.add("seeking");
@@ -1310,21 +1682,23 @@ function loadVideo(orig) {
 
   const onMeta = () => {
     if (mediaToken !== token) return;
-    el("dur").textContent = fmt(video.duration);
-    seekVideoToRandom(token, false);
+    el("dur").textContent = fmt(v.duration);
+    seekActiveVideoToRandom(token, false);
   };
-  video.addEventListener("loadedmetadata", onMeta, { once: true });
+  v.addEventListener("loadedmetadata", onMeta, { once: true });
 
-  video.src = MEDIA_PROXY_PREFIX ? (MEDIA_PROXY_PREFIX + encodeURIComponent(safeOrig)) : safeOrig;
-  try { video.load(); } catch (_) {}
+  v.preload = "auto";
+  v.src = MEDIA_PROXY_PREFIX ? (MEDIA_PROXY_PREFIX + encodeURIComponent(safeOrig)) : safeOrig;
+  try { v.load(); } catch (_) {}
 }
 
 function jumpToChorusOrRandom() {
   if (S.cfg.mode === "video") {
-    if (!video.src || !Number.isFinite(video.duration) || video.duration <= 0) return;
+    const v = getActiveVideo();
+    if (!v.src || !Number.isFinite(v.duration) || v.duration <= 0) return;
     const token = mediaToken;
     if (!token) return;
-    seekVideoToRandom(token, true);
+    seekActiveVideoToRandom(token, true);
     return;
   }
   if (!audio.src) return;
@@ -1336,13 +1710,30 @@ function jumpToChorusOrRandom() {
   }
 }
 
+function toggleVideoFullscreen() {
+  if (S.cfg.mode !== "video") return;
+  const frame = el("video-frame");
+  if (!frame) return;
+  try {
+    if (document.fullscreenElement) {
+      document.exitFullscreen();
+    } else if (frame.requestFullscreen) {
+      frame.requestFullscreen();
+    } else if (getActiveVideo().webkitEnterFullscreen) {
+      getActiveVideo().webkitEnterFullscreen();
+    }
+  } catch (_) {}
+}
+
+el("video-fs-btn").onclick = toggleVideoFullscreen;
+
 async function startGame() {
   if (activeAbort) activeAbort.abort();
   const ctrl = new AbortController();
   activeAbort = ctrl;
   const gen = ++S.reqGen;
 
-  stopMedia();
+  stopAllMedia();
 
   let fromY = +el("yearFrom").value;
   let toY = +el("yearTo").value;
@@ -1386,6 +1777,7 @@ async function startGame() {
   el("startbtn").disabled = true;
   el("hero").classList.add("hidden");
   el("game").classList.remove("hidden");
+  syncBodyModeClass();
   el("error").classList.add("hidden");
   el("question").classList.add("hidden");
   el("loading").classList.remove("hidden");
@@ -1428,19 +1820,22 @@ async function nextQuestion(callerGen, callerSignal) {
     gen = ++S.reqGen;
   }
 
-  stopMedia();
   el("nextbtn").disabled = true;
   el("error").classList.add("hidden");
 
   // 若池子已經有題目，直接秒切題目並在背景補池；否則顯示載入中
   if (S.pool.length === 0) {
+    stopAllMedia();
     el("question").classList.add("hidden");
     el("loading").classList.remove("hidden");
     try {
       await ensurePool(CHOICES_BY_DIFF[S.cfg.difficulty] + 3, signal);
     } catch (_) {}
   } else if (S.pool.length < CHOICES_BY_DIFF[S.cfg.difficulty] + 3) {
-    ensurePool(CHOICES_BY_DIFF[S.cfg.difficulty] + 4, signal).then(() => prewarmNextTrack()).catch(() => {});
+    ensurePool(CHOICES_BY_DIFF[S.cfg.difficulty] + 4, signal).then(() => {
+      prewarmNextTrack();
+      prewarmNextVideo();
+    }).catch(() => {});
   }
 
   if (gen !== S.reqGen) return;
@@ -1498,7 +1893,7 @@ async function nextQuestion(callerGen, callerSignal) {
   el("playbtn").textContent = "▶";
 
   if (S.cfg.mode === "video") {
-    loadVideo(q.video);
+    loadVideo(q);
   } else {
     loadAudio(q.audio);
     prewarmNextTrack();
@@ -1627,6 +2022,7 @@ function revealAll(q) {
     prewarmNextTrack();
   } else {
     updateVideoHud();
+    prewarmNextVideo();
   }
 }
 
@@ -1694,7 +2090,7 @@ function revealNextHint() {
   }
 }
 
-/* ---------- media controls (shared between Audio & Video) ---------- */
+/* ---------- media controls (shared between Audio & Active Video Slot) ---------- */
 const VOL_KEY = "tanime_quiz_volume";
 let savedVol = 0.8;
 try {
@@ -1702,7 +2098,8 @@ try {
   if (Number.isFinite(v) && v >= 0 && v <= 1) savedVol = v;
 } catch (_) {}
 audio.volume = savedVol;
-video.volume = savedVol;
+videoSlots[0].volume = savedVol;
+videoSlots[1].volume = savedVol;
 el("vol").value = String(savedVol);
 syncMuteIcon();
 
@@ -1713,10 +2110,12 @@ el("mutebtn").onclick = () => {
 };
 
 el("video-unmute-pill").onclick = () => {
-  video.muted = false;
-  if (video.volume === 0) {
+  const v = getActiveVideo();
+  v.muted = false;
+  if (v.volume === 0) {
     savedVol = 0.8;
-    video.volume = savedVol;
+    videoSlots[0].volume = savedVol;
+    videoSlots[1].volume = savedVol;
     audio.volume = savedVol;
     el("vol").value = String(savedVol);
   }
@@ -1727,7 +2126,8 @@ el("vol").oninput = e => {
   const v = Math.min(1, Math.max(0, +e.target.value));
   savedVol = v;
   audio.volume = v;
-  video.volume = v;
+  videoSlots[0].volume = v;
+  videoSlots[1].volume = v;
   const m = getActiveMedia();
   if (v > 0 && m.muted) m.muted = false;
   syncMuteIcon();
@@ -1749,11 +2149,12 @@ function togglePlayPause() {
 }
 
 el("playbtn").onclick = togglePlayPause;
-video.onclick = togglePlayPause;
+videoSlots[0].onclick = togglePlayPause;
+videoSlots[1].onclick = togglePlayPause;
 el("chorusbtn").onclick = jumpToChorusOrRandom;
 
-function bindMediaEvents(m, modeName) {
-  const isActive = () => S.cfg.mode === modeName;
+function bindMediaEvents(m, modeName, slotIdx = -1) {
+  const isActive = () => S.cfg.mode === modeName && (modeName !== "video" || activeVideoIdx === slotIdx);
 
   m.addEventListener("play", () => {
     if (!isActive()) return;
@@ -1807,7 +2208,8 @@ function bindMediaEvents(m, modeName) {
 }
 
 bindMediaEvents(audio, "audio");
-bindMediaEvents(video, "video");
+bindMediaEvents(videoSlots[0], "video", 0);
+bindMediaEvents(videoSlots[1], "video", 1);
 
 el("back10").onclick = () => {
   const m = getActiveMedia();
@@ -1869,6 +2271,9 @@ window.addEventListener("keydown", e => {
   } else if (e.code === "KeyR" && S.cfg.mode === "video") {
     e.preventDefault();
     jumpToChorusOrRandom();
+  } else if (e.code === "KeyF" && S.cfg.mode === "video") {
+    e.preventDefault();
+    toggleVideoFullscreen();
   } else if (e.code === "KeyM") {
     e.preventDefault();
     el("mutebtn").click();
