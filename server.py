@@ -115,9 +115,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self._send_simple(400, b"invalid payload length", "text/plain; charset=utf-8")
             return
         req_body = self.rfile.read(length)
+        is_shuffle = b"animethemeShuffle" in req_body
         cache_key = ("GQL", req_body)
-        with _cache_lock:
-            hit = _cache.get(cache_key)
+        hit = None
+        if not is_shuffle:
+            with _cache_lock:
+                hit = _cache.get(cache_key)
         if hit:
             body, ctype = hit
         else:
@@ -135,10 +138,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 with urllib.request.urlopen(req, timeout=20) as r:
                     body = r.read()
                     ctype = r.headers.get("Content-Type", "application/json")
-                with _cache_lock:
-                    if len(_cache) > 400:
-                        _cache.clear()
-                    _cache[cache_key] = (body, ctype)
+                if not is_shuffle:
+                    with _cache_lock:
+                        if len(_cache) > 400:
+                            _cache.clear()
+                        _cache[cache_key] = (body, ctype)
             except urllib.error.HTTPError as e:
                 self._send_simple(e.code, e.read(), "application/json")
                 return
