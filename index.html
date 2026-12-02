@@ -631,10 +631,12 @@ function safeHttpUrl(raw) {
   }
 }
 
-function buildMediaSrcWithFragment(rawUrl, startSec = null) {
+function buildMediaSrcWithFragment(rawUrl, startSec = null, bypassProxy = false) {
   const safeOrig = safeHttpUrl(rawUrl);
   if (!safeOrig) return null;
-  const base = MEDIA_PROXY_PREFIX ? (MEDIA_PROXY_PREFIX + encodeURIComponent(safeOrig)) : safeOrig;
+  const base = (MEDIA_PROXY_PREFIX && !bypassProxy)
+    ? (MEDIA_PROXY_PREFIX + encodeURIComponent(safeOrig))
+    : safeOrig;
   if (Number.isFinite(startSec) && startSec > 0) {
     return `${base}#t=${Math.floor(startSec)}`;
   }
@@ -1465,19 +1467,60 @@ function recordHistory(q, statusIcon) {
   }
 }
 
-/* ---------- 4-Slot Video Manager (1 Active + Up to 3 Sequential Preloads + #t= Optimization) ---------- */
+/* ---------- 4-Slot Video Manager (1 Active + Up to 3 Preloads + Worker Single-GET Blob) ---------- */
 const audio = el("audio");
 const videoSlots = [el("video-a"), el("video-b"), el("video-c"), el("video-d")];
 const slotCleanups = [null, null, null, null];
 const slotState = [null, null, null, null];
+const slotAborts = [null, null, null, null];
+const slotBlobUrls = [null, null, null, null];
 let activeVideoIdx = 0;
 let activeVideoRetry = null;
+let activeProxyCacheStatus = ""; // "", "HIT", "MISS"
 let preloadScheduleTimer = null;
 let preloadCooldownUntil = 0;
 
 function getPreloadDelays() {
-  // AnimeThemes 採溫和節流避開 Nginx burst=5 503（快跳題時不會白白發起預載）
+  if (MEDIA_PROXY_PREFIX) {
+    // 經由 Cloudflare Worker 單次 GET + 邊緣快取時，每題僅 0～1 次源站請求，可安全加速預載
+    return { firstMs: 1200, nextMs: 2500, cooldownMs: 18000 };
+  }
+  // 直連 AnimeThemes 採溫和節流避開 Nginx burst=5 503（快跳題時不會白白發起預載）
   return { firstMs: 5500, nextMs: 9000, cooldownMs: 28000 };
+}
+
+async function fetchProxyVideoBlob(slotIdx, rawUrl) {
+  const safeOrig = safeHttpUrl(rawUrl);
+  if (!safeOrig || !MEDIA_PROXY_PREFIX) return null;
+
+  if (slotAborts[slotIdx]) {
+    slotAborts[slotIdx].abort();
+  }
+  const ctrl = new AbortController();
+  slotAborts[slotIdx] = ctrl;
+
+  const proxyUrl = MEDIA_PROXY_PREFIX + encodeURIComponent(safeOrig);
+  const res = await fetch(proxyUrl, { signal: ctrl.signal });
+  if (!res.ok) {
+    const err = new Error("proxy HTTP " + res.status);
+    err.status = res.status;
+    throw err;
+  }
+  const cacheHeader = (res.headers && res.headers.get("X-Proxy-Cache")) || "";
+  const blob = await res.blob();
+  if (ctrl.signal.aborted) {
+    const ab = new Error("Aborted");
+    ab.name = "AbortError";
+    throw ab;
+  }
+  if (slotBlobUrls[slotIdx]) {
+    URL.revokeObjectURL(slotBlobUrls[slotIdx]);
+    slotBlobUrls[slotIdx] = null;
+  }
+  const objUrl = URL.createObjectURL(blob);
+  slotBlobUrls[slotIdx] = objUrl;
+  if (slotAborts[slotIdx] === ctrl) slotAborts[slotIdx] = null;
+  return { objUrl, cacheStatus: cacheHeader };
 }
 
 const preloadAudio = el("preload-audio");
@@ -1526,18 +1569,27 @@ function resetVideoSlot(idx) {
     slotCleanups[idx]();
     slotCleanups[idx] = null;
   }
+  if (slotAborts[idx]) {
+    slotAborts[idx].abort();
+    slotAborts[idx] = null;
+  }
   if (slotState[idx] && slotState[idx].retryTimer) {
     clearTimeout(slotState[idx].retryTimer);
   }
   slotState[idx] = null;
 
   const v = videoSlots[idx];
-  if (!v) return;
-  v.classList.remove("active");
-  try { v.pause(); } catch (_) {}
-  v.removeAttribute("src");
-  try { v.load(); } catch (_) {}
-  v.muted = true;
+  if (v) {
+    v.classList.remove("active");
+    try { v.pause(); } catch (_) {}
+    v.removeAttribute("src");
+    try { v.load(); } catch (_) {}
+    v.muted = true;
+  }
+  if (slotBlobUrls[idx]) {
+    URL.revokeObjectURL(slotBlobUrls[idx]);
+    slotBlobUrls[idx] = null;
+  }
 }
 
 function updatePreloadPill() {
@@ -1683,9 +1735,28 @@ function startStandbyPreload(slotIdx, q) {
       if (slotState[slotIdx] === entry && !entry.ready && !entry.failed) {
         onError();
       }
-    }, 15000);
-    // 直接使用 #t= Media Fragment + preload="auto"，省下先抓 metadata 再 seek 的額外請求
-    const src = buildMediaSrcWithFragment(entry.urls[entry.urlIdx], entry.estStart);
+    }, MEDIA_PROXY_PREFIX ? 35000 : 15000);
+
+    const rawUrl = entry.urls[entry.urlIdx];
+    if (MEDIA_PROXY_PREFIX) {
+      // 透過 Cloudflare Worker 單次完整 GET 載成記憶體 Blob（跳轉 0ms、不再發 Range 請求）
+      entry.blobPromise = fetchProxyVideoBlob(slotIdx, rawUrl);
+      entry.blobPromise.then(res => {
+        if (slotState[slotIdx] !== entry || entry.failed || !res) return;
+        entry.cacheStatus = res.cacheStatus || "";
+        v.muted = true;
+        v.preload = "auto";
+        v.src = res.objUrl;
+      }).catch(err => {
+        if (err && err.name === "AbortError") return;
+        if (slotState[slotIdx] !== entry || entry.failed) return;
+        onError();
+      });
+      return;
+    }
+
+    // 無代理時：使用 #t= Media Fragment + preload="auto"，省下先抓 metadata 再 seek 的額外請求
+    const src = buildMediaSrcWithFragment(rawUrl, entry.estStart);
     if (!src) return;
     v.muted = true;
     v.preload = "auto";
@@ -1802,7 +1873,10 @@ function setBuffering(on, msg = "") {
 function updateVideoHud() {
   if (S.cfg.mode !== "video" || !S.cur) return;
   const v = getActiveVideo();
-  const srcPrefix = S.cur.source === "openings" ? "openings.moe" : (S.cur.videoNc ? "無字幕 (NC)" : "一般版");
+  const ncLabel = S.cur.videoNc ? "無字幕 (NC)" : "一般版";
+  const proxyTag = MEDIA_PROXY_PREFIX
+    ? (activeProxyCacheStatus === "HIT" ? " · ⚡ 邊緣快取命中" : " · ⚡ 代理快取")
+    : "";
   let clipText = "準備中…";
   if (S.clipRange) {
     if (S.cfg.videoPlayMode === "clip10" && S.clipRange.end != null && !S.answered) {
@@ -1813,7 +1887,7 @@ function updateVideoHud() {
       clipText = `隨機空降 ${fmt(S.clipRange.start)}`;
     }
   }
-  el("video-badge").textContent = `🎬 ${srcPrefix} · ${clipText}`;
+  el("video-badge").textContent = `🎬 ${ncLabel}${proxyTag} · ${clipText}`;
 
   const pill = el("video-unmute-pill");
   if (v.muted || v.volume === 0) {
@@ -1970,13 +2044,11 @@ function seekActiveVideoToRandom(token, isReroll = false, forcedWin = null) {
   }
 }
 
-/* 使用 #t= Media Fragment 直接於預估中段起播，減少 1～2 次 HTTP Range 請求 */
-function startActiveVideoSrc(token, rawUrl) {
+/* 載入主槽位影片：若已設定 Cloudflare Worker 代理則單次 GET 轉 Blob，否則使用 #t= Media Fragment */
+function startActiveVideoSrc(token, rawUrl, bypassProxy = false) {
   if (mediaToken !== token) return;
   const v = getActiveVideo();
   const estStart = estimateInitialStart(S.cfg.videoPlayMode);
-  const src = buildMediaSrcWithFragment(rawUrl, estStart);
-  if (!src) return;
 
   if (slotCleanups[activeVideoIdx]) {
     slotCleanups[activeVideoIdx]();
@@ -1986,42 +2058,71 @@ function startActiveVideoSrc(token, rawUrl) {
   el("video-frame").classList.add("seeking");
   el("chorusbtn").disabled = true;
 
-  const onMeta = () => {
-    slotCleanups[activeVideoIdx] = null;
-    if (mediaToken !== token) return;
-    el("dur").textContent = fmt(v.duration);
-    const resolved = resolveInitialWindow(v.duration, S.cfg.videoPlayMode, estStart);
-    S.clipRange = { start: resolved.start, end: resolved.end };
-    const needManualSeek = resolved.needsSeek || Math.abs((v.currentTime || 0) - resolved.start) > 3;
+  const attachMetadataHandler = (isBlobSource) => {
+    const onMeta = () => {
+      slotCleanups[activeVideoIdx] = null;
+      if (mediaToken !== token) return;
+      el("dur").textContent = fmt(v.duration);
+      const resolved = isBlobSource
+        ? { ...computeRandomWindow(v.duration, S.cfg.videoPlayMode), needsSeek: true }
+        : resolveInitialWindow(v.duration, S.cfg.videoPlayMode, estStart);
+      S.clipRange = { start: resolved.start, end: resolved.end };
+      const needManualSeek = resolved.needsSeek || Math.abs((v.currentTime || 0) - resolved.start) > 3;
 
-    if (needManualSeek) {
-      seekActiveVideoToRandom(token, false, S.clipRange);
-    } else if (v.readyState >= 2 && !v.seeking) {
-      playRevealedActiveVideo(token);
-    } else {
-      let done = false;
-      const revealWhenReady = () => {
-        if (done || mediaToken !== token || v.error) return;
-        done = true;
+      if (needManualSeek) {
+        seekActiveVideoToRandom(token, false, S.clipRange);
+      } else if (v.readyState >= 2 && !v.seeking) {
         playRevealedActiveVideo(token);
-      };
-      v.addEventListener("canplay", revealWhenReady, { once: true });
-      v.addEventListener("seeked", revealWhenReady, { once: true });
-      setTimeout(revealWhenReady, 4500);
-    }
+      } else {
+        let done = false;
+        const revealWhenReady = () => {
+          if (done || mediaToken !== token || v.error) return;
+          done = true;
+          playRevealedActiveVideo(token);
+        };
+        v.addEventListener("canplay", revealWhenReady, { once: true });
+        v.addEventListener("seeked", revealWhenReady, { once: true });
+        setTimeout(revealWhenReady, 4500);
+      }
+    };
+
+    v.addEventListener("loadedmetadata", onMeta, { once: true });
+    slotCleanups[activeVideoIdx] = () => v.removeEventListener("loadedmetadata", onMeta);
   };
 
-  v.addEventListener("loadedmetadata", onMeta, { once: true });
-  slotCleanups[activeVideoIdx] = () => v.removeEventListener("loadedmetadata", onMeta);
+  if (MEDIA_PROXY_PREFIX && !bypassProxy) {
+    activeProxyCacheStatus = "";
+    el("video-mask-msg").textContent = "⚡ 正在透過邊緣快取載入影片…";
+    fetchProxyVideoBlob(activeVideoIdx, rawUrl).then(res => {
+      if (mediaToken !== token || !res) return;
+      activeProxyCacheStatus = res.cacheStatus || "";
+      attachMetadataHandler(true);
+      v.preload = "auto";
+      v.src = res.objUrl;
+    }).catch(err => {
+      if (err && err.name === "AbortError") return;
+      if (mediaToken !== token) return;
+      if (err && err.status === 503) {
+        handleActiveVideoError(true);
+      } else {
+        // 代理異常（例如網址填錯或暫離線）時自動回退直連，不中斷遊戲
+        startActiveVideoSrc(token, rawUrl, true);
+      }
+    });
+    return;
+  }
 
+  const src = buildMediaSrcWithFragment(rawUrl, estStart, bypassProxy);
+  if (!src) return;
+  attachMetadataHandler(false);
   v.preload = "auto";
   v.src = src;
 }
 
-function handleActiveVideoError() {
+function handleActiveVideoError(fromProxyFetch = false) {
   const retry = activeVideoRetry;
   const v = getActiveVideo();
-  if (!retry || retry.token !== mediaToken || !v.getAttribute("src")) return;
+  if (!retry || retry.token !== mediaToken || (!fromProxyFetch && !v.getAttribute("src"))) return;
 
   el("retrybtn").classList.remove("hidden");
   if (retry.timer) clearTimeout(retry.timer);
@@ -2121,6 +2222,7 @@ function loadVideo(q) {
 
     const token = Symbol("video");
     mediaToken = token;
+    activeProxyCacheStatus = hit.cacheStatus || "";
     activeVideoRetry = { token, urls: hit.urls, urlIdx: hit.urlIdx, retries: 0, timer: null, countdownTimer: null };
     syncMuteIcon();
 
@@ -2135,6 +2237,31 @@ function loadVideo(q) {
     el("video-mask-msg").textContent = "⚡ 預載緩衝即將完成…";
     el("chorusbtn").disabled = true;
     setBuffering(true, "完成預載緩衝中…");
+
+    // 若背景槽位仍在執行代理 Blob fetch（尚未掛上 v.src），直接承接進行中的 Promise！
+    if (!v.getAttribute("src") && hit.blobPromise) {
+      hit.blobPromise.then(res => {
+        if (mediaToken !== token || !res) return;
+        activeProxyCacheStatus = res.cacheStatus || "";
+        const onPromotedMeta = () => {
+          slotCleanups[activeVideoIdx] = null;
+          if (mediaToken !== token) return;
+          el("dur").textContent = fmt(v.duration);
+          const win = computeRandomWindow(v.duration, S.cfg.videoPlayMode);
+          seekActiveVideoToRandom(token, false, win);
+        };
+        v.addEventListener("loadedmetadata", onPromotedMeta, { once: true });
+        slotCleanups[activeVideoIdx] = () => v.removeEventListener("loadedmetadata", onPromotedMeta);
+        v.preload = "auto";
+        v.src = res.objUrl;
+      }).catch(err => {
+        if (err && err.name === "AbortError") return;
+        if (mediaToken !== token) return;
+        if (err && err.status === 503) handleActiveVideoError(true);
+        else startActiveVideoSrc(token, hit.urls[hit.urlIdx], true);
+      });
+      return;
+    }
 
     let settled = false;
     const onPromotedReady = () => {

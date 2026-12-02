@@ -59,6 +59,8 @@
 | [_headers](./_headers) | ✅ Committed | 靜態主機安全標頭（`nosniff`、`DENY`、`no-referrer` 等） |
 | [server.py](./server.py) | ✅ Committed | 本地 Python 標準庫伺服器（含靜態白名單、`/graphql` 快取與 `/media` 安全代理） |
 | [播放遊戲.bat](./播放遊戲.bat) | ✅ Committed | Windows 本地快速啟動批次檔 |
+| [worker/src/index.js](./worker/src/index.js) | ✅ Committed | Cloudflare Worker 免費邊緣快取代理（嚴格白名單、CORS、503 重試） |
+| [worker/wrangler.toml](./worker/wrangler.toml) | ✅ Committed | Cloudflare Worker 部署設定檔（啟用 `[cache]` 與允許來源網域） |
 | [.github/workflows/deploy.yml](./.github/workflows/deploy.yml) | ✅ Committed | GitHub Pages 雙階段（`build` → `deploy`）自動部署工作流 |
 | [.gitignore](./.gitignore) | ✅ Committed | 排除 `config.js`、`.env*`、`_site/` 與暫存檔 |
 
@@ -85,7 +87,15 @@ node build-config.mjs
 | :--- | :---: | :--- |
 | `APP_GRAPHQL_URL` | 選填 | 預設為 `https://graphql.animethemes.moe/` |
 | `APP_API_BASE` | 選填 | 選填之備用 REST 代理網址（預設留空） |
-| `APP_MEDIA_PROXY_URL` | 選填 | 選填之媒體串流代理前綴（預設留空，由瀏覽器直接串流） |
+| `APP_MEDIA_PROXY_URL` | 選填 | Cloudflare Worker 快取代理前綴（例如 `https://anime-song-quiz-proxy.<subdomain>.workers.dev/?u=`）；設定後影片模式自動改為**單次整檔 GET → 瀏覽器 Blob + 邊緣快取**，徹底解決 `v.animethemes.moe` 503 限流 |
+
+### 3. 部署免費 Cloudflare Worker 解決影片 503 限流（選用，強烈推薦）
+1. 前往 [Cloudflare Dashboard](https://dash.cloudflare.com/) → **Workers & Pages → Create → Create Worker**（或在本機 `worker/` 目錄執行 `npx wrangler deploy`）。
+2. 將 [worker/src/index.js](./worker/src/index.js) 完整內容貼上並點擊 **Deploy**，取得你的 Worker 網址（例如 `https://anime-song-quiz-proxy.xxx.workers.dev`）。
+3. 到 GitHub 儲存庫的 **Settings → Secrets and variables → Actions → New repository secret**：
+   - Name：`APP_MEDIA_PROXY_URL`
+   - Secret：`https://你的Worker網址/?u=`（注意結尾要有 `/?u=`，勿加引號）
+4. 到 GitHub **Actions → Deploy to GitHub Pages → Run workflow** 重新觸發一次部署即可生效！
 
 ---
 

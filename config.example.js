@@ -5,6 +5,7 @@ window.APP_CONFIG = {
   graphqlUrl: "https://graphql.animethemes.moe/",
   // Optional legacy REST fallback or custom proxy endpoint
   apiBase: "",
-  // Optional media proxy prefix (e.g. "/media?u=" when using local server.py)
+  // Optional Cloudflare Worker or local media proxy prefix
+  // e.g. "https://anime-song-quiz-proxy.<your-subdomain>.workers.dev/?u=" or "/media?u="
   mediaProxyUrl: ""
 };

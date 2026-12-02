@@ -1,0 +1,9 @@
+name = "anime-song-quiz-proxy"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+[cache]
+enabled = true
+
+[vars]
+ALLOWED_ORIGINS = "https://woodycheng987.github.io"
