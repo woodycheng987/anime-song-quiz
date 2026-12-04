@@ -14,7 +14,7 @@
     - **🎲 隨機空降順播 / ⏱️ 隨機 10 秒短片段**：自動避開片頭／片尾容易露作品名的區段隨機起播，載入跳轉完成前自動遮罩防第 0 秒暴雷，並提供「🎲 隨機換片段」按鈕；揭曉答案後解鎖完整進度條。
     - **🔊 有聲 / 🔇 靜音盲猜開局預設**：可於開局自由設定「影音同步（預設有聲）」或「純看畫面（預設靜音盲猜）」，遊玩中亦可隨時切換。
     - **官方無字幕 (NC) 優先篩選**：自動優先挑選無工作人員字幕（No Credits）與無歌詞版本，並提供「僅限官方無字幕 (NC)」勾選開關。
-    - **自適應大畫面、`#t=` 省請求優化與 4 槽位防限流預載**：依螢幕寬度自動延展劇院比例（支援全螢幕 `F`），採 HTML5 `#t=` Media Fragment 減少 HTTP Range 請求，內建 4 槽位預載（預設預載 1 題、可自由切換 `0 / 1 / 2 / 3`）與 28 秒 503 限流保護冷卻及倒數重試。
+    - **自適應大畫面與全域單請求波次預下載**：依螢幕寬度自動延展劇院比例（支援全螢幕 `F`）；啟用 Cloudflare Worker 代理時採全域硬限制同時最多 1 筆請求（`concurrency = 1`），每波最多下載 3 支未快取影片進記憶體 Blob 緩衝池（預設 6 題、最高 8 題，設記憶體上限保護）後自動冷卻 15 秒，CD 結束立即自動補下一波；命中邊緣快取不扣波次額度，429／503 則依 `Retry-After` 暫停新下載並保留已就緒緩衝。
 - **高隨機真抽題與日文原名優先**：串接 AnimeThemes 官方 `animethemeShuffle` 伺服器端真隨機 GraphQL 端點，搭配跨局防重複記憶（`localStorage`）與同作品防相鄰機制，動畫名稱、歌名與歌手皆優先顯示日文原名（`native`）。
 - **年代快捷與題庫挑戰連結（Deep Link）**：
   - 支援 **1963 ～ 最新年份**自由區間設定與一鍵年代快捷（「經典 ~90s」、「2000s」、「2010s」、「近五年新番」、「全部年份」），搭配三種難易度（3 / 4 / 6 選 1）與「僅限片頭 (OP)」。
@@ -59,7 +59,7 @@
 | [_headers](./_headers) | ✅ Committed | 靜態主機安全標頭（`nosniff`、`DENY`、`no-referrer` 等） |
 | [server.py](./server.py) | ✅ Committed | 本地 Python 標準庫伺服器（含靜態白名單、`/graphql` 快取與 `/media` 安全代理） |
 | [播放遊戲.bat](./播放遊戲.bat) | ✅ Committed | Windows 本地快速啟動批次檔 |
-| [worker/src/index.js](./worker/src/index.js) | ✅ Committed | Cloudflare Worker 免費邊緣快取代理（嚴格白名單、CORS、503 重試） |
+| [worker/src/index.js](./worker/src/index.js) | ✅ Committed | Cloudflare Worker 免費邊緣快取代理（來源白名單、CORS、429／503 冷卻） |
 | [worker/wrangler.toml](./worker/wrangler.toml) | ✅ Committed | Cloudflare Worker 部署設定檔（啟用 `[cache]` 與允許來源網域） |
 | [.github/workflows/deploy.yml](./.github/workflows/deploy.yml) | ✅ Committed | GitHub Pages 雙階段（`build` → `deploy`）自動部署工作流 |
 | [.gitignore](./.gitignore) | ✅ Committed | 排除 `config.js`、`.env*`、`_site/` 與暫存檔 |
@@ -87,9 +87,9 @@ node build-config.mjs
 | :--- | :---: | :--- |
 | `APP_GRAPHQL_URL` | 選填 | 預設為 `https://graphql.animethemes.moe/` |
 | `APP_API_BASE` | 選填 | 選填之備用 REST 代理網址（預設留空） |
-| `APP_MEDIA_PROXY_URL` | 選填 | Cloudflare Worker 快取代理前綴（例如 `https://anime-song-quiz-proxy.<subdomain>.workers.dev/?u=`）；設定後影片模式自動改為**單次整檔 GET → 瀏覽器 Blob + 邊緣快取**，徹底解決 `v.animethemes.moe` 503 限流 |
+| `APP_MEDIA_PROXY_URL` | 選填 | Cloudflare Worker 快取代理前綴（例如 `https://anime-song-quiz-proxy.<subdomain>.workers.dev/?u=`）；設定後影片模式自動改為**單次整檔 GET → 瀏覽器 Blob + 邊緣快取**，減少向 `v.animethemes.moe` 重複下載 |
 
-### 3. 部署免費 Cloudflare Worker 解決影片 503 限流（選用，強烈推薦）
+### 3. 部署免費 Cloudflare Worker 緩解影片 503 限流（選用，強烈推薦）
 1. 前往 [Cloudflare Dashboard](https://dash.cloudflare.com/) → **Workers & Pages → Create → Create Worker**（或在本機 `worker/` 目錄執行 `npx wrangler deploy`）。
 2. 將 [worker/src/index.js](./worker/src/index.js) 完整內容貼上並點擊 **Deploy**，取得你的 Worker 網址（例如 `https://anime-song-quiz-proxy.xxx.workers.dev`）。
 3. 到 GitHub 儲存庫的 **Settings → Secrets and variables → Actions → New repository secret**：

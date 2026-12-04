@@ -222,23 +222,27 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                         break
                     self.wfile.write(chunk)
         except urllib.error.HTTPError as e:
-            self._send_simple(e.code, b"media http error", "text/plain; charset=utf-8")
+            retry_after = e.headers.get("Retry-After") if e.code in (429, 503) else None
+            self._send_simple(e.code, b"media http error", "text/plain; charset=utf-8", retry_after)
         except (BrokenPipeError, ConnectionResetError):
             pass
         except Exception as e:
             self._send_simple(502, ("media error: " + str(e)).encode("utf-8"), "text/plain; charset=utf-8")
 
-    def _send_head(self, code, ctype):
+    def _send_head(self, code, ctype, retry_after=None):
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Access-Control-Allow-Origin", self._cors_origin())
         self.send_header("X-Content-Type-Options", "nosniff")
+        if retry_after:
+            self.send_header("Retry-After", retry_after)
+            self.send_header("Access-Control-Expose-Headers", "Retry-After")
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
 
-    def _send_simple(self, code, body, ctype):
+    def _send_simple(self, code, body, ctype, retry_after=None):
         try:
-            self._send_head(code, ctype)
+            self._send_head(code, ctype, retry_after)
             self.wfile.write(body)
         except (BrokenPipeError, ConnectionResetError):
             pass

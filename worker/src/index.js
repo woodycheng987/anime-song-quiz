@@ -6,7 +6,7 @@
  * 2. 僅放行指定 Origin（預設 https://woodycheng987.github.io 與 localhost）
  * 3. 支援 Cloudflare Edge Cache + 回傳 CORS 標頭，讓前端能以「單次完整 GET」
  *    將影片載入瀏覽器 Blob，從 3~4 次 Range 請求降為最多 1 次（快取命中時 0 次）
- * 4. 上游遇到暫時性 503 時自動於邊緣延遲重試 1 次
+ * 4. 上游回傳 429 或 503 時，同一 Worker 執行個體依 Retry-After 暫停向該主機發出請求
  */
 
 const ALLOWED_MEDIA_HOSTS = new Set([
@@ -20,6 +20,8 @@ const DEFAULT_ALLOWED_ORIGINS = [
 
 const UPSTREAM_UA = "tanime-cf-proxy/1.0 (+https://woodycheng987.github.io/anime-song-quiz/)";
 const CACHE_TTL_SECONDS = 86400; // 24 小時邊緣快取
+const FALLBACK_RETRY_SECONDS = 15;
+const cooldownByHost = new Map();
 
 function parseAllowedOrigins(env) {
   const raw = env && typeof env.ALLOWED_ORIGINS === "string" ? env.ALLOWED_ORIGINS : "";
@@ -68,36 +70,59 @@ function buildCorsHeaders(origin) {
   }
   h.set("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS");
   h.set("Access-Control-Allow-Headers", "Range, Accept, Content-Type");
-  h.set("Access-Control-Expose-Headers", "Content-Length, Content-Range, Accept-Ranges, Content-Type, X-Proxy-Cache");
+  h.set("Access-Control-Expose-Headers", "Content-Length, Content-Range, Accept-Ranges, Content-Type, Retry-After, X-Proxy-Cache");
   return h;
 }
 
-function sleep(ms) {
-  return new Promise(resolve => setTimeout(resolve, ms));
+function retryDeadline(value, now) {
+  const raw = typeof value === "string" ? value.trim() : "";
+  if (/^\d+$/.test(raw)) return now + Number(raw) * 1000;
+  if (raw && /[a-z]/i.test(raw)) return Date.parse(raw);
+  return NaN;
 }
 
-async function fetchUpstreamWithRetry(targetUrl, rangeHeader) {
+async function fetchUpstream(targetUrl, rangeHeader, method) {
+  const host = new URL(targetUrl).hostname;
+  const cooldown = cooldownByHost.get(host);
+  const remaining = cooldown && cooldown.until - Date.now();
+  if (remaining > 0) {
+    return new Response(null, {
+      status: cooldown.status,
+      headers: { "Retry-After": String(Math.ceil(remaining / 1000)) },
+    });
+  }
+
   const reqHeaders = new Headers({ "User-Agent": UPSTREAM_UA });
   if (rangeHeader) reqHeaders.set("Range", rangeHeader);
 
   const init = {
-    method: "GET",
+    method,
     headers: reqHeaders,
     redirect: "manual",
     cf: {
       cacheEverything: true,
-      cacheTtl: CACHE_TTL_SECONDS,
+      cacheTtlByStatus: { "200-299": CACHE_TTL_SECONDS, "400-599": -1 },
     },
   };
 
-  let res = await fetch(targetUrl, init);
-  if (res.status === 503) {
-    // 消耗並釋放 503 body，避開連線洩漏後延遲 1.2 秒重試一次
-    try { await res.text(); } catch (_) {}
-    await sleep(1200);
-    res = await fetch(targetUrl, init);
+  const res = await fetch(targetUrl, init);
+  if (res.status !== 429 && res.status !== 503) return res;
+
+  const now = Date.now();
+  const headers = new Headers(res.headers);
+  let until = retryDeadline(headers.get("Retry-After"), now);
+  if (!Number.isSafeInteger(until)) {
+    until = now + FALLBACK_RETRY_SECONDS * 1000;
+    headers.set("Retry-After", String(FALLBACK_RETRY_SECONDS));
   }
-  return res;
+  // 已在傳輸中的另一筆請求可能回傳更長的冷卻時間。
+  const active = cooldownByHost.get(host);
+  if (active && active.until > now && active.until > until) {
+    headers.set("Retry-After", String(Math.ceil((active.until - now) / 1000)));
+  } else {
+    cooldownByHost.set(host, { until, status: res.status });
+  }
+  return new Response(res.body, { status: res.status, headers });
 }
 
 export default {
@@ -152,10 +177,17 @@ export default {
       } catch (_) {}
     }
 
-    // 2. 向 AnimeThemes 抓取（最多只發 1 次完整 GET，失敗 503 自動重試 1 次）
+    // 2. 快取未命中時向上游請求。限流時直接回傳冷卻時間。
     let upstream;
     try {
-      upstream = await fetchUpstreamWithRetry(targetUrl, rangeHeader);
+      upstream = await fetchUpstream(targetUrl, rangeHeader, request.method);
+      if (upstream.status >= 300 && upstream.status < 400) {
+        const safeLoc = isMediaUrlAllowed(upstream.headers.get("Location"));
+        if (!safeLoc) {
+          return new Response("Redirect host not allowed", { status: 403, headers: cors });
+        }
+        upstream = await fetchUpstream(safeLoc, rangeHeader, request.method);
+      }
     } catch (err) {
       return new Response("Upstream fetch failed: " + String(err && err.message || err), {
         status: 502,
@@ -163,24 +195,15 @@ export default {
       });
     }
 
-    // 防止上游惡意重導向至非白名單網域
-    if (upstream.status >= 300 && upstream.status < 400) {
-      const loc = upstream.headers.get("Location");
-      const safeLoc = isMediaUrlAllowed(loc);
-      if (!safeLoc) {
-        return new Response("Redirect host not allowed", { status: 403, headers: cors });
-      }
-      upstream = await fetchUpstreamWithRetry(safeLoc, rangeHeader);
-    }
-
     const outHeaders = new Headers(cors);
-    const passHeaders = ["Content-Type", "Content-Length", "Content-Range", "Accept-Ranges", "ETag", "Last-Modified"];
+    const passHeaders = ["Content-Type", "Content-Length", "Content-Range", "Accept-Ranges", "ETag", "Last-Modified", "Retry-After"];
     for (const name of passHeaders) {
       const val = upstream.headers.get(name);
       if (val) outHeaders.set(name, val);
     }
     outHeaders.set("X-Content-Type-Options", "nosniff");
-    outHeaders.set("X-Proxy-Cache", "MISS");
+    const cfCacheHit = upstream.status === 200 && /^(HIT|STALE|REVALIDATED)$/i.test(upstream.headers.get("CF-Cache-Status") || "");
+    outHeaders.set("X-Proxy-Cache", cfCacheHit ? "HIT" : "MISS");
 
     if (upstream.status === 200) {
       outHeaders.set("Cache-Control", `public, max-age=${CACHE_TTL_SECONDS}, immutable`);
