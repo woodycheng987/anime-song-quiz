@@ -161,6 +161,14 @@
   }
   .video-frame.seeking .video-mask{opacity:1}
   .video-mask .spinner{margin:0;border-color:rgba(255,233,220,.25);border-top-color:var(--coral)}
+  /* ---- VOCALOID stage：YouTube 播放器在答題前被遮住，只聽聲音；作答後揭曉 PV ---- */
+  .yt-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0;z-index:1;pointer-events:none}
+  .yt-frame.revealed iframe{pointer-events:auto}
+  .yt-frame .yt-mask{opacity:1;pointer-events:auto;cursor:pointer;background:radial-gradient(circle at 30% 20%,#3a2347 0%,#140F0E 72%)}
+  .yt-frame.revealed .yt-mask{opacity:0;pointer-events:none}
+  .yt-frame:not(.loading) .yt-mask .spinner{display:none}
+  .yt-mask .yt-note{font-size:56px;line-height:1}
+  .yt-mask #yt-mask-msg{max-width:86%;text-align:center;line-height:1.5}
   .video-hud{
     position:absolute;
     top:12px;
@@ -359,6 +367,21 @@
             </div>
           </div>
 
+          <!-- VOCALOID STAGE (YouTube PV hidden behind a mask until the answer is revealed) -->
+          <div class="video-stage hidden" id="yt-stage">
+            <div class="video-frame yt-frame loading" id="yt-frame">
+              <div id="yt-holder"></div>
+              <div class="video-mask yt-mask" id="yt-mask" title="播放/暫停 (Space)">
+                <div class="spinner"></div>
+                <div class="yt-note" aria-hidden="true">🎤</div>
+                <div id="yt-mask-msg">正在載入 VOCALOID 曲目…</div>
+              </div>
+              <div class="video-hud">
+                <span class="vbadge" id="yt-badge">🎤 VOCALOID · 只聽聲音猜曲名</span>
+              </div>
+            </div>
+          </div>
+
           <div class="play-area" id="play-area">
             <button type="button" class="cover" id="cover" aria-label="點擊顯示封面提示">
               <div class="q">?</div>
@@ -371,8 +394,8 @@
               </div>
               <div class="facts">
                 <div class="fact" id="fact-year">年份：<span class="v" id="f-year">????</span><button type="button" class="tip" id="tip-year">點我提示</button></div>
-                <div class="fact">歌名：<span class="v" id="f-song">????</span><button type="button" class="tip" id="tip-song">點我提示</button></div>
-                <div class="fact">演唱：<span class="v" id="f-artist">????</span><button type="button" class="tip" id="tip-artist">點我提示</button></div>
+                <div class="fact"><span id="fl-song">歌名</span>：<span class="v" id="f-song">????</span><button type="button" class="tip" id="tip-song">點我提示</button></div>
+                <div class="fact"><span id="fl-artist">演唱</span>：<span class="v" id="f-artist">????</span><button type="button" class="tip" id="tip-artist">點我提示</button></div>
               </div>
             </div>
           </div>
@@ -440,6 +463,7 @@
       <div class="seg" role="tablist" aria-label="遊戲模式">
         <button type="button" class="on" id="mode-audio" role="tab" aria-selected="true">🎵 聽歌猜動畫</button>
         <button type="button" id="mode-video" role="tab" aria-selected="false">🎬 看影片猜動畫</button>
+        <button type="button" id="mode-vocaloid" role="tab" aria-selected="false">🎤 VOCALOID</button>
       </div>
 
       <!-- VIDEO MODE OPTIONS (shown only when Video Quiz Mode is active) -->
@@ -476,6 +500,20 @@
         </div>
       </div>
 
+      <!-- VOCALOID MODE OPTIONS -->
+      <div class="block video-opts hidden" id="voca-settings-block">
+        <h4>🎤 VOCALOID 猜歌設定</h4>
+        <div>
+          <label class="field-label" for="vocaPool">曲庫範圍（依 VocaDB 評分排行）</label>
+          <select id="vocaPool" style="width:100%" aria-label="VOCALOID 曲庫範圍">
+            <option value="hot" selected>🔥 熱門名曲（前 500 名，推薦）</option>
+            <option value="wide">🎶 進階曲庫（前 3000 名）</option>
+            <option value="deep">🕵️ 深度挖掘（前 15000 名，冷門挑戰）</option>
+          </select>
+          <div class="field-hint">只抽 VocaDB 標記為「原創曲」且有 YouTube PV 的歌曲，依發表年份篩選（最早 2004 年）。答題前只聽聲音，作答後揭曉 PV；若影片不允許嵌入會自動換下一首、不計分。</div>
+        </div>
+      </div>
+
       <div class="block" id="year-block">
         <h4>所選年份範圍</h4>
         <div class="rangelabel">目前：<b><span id="lbl-from">2010</span> ～ <span id="lbl-to">2026</span></b></div>
@@ -502,7 +540,7 @@
         </select>
       </div>
 
-      <div class="block">
+      <div class="block" id="op-block">
         <h4>片頭 / 片尾</h4>
         <div class="row" style="justify-content:space-between">
           <label class="check"><input type="checkbox" id="opOnly"> 僅限片頭 (OP)</label>
@@ -516,13 +554,14 @@
         年份越大、範圍越窄，題目越集中近年熱門番。系統內建跨局防重複記憶（最近 200 題）與真隨機抽樣。<br>
         <b>🎵 聽歌模式</b>：可按「🔥 跳至副歌」直奔 0:45 精華段落。<br>
         <b>🎬 影片模式</b>：支援全年份與 2026 新番，採全域單請求波次預下載（每波 3 支未快取影片、冷卻 15 秒後自動補滿緩衝池），兼顧 0 秒切題與防 503 限流。<br>
-        資料與媒體來自 <b>AnimeThemes.moe</b>，需要連網。
+        <b>🎤 VOCALOID 模式</b>：從 VocaDB 依年份與熱門程度隨機抽原創曲，聽 YouTube 音訊猜曲名，提示可看年份、P主與歌手。<br>
+        動漫資料與媒體來自 <b>AnimeThemes.moe</b>，VOCALOID 資料來自 <b>VocaDB</b>、音源為 YouTube，需要連網。
       </div>
     </aside>
   </div>
 
   <footer>
-    資料來源：<a href="https://animethemes.moe" target="_blank" rel="noopener noreferrer">AnimeThemes.moe</a>（社群維護的開放資料庫）。本工具僅供個人娛樂使用。
+    資料來源：<a href="https://animethemes.moe" target="_blank" rel="noopener noreferrer">AnimeThemes.moe</a>（社群維護的開放資料庫）、<a href="https://vocadb.net" target="_blank" rel="noopener noreferrer">VocaDB</a>（VOCALOID 曲目資料，音源為 YouTube 嵌入播放）。本工具僅供個人娛樂使用。
   </footer>
 </div>
 
@@ -912,6 +951,7 @@ const S = {
     videoAudioMode: "unmuted",    // "unmuted" | "muted"
     videoPreloadCount: 6,         // 0..8（預設波次預下載 6 題；無代理直連時自動限制最多 3 槽）
     ncOnly: false,
+    vocaPool: "hot",             // VOCALOID 曲庫範圍：hot | wide | deep
   },
 };
 
@@ -933,24 +973,34 @@ function syncBodyModeClass() {
 }
 
 function setUiMode(mode) {
-  S.uiMode = mode === "video" ? "video" : "audio";
+  S.uiMode = (mode === "video" || mode === "vocaloid") ? mode : "audio";
   const isVideo = S.uiMode === "video";
+  const isVoca = S.uiMode === "vocaloid";
+  const isAudio = S.uiMode === "audio";
 
-  el("mode-audio").classList.toggle("on", !isVideo);
-  el("mode-audio").setAttribute("aria-selected", String(!isVideo));
+  el("mode-audio").classList.toggle("on", isAudio);
+  el("mode-audio").setAttribute("aria-selected", String(isAudio));
   el("mode-video").classList.toggle("on", isVideo);
   el("mode-video").setAttribute("aria-selected", String(isVideo));
+  el("mode-vocaloid").classList.toggle("on", isVoca);
+  el("mode-vocaloid").setAttribute("aria-selected", String(isVoca));
 
   el("video-settings-block").classList.toggle("hidden", !isVideo);
-  el("startbtn").textContent = isVideo ? "🎬 開始看影片猜題！" : "🎵 開始聽歌猜題！";
+  el("voca-settings-block").classList.toggle("hidden", !isVoca);
+  el("op-block").classList.toggle("hidden", isVoca);
+  el("startbtn").textContent = isVideo
+    ? "🎬 開始看影片猜題！"
+    : (isVoca ? "🎤 開始 VOCALOID 猜歌！" : "🎵 開始聽歌猜題！");
   syncBodyModeClass();
 
   if (!el("hero").classList.contains("hidden")) {
-    el("hero-note").textContent = isVideo ? "🎬" : "♪";
-    el("hero-title").textContent = isVideo ? "看 OP/ED 猜動畫！" : "我要猜動漫歌！";
+    el("hero-note").textContent = isVideo ? "🎬" : (isVoca ? "🎤" : "♪");
+    el("hero-title").textContent = isVideo ? "看 OP/ED 猜動畫！" : (isVoca ? "聽歌猜 VOCALOID！" : "我要猜動漫歌！");
     el("hero-desc").textContent = isVideo
       ? "從 AnimeThemes 資料庫依所選年份即時真隨機抽題，採 #t= 省請求載入與限流保護預載，大畫面流暢看 OP/ED 猜動畫！"
-      : "從 AnimeThemes 資料庫即時真隨機抽題，聽片頭/片尾曲猜是哪部動畫。挑選右側的模式、年份與難度，按「開始聽歌猜題！」開始。";
+      : (isVoca
+        ? "從 VocaDB 依發表年份與熱門程度隨機抽出 VOCALOID 原創曲，只聽聲音猜曲名，作答後揭曉 YouTube PV。挑選右側的曲庫範圍、年份與難度，按「開始 VOCALOID 猜歌！」開始。"
+        : "從 AnimeThemes 資料庫即時真隨機抽題，聽片頭/片尾曲猜是哪部動畫。挑選右側的模式、年份與難度，按「開始聽歌猜題！」開始。");
   }
 }
 
@@ -982,7 +1032,12 @@ function applyUrlQueryToSettings() {
   try {
     const sp = new URLSearchParams(location.search || "");
     const qMode = sp.get("mode");
-    setUiMode(qMode === "video" ? "video" : "audio");
+    setUiMode(qMode === "video" || qMode === "vocaloid" ? qMode : "audio");
+
+    const qVpool = sp.get("vpool");
+    if (qVpool === "hot" || qVpool === "wide" || qVpool === "deep") {
+      el("vocaPool").value = qVpool;
+    }
 
     const qVplay = sp.get("vplay");
     if (qVplay === "random_seek" || qVplay === "clip10") {
@@ -1046,11 +1101,14 @@ function buildShareUrl() {
     sp.set("vaudio", el("videoAudioMode").value);
     if (el("videoPreloadCount").value !== "6") sp.set("vpre", el("videoPreloadCount").value);
     if (el("ncOnly").checked) sp.set("nc", "1");
+  } else if (S.uiMode === "vocaloid") {
+    sp.set("mode", "vocaloid");
+    if (el("vocaPool").value !== "hot") sp.set("vpool", el("vocaPool").value);
   }
   sp.set("from", String(f));
   sp.set("to", String(t));
   sp.set("diff", el("difficulty").value);
-  if (el("opOnly").checked) sp.set("op", "1");
+  if (el("opOnly").checked && S.uiMode !== "vocaloid") sp.set("op", "1");
   const base = location.href.split("?")[0].split("#")[0];
   return `${base}?${sp.toString()}`;
 }
@@ -1085,6 +1143,7 @@ function buildShareUrl() {
 
   el("mode-audio").onclick = () => setUiMode("audio");
   el("mode-video").onclick = () => setUiMode("video");
+  el("mode-vocaloid").onclick = () => setUiMode("vocaloid");
 
   applyUrlQueryToSettings();
 })();
@@ -1245,7 +1304,7 @@ function getPinnedPoolIds() {
   return pinned;
 }
 
-function enqueueCandidates(candidates, allowRecentFallback = false) {
+function enqueueCandidates(candidates, allowRecentFallback = false, perFill = PER_FILL) {
   const fresh = [];
   const recents = [];
   const usedAnimeInBatch = new Set();
@@ -1259,9 +1318,9 @@ function enqueueCandidates(candidates, allowRecentFallback = false) {
     else fresh.push(th);
   }
 
-  const chosen = fresh.slice(0, PER_FILL);
+  const chosen = fresh.slice(0, perFill);
   if (allowRecentFallback && chosen.length < 3 && recents.length > 0) {
-    chosen.push(...recents.slice(0, PER_FILL - chosen.length));
+    chosen.push(...recents.slice(0, perFill - chosen.length));
   }
 
   for (const th of chosen) {
@@ -1367,6 +1426,21 @@ async function fillPoolPagination(signal, allowRecentFallback = false) {
 }
 
 async function ensurePool(min, signal) {
+  if (S.cfg.mode === "vocaloid") {
+    let vocaErr = null;
+    for (let r = 0; r < 5 && S.pool.length < min; r++) {
+      try {
+        const added = await fillPoolVocaloid(signal, r >= 2);
+        if (added === 0 && !vocaYearRange().valid) break;
+      } catch (err) {
+        if (signal && signal.aborted) throw err;
+        vocaErr = err;
+      }
+    }
+    if (S.pool.length === 0 && vocaErr) throw vocaErr;
+    return;
+  }
+
   const maxRounds = (S.cfg.mode === "video" && S.cfg.ncOnly) ? 6 : 4;
   let lastErr = null;
   let shuffleFailed = false;
@@ -1438,7 +1512,7 @@ updateScore();
 function recordHistory(q, statusIcon) {
   S.history.unshift({
     icon: statusIcon,
-    modeTag: S.cfg.mode === "video" ? "🎬" : "♪",
+    modeTag: S.cfg.mode === "video" ? "🎬" : (S.cfg.mode === "vocaloid" ? "🎤" : "♪"),
     animeDisplay: q.animeDisplay,
     type: q.type,
     year: q.year,
@@ -1721,7 +1795,9 @@ function getActiveVideo() {
 }
 
 function getActiveMedia() {
-  return S.cfg.mode === "video" ? getActiveVideo() : audio;
+  if (S.cfg.mode === "video") return getActiveVideo();
+  if (S.cfg.mode === "vocaloid") return ytMedia;
+  return audio;
 }
 
 function clearActiveRetry() {
@@ -2147,6 +2223,7 @@ function stopActiveMedia() {
   try { audio.pause(); } catch (_) {}
   audio.removeAttribute("src");
   try { audio.load(); } catch (_) {}
+  stopVocaloidPlayback();
 
   resetVideoSlot(activeVideoIdx);
 
@@ -2224,15 +2301,22 @@ function syncMuteIcon() {
 
 function applyModeLayout() {
   const isVideo = S.cfg.mode === "video";
+  const isVoca = S.cfg.mode === "vocaloid";
   el("video-stage").classList.toggle("hidden", !isVideo);
-  el("cover").classList.toggle("hidden", isVideo);
-  el("play-area").classList.toggle("compact", isVideo);
+  el("yt-stage").classList.toggle("hidden", !isVoca);
+  el("cover").classList.toggle("hidden", isVideo || isVoca);
+  el("play-area").classList.toggle("compact", isVideo || isVoca);
+  el("fl-song").textContent = isVoca ? "P主" : "歌名";
+  el("fl-artist").textContent = isVoca ? "歌手" : "演唱";
   syncBodyModeClass();
 
   const actionBtn = el("chorusbtn");
   if (isVideo) {
     actionBtn.textContent = "🎲 隨機換片段";
     actionBtn.title = "重新隨機跳轉至影片其他片段 (R)";
+  } else if (isVoca) {
+    actionBtn.textContent = "🔥 跳至副歌";
+    actionBtn.title = "跳到副歌附近（完整版約 1:00）(C)";
   } else {
     actionBtn.textContent = "🔥 跳至副歌";
     actionBtn.title = "跳至副歌精華 0:45 (C)";
@@ -2769,6 +2853,13 @@ function loadVideo(q) {
 }
 
 function jumpToChorusOrRandom() {
+  if (S.cfg.mode === "vocaloid") {
+    if (!ytMedia.src) return;
+    const vdur = Number.isFinite(ytMedia.duration) && ytMedia.duration > 0 ? ytMedia.duration : 180;
+    ytMedia.currentTime = vdur >= 150 ? 60 : Math.max(0, vdur * 0.35);
+    if (ytMedia.paused) ytMedia.play().catch(() => {});
+    return;
+  }
   if (S.cfg.mode === "video") {
     const v = getActiveVideo();
     if (!v.src || !Number.isFinite(v.duration) || v.duration <= 0) return;
@@ -2829,6 +2920,7 @@ async function startGame() {
   S.cfg.videoAudioMode = el("videoAudioMode").value;
   S.cfg.videoPreloadCount = Math.min(8, Math.max(0, parseInt(el("videoPreloadCount").value, 10) || 0));
   S.cfg.ncOnly = el("ncOnly").checked;
+  S.cfg.vocaPool = el("vocaPool").value;
 
   applyModeLayout();
 
@@ -2860,15 +2952,22 @@ async function startGame() {
   el("error").classList.add("hidden");
   el("question").classList.add("hidden");
   el("loading").classList.remove("hidden");
-  el("loadmsg").textContent = S.cfg.mode === "video" ? "正在隨機抽取 OP/ED 影片題庫…" : "正在隨機抽題…";
+  el("loadmsg").textContent = S.cfg.mode === "video"
+    ? "正在隨機抽取 OP/ED 影片題庫…"
+    : (S.cfg.mode === "vocaloid" ? "正在從 VocaDB 隨機抽取 VOCALOID 曲目…" : "正在隨機抽題…");
 
   try {
     await ensurePool(getDesiredPoolSize() + 2, ctrl.signal);
     if (gen !== S.reqGen) return;
     if (S.pool.length === 0) {
-      const hintLine = S.cfg.mode === "video" && S.cfg.ncOnly
-        ? "這個年份範圍下找不到官方無字幕 (NC) 影片。試試取消勾選「僅限官方無字幕 (NC)」，或放寬年份範圍（2023 年以前較多無字幕版）。"
-        : "這個年份範圍／條件下找不到可用曲目。試試放寬年份範圍，或取消「僅限片頭」。";
+      let hintLine = "這個年份範圍／條件下找不到可用曲目。試試放寬年份範圍，或取消「僅限片頭」。";
+      if (S.cfg.mode === "video" && S.cfg.ncOnly) {
+        hintLine = "這個年份範圍下找不到官方無字幕 (NC) 影片。試試取消勾選「僅限官方無字幕 (NC)」，或放寬年份範圍（2023 年以前較多無字幕版）。";
+      } else if (S.cfg.mode === "vocaloid") {
+        hintLine = vocaYearRange().valid
+          ? "VocaDB 在這個年份範圍內找不到有 YouTube PV 的原創曲，試試放寬年份或改用「進階曲庫」。"
+          : `VOCALOID 曲目最早從 ${VOCA_MIN_YEAR} 年開始，請把結束年份調到 ${VOCA_MIN_YEAR} 年以後。`;
+      }
       showError("抓不到題目 😢", [hintLine]);
       return;
     }
@@ -2877,7 +2976,9 @@ async function startGame() {
     if (gen !== S.reqGen || (ctrl.signal && ctrl.signal.aborted)) return;
     showError("抓不到題目 😢", [
       `錯誤：${err && err.message ? err.message : String(err)}`,
-      "請確認網路連線正常，或稍後再試（AnimeThemes 伺服器可能暫時忙線）。"
+      S.cfg.mode === "vocaloid"
+        ? "請確認網路連線正常，或稍後再試（VocaDB 伺服器可能暫時忙線）。"
+        : "請確認網路連線正常，或稍後再試（AnimeThemes 伺服器可能暫時忙線）。"
     ]);
   } finally {
     if (gen === S.reqGen) {
@@ -2953,7 +3054,9 @@ async function nextQuestion(callerGen, callerSignal) {
   cap.textContent = "封面（提示）";
   cov.append(qMark, cap);
 
-  el("qtype").textContent = S.cfg.mode === "video" ? "🎬 觀看 OP/ED 猜動畫" : "???";
+  el("qtype").textContent = S.cfg.mode === "video"
+    ? "🎬 觀看 OP/ED 猜動畫"
+    : (S.cfg.mode === "vocaloid" ? "🎤 聽 VOCALOID 猜曲名" : "???");
   el("qtitle").textContent = "???";
 
   // openings.moe 不提供年份欄位時隱藏年份提示，避免空點
@@ -2975,6 +3078,8 @@ async function nextQuestion(callerGen, callerSignal) {
 
   if (S.cfg.mode === "video") {
     loadVideo(q);
+  } else if (S.cfg.mode === "vocaloid") {
+    loadVocaloid(q);
   } else {
     loadAudio(q.audio);
     prewarmNextTrack();
@@ -3095,15 +3200,23 @@ function revealAll(q) {
   meta.appendChild(headerLine);
 
   if (q.animeRomaji && q.animeRomaji !== q.animeDisplay) {
-    appendMetaLine(meta, "羅馬拼音", q.animeRomaji);
+    appendMetaLine(meta, S.cfg.mode === "vocaloid" ? "原曲名" : "羅馬拼音", q.animeRomaji);
   }
-  appendMetaLine(meta, "歌名", q.songTitle);
-  appendMetaLine(meta, "演唱", q.artists);
+  if (S.cfg.mode === "vocaloid") {
+    appendMetaLine(meta, "P主", q.songTitle);
+    appendMetaLine(meta, "歌手", q.artists);
+    appendVocaLinks(meta, q);
+  } else {
+    appendMetaLine(meta, "歌名", q.songTitle);
+    appendMetaLine(meta, "演唱", q.artists);
+  }
 
   el("reveal").classList.add("show");
   if (S.cfg.mode === "audio") {
     revealCover();
     prewarmNextTrack();
+  } else if (S.cfg.mode === "vocaloid") {
+    revealVocaloidPv();
   } else {
     updateVideoHud();
     schedulePreloadVideos(getPreloadDelays().firstMs);
@@ -3174,6 +3287,520 @@ function revealNextHint() {
   }
 }
 
+/* ---------- VOCALOID mode: VocaDB 抽題 + YouTube IFrame 播放器轉接層 ---------- */
+const VOCADB_SONGS_API = "https://vocadb.net/api/songs";
+const VOCA_MIN_YEAR = 2004;
+const VOCA_POOL_WINDOW = { hot: 500, wide: 3000, deep: 15000 };
+const VOCA_BATCH = 50;
+const VOCA_PER_FILL = 12;
+const VOCA_MAX_AUTO_SKIP = 6;
+const YT_ID_RE = /^[A-Za-z0-9_-]{11}$/;
+const VOCA_NON_VOCAL_RE = /instrumental|off\s*-?\s*vocal|karaoke|カラオケ|オフボーカル|インスト/i;
+const vocaTotalCache = new Map();
+let vocaAttempt = null;      // { token, q, idx, watchdog }
+let vocaAutoSkipStreak = 0;
+
+function vocaYearRange() {
+  const from = Math.max(VOCA_MIN_YEAR, S.cfg.from);
+  const to = S.cfg.to;
+  return { from, to, valid: to >= from };
+}
+
+function buildVocaParams(extra) {
+  const { from, to } = vocaYearRange();
+  const p = new URLSearchParams({
+    songTypes: "Original",
+    onlyWithPvs: "true",
+    pvServices: "Youtube",
+    sort: "RatingScore",
+    lang: "Japanese",
+    afterDate: `${from}-01-01`,
+    beforeDate: `${to + 1}-01-01`,
+  });
+  for (const [k, v] of Object.entries(extra || {})) p.set(k, String(v));
+  return p;
+}
+
+async function fetchVocaJson(params, signal) {
+  const res = await fetch(`${VOCADB_SONGS_API}?${params.toString()}`, {
+    signal,
+    headers: { Accept: "application/json" },
+  });
+  if (!res.ok) throw new Error("VocaDB HTTP " + res.status);
+  return res.json();
+}
+
+function pickVocaYoutubeIds(song) {
+  const rank = { Original: 0, Reprint: 1, Other: 2 };
+  const ids = (Array.isArray(song && song.pvs) ? song.pvs : [])
+    .filter(pv => pv && pv.service === "Youtube" && !pv.disabled && typeof pv.pvId === "string" && YT_ID_RE.test(pv.pvId)
+      && !VOCA_NON_VOCAL_RE.test(String(pv.name || "")))
+    .sort((a, b) => (rank[a.pvType] ?? 3) - (rank[b.pvType] ?? 3))
+    .map(pv => pv.pvId);
+  return ids.filter((id, i) => ids.indexOf(id) === i).slice(0, 3);
+}
+
+function vocaArtistNames(song, category) {
+  const names = [];
+  for (const a of (Array.isArray(song && song.artists) ? song.artists : [])) {
+    if (!a || !String(a.categories || "").split(/,\s*/).includes(category)) continue;
+    const n = String(a.name || (a.artist && a.artist.name) || "").trim();
+    if (n && !names.includes(n)) names.push(n);
+  }
+  return names;
+}
+
+function extractVocaSong(song) {
+  if (!song || song.id == null || typeof song.name !== "string" || !song.name.trim()) return null;
+  const ytIds = pickVocaYoutubeIds(song);
+  if (!ytIds.length) return null;
+  const name = song.name.trim();
+  const defName = typeof song.defaultName === "string" ? song.defaultName.trim() : "";
+  const [pPart, vPart] = String(song.artistString || "").split(/\s+feat\.\s+/i);
+  const producers = vocaArtistNames(song, "Producer");
+  const vocalists = vocaArtistNames(song, "Vocalist");
+  const year = parseInt(String(song.publishDate || "").slice(0, 4), 10);
+  return {
+    id: "vdb" + song.id,
+    source: "vocadb",
+    animeId: "vdb" + song.id,
+    animeDisplay: name,
+    animeRomaji: defName && defName !== name ? defName : null,
+    year: Number.isFinite(year) ? year : null,
+    type: "VOCALOID",
+    songTitle: producers.slice(0, 3).join(" × ") || (pPart || "").trim() || "（無資料）",
+    artists: vocalists.slice(0, 3).join(" × ") || (vPart || "").trim() || "（無資料）",
+    ytIds,
+    vocadbUrl: `https://vocadb.net/S/${encodeURIComponent(song.id)}`,
+  };
+}
+
+async function fillPoolVocaloid(signal, allowRecentFallback = false) {
+  const range = vocaYearRange();
+  if (!range.valid) return 0;
+  const key = `${range.from}-${range.to}`;
+  let total = vocaTotalCache.get(key);
+  if (total == null) {
+    const head = await fetchVocaJson(buildVocaParams({ maxResults: 1, getTotalCount: "true" }), signal);
+    total = Math.max(0, Number(head && head.totalCount) || 0);
+    vocaTotalCache.set(key, total);
+  }
+  if (total === 0) return 0;
+
+  const windowSize = Math.min(total, VOCA_POOL_WINDOW[S.cfg.vocaPool] || VOCA_POOL_WINDOW.hot);
+  const start = Math.floor(Math.random() * Math.max(1, windowSize - VOCA_BATCH + 1));
+  const data = await fetchVocaJson(buildVocaParams({ start, maxResults: VOCA_BATCH, fields: "PVs,Artists" }), signal);
+
+  const candidates = [];
+  for (const song of (Array.isArray(data && data.items) ? data.items : [])) {
+    const item = extractVocaSong(song);
+    if (!item) continue;
+    S.nameMap.set(item.animeId, item.animeDisplay); // 同批熱門曲同時當作干擾選項
+    candidates.push(item);
+  }
+  return enqueueCandidates(candidates, allowRecentFallback, VOCA_PER_FILL);
+}
+
+let ytApiPromise = null;
+function loadYouTubeApi() {
+  if (window.YT && window.YT.Player) return Promise.resolve(window.YT);
+  if (ytApiPromise) return ytApiPromise;
+  ytApiPromise = new Promise((resolve, reject) => {
+    const prevReady = window.onYouTubeIframeAPIReady;
+    const timer = setTimeout(() => {
+      ytApiPromise = null;
+      reject(new Error("YouTube 播放器載入逾時"));
+    }, 15000);
+    window.onYouTubeIframeAPIReady = () => {
+      clearTimeout(timer);
+      if (typeof prevReady === "function") {
+        try { prevReady(); } catch (_) {}
+      }
+      resolve(window.YT);
+    };
+    const s = document.createElement("script");
+    s.src = "https://www.youtube.com/iframe_api";
+    s.async = true;
+    s.onerror = () => {
+      clearTimeout(timer);
+      ytApiPromise = null;
+      s.remove();
+      reject(new Error("無法載入 YouTube 播放器（可能被擋廣告外掛或網路阻擋）"));
+    };
+    document.head.appendChild(s);
+  });
+  return ytApiPromise;
+}
+
+/* 讓 YouTube 播放器對外呈現與 <audio> 相同的介面，共用既有播放列、進度條、音量與鍵盤快捷鍵 */
+class YouTubeAudioAdapter extends EventTarget {
+  constructor(holder) {
+    super();
+    this.holder = holder;
+    this.player = null;
+    this.videoId = "";
+    this.lastErrorCode = 0;
+    this._ready = false;
+    this._initPromise = null;
+    this._loadToken = 0;
+    this._paused = true;
+    this._muted = false;
+    this._volume = 0.8;
+    this._duration = NaN;
+    this._metaSent = false;
+    this._pollTimer = null;
+  }
+
+  get src() { return this.videoId; }
+  getAttribute(name) { return name === "src" ? (this.videoId || null) : null; }
+  removeAttribute(name) { if (name === "src") this.stop(); }
+  get paused() { return this._paused; }
+  get duration() { return this._duration; }
+
+  get currentTime() {
+    if (!this.player || !this._ready || !this.videoId) return 0;
+    try {
+      const t = this.player.getCurrentTime();
+      return Number.isFinite(t) ? t : 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+  set currentTime(t) {
+    if (!this.player || !this._ready || !this.videoId || !Number.isFinite(t)) return;
+    try { this.player.seekTo(Math.max(0, t), true); } catch (_) {}
+    this.dispatchEvent(new Event("timeupdate"));
+  }
+
+  get muted() { return this._muted; }
+  set muted(m) {
+    this._muted = !!m;
+    this._applyAudioSettings();
+  }
+
+  get volume() { return this._volume; }
+  set volume(v) {
+    if (!Number.isFinite(v)) return;
+    this._volume = Math.min(1, Math.max(0, v));
+    this._applyAudioSettings();
+  }
+
+  _applyAudioSettings() {
+    if (!this.player || !this._ready) return;
+    try {
+      this.player.setVolume(Math.round(this._volume * 100));
+      if (this._muted) this.player.mute();
+      else this.player.unMute();
+    } catch (_) {}
+  }
+
+  async _createPlayer(videoId) {
+    const YT = await loadYouTubeApi();
+    const iframe = document.createElement("iframe");
+    iframe.id = "yt-iframe";
+    iframe.title = "VOCALOID 曲目播放器";
+    iframe.tabIndex = -1;
+    iframe.allow = "autoplay; encrypted-media";
+    // 頁面整體為 no-referrer；YouTube 嵌入必須帶來源網址，否則會出現錯誤 153
+    iframe.referrerPolicy = "strict-origin-when-cross-origin";
+    const params = new URLSearchParams({
+      enablejsapi: "1",
+      autoplay: "1",
+      controls: "0",
+      disablekb: "1",
+      fs: "0",
+      iv_load_policy: "3",
+      playsinline: "1",
+      rel: "0",
+      origin: location.origin,
+    });
+    iframe.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(videoId)}?${params.toString()}`;
+    this.holder.textContent = "";
+    this.holder.appendChild(iframe);
+
+    try {
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("YouTube 播放器初始化逾時")), 15000);
+        this.player = new YT.Player(iframe, {
+          events: {
+            onReady: () => {
+              clearTimeout(timer);
+              this._ready = true;
+              // 初始化期間若已換歌或停止，避免舊曲自動播放
+              if (this.videoId !== videoId) {
+                try { this.player.stopVideo(); } catch (_) {}
+              }
+              this._applyAudioSettings();
+              resolve();
+            },
+            onStateChange: e => this._onState(e && e.data),
+            onError: e => this._onError(e && e.data),
+          },
+        });
+      });
+    } catch (err) {
+      try { if (this.player && this.player.destroy) this.player.destroy(); } catch (_) {}
+      this.player = null;
+      this._ready = false;
+      this.holder.textContent = "";
+      throw err;
+    }
+  }
+
+  async _ensurePlayer(videoId) {
+    if (this.player && this._ready) return false;
+    if (!this._initPromise) {
+      this._initPromise = this._createPlayer(videoId).catch(err => {
+        this._initPromise = null;
+        throw err;
+      });
+      await this._initPromise;
+      return true; // 以本曲建立播放器，iframe 已自動開始載入
+    }
+    await this._initPromise;
+    return false;
+  }
+
+  async loadVideoId(videoId) {
+    if (!YT_ID_RE.test(String(videoId || ""))) throw new Error("無效的 YouTube 影片 ID");
+    const token = ++this._loadToken;
+    this.videoId = videoId;
+    this.lastErrorCode = 0;
+    this._paused = true;
+    this._duration = NaN;
+    this._metaSent = false;
+    this._stopPoll();
+    const created = await this._ensurePlayer(videoId);
+    if (token !== this._loadToken) return;
+    if (!created) {
+      this._applyAudioSettings();
+      this.player.loadVideoById({ videoId, startSeconds: 0 });
+    }
+    this._startPoll();
+  }
+
+  play() {
+    if (!this.player || !this._ready || !this.videoId) return Promise.reject(new Error("尚未載入曲目"));
+    try { this.player.playVideo(); } catch (err) { return Promise.reject(err); }
+    return Promise.resolve();
+  }
+
+  pause() {
+    if (!this.player || !this._ready) return;
+    try { this.player.pauseVideo(); } catch (_) {}
+  }
+
+  stop() {
+    this._loadToken++;
+    const wasPlaying = !this._paused;
+    this.videoId = "";
+    this._paused = true;
+    this._duration = NaN;
+    this._metaSent = false;
+    this._stopPoll();
+    if (this.player && this._ready) {
+      try { this.player.stopVideo(); } catch (_) {}
+    }
+    if (wasPlaying) this.dispatchEvent(new Event("pause"));
+  }
+
+  _isCurrentVideo() {
+    if (!this.videoId) return false;
+    try {
+      const vd = this.player && this.player.getVideoData ? this.player.getVideoData() : null;
+      if (vd && vd.video_id && vd.video_id !== this.videoId) return false;
+    } catch (_) {}
+    return true;
+  }
+
+  _refreshDuration() {
+    if (Number.isFinite(this._duration) && this._duration > 0) return;
+    try {
+      const d = this.player.getDuration();
+      if (Number.isFinite(d) && d > 0) this._duration = d;
+    } catch (_) {}
+  }
+
+  _onState(state) {
+    if (!this._isCurrentVideo()) return;
+    if (state === 1) { // PLAYING
+      this._refreshDuration();
+      if (!this._metaSent) {
+        this._metaSent = true;
+        this.dispatchEvent(new Event("loadedmetadata"));
+        this.dispatchEvent(new Event("canplay"));
+      }
+      if (this._paused) {
+        this._paused = false;
+        this.dispatchEvent(new Event("play"));
+      }
+      this.dispatchEvent(new Event("playing"));
+    } else if (state === 2) { // PAUSED
+      if (!this._paused) {
+        this._paused = true;
+        this.dispatchEvent(new Event("pause"));
+      }
+    } else if (state === 0) { // ENDED
+      const wasPlaying = !this._paused;
+      this._paused = true;
+      if (wasPlaying) this.dispatchEvent(new Event("pause"));
+      this.dispatchEvent(new Event("ended"));
+    } else if (state === 3) { // BUFFERING
+      this.dispatchEvent(new Event("waiting"));
+    }
+  }
+
+  _onError(code) {
+    if (!this.videoId) return;
+    this.lastErrorCode = Number(code) || 0;
+    this._paused = true;
+    this._stopPoll();
+    this.dispatchEvent(new Event("error"));
+  }
+
+  _startPoll() {
+    this._stopPoll();
+    this._pollTimer = setInterval(() => {
+      if (!this.videoId || !this.player || !this._ready) return;
+      this._refreshDuration();
+      if (!this._paused) this.dispatchEvent(new Event("timeupdate"));
+    }, 250);
+  }
+
+  _stopPoll() {
+    if (this._pollTimer) {
+      clearInterval(this._pollTimer);
+      this._pollTimer = null;
+    }
+  }
+}
+
+var ytMedia = new YouTubeAudioAdapter(el("yt-holder"));
+
+function setVocaMask(msg, loading) {
+  const frame = el("yt-frame");
+  frame.classList.toggle("loading", !!loading);
+  el("yt-mask-msg").textContent = msg;
+}
+
+function stopVocaloidPlayback() {
+  if (vocaAttempt) {
+    clearTimeout(vocaAttempt.watchdog);
+    vocaAttempt = null;
+  }
+  if (ytMedia) ytMedia.stop();
+  const frame = el("yt-frame");
+  if (frame) frame.classList.remove("revealed");
+}
+
+function loadVocaloid(q) {
+  stopActiveMedia();
+  const ids = Array.isArray(q && q.ytIds) ? q.ytIds.filter(id => YT_ID_RE.test(id)) : [];
+  if (!ids.length) {
+    setVocaMask("這首沒有可播放的 YouTube 影片", false);
+    setBuffering(false, "這首沒有可播放的影片，請按「略過」換一首。");
+    return;
+  }
+  const token = Symbol("vocaloid");
+  mediaToken = token;
+  vocaAttempt = { token, q, ids, idx: 0, watchdog: null };
+  el("yt-frame").classList.remove("revealed");
+  setVocaMask("正在載入 VOCALOID 曲目…", true);
+  setBuffering(true, "載入歌曲中…");
+  syncMuteIcon();
+  startVocaAttempt(vocaAttempt);
+}
+
+function startVocaAttempt(att) {
+  if (!att || mediaToken !== att.token) return;
+  clearTimeout(att.watchdog);
+  att.watchdog = setTimeout(() => {
+    if (vocaAttempt !== att || mediaToken !== att.token || !ytMedia.paused) return;
+    // 播放器已就緒但沒開始播：多半是瀏覽器擋下自動播放
+    setVocaMask("▶ 點這裡或按播放鍵開始聽歌", false);
+    setBuffering(false, "瀏覽器可能擋下自動播放，請按 ▶ 開始播放。");
+  }, 8000);
+  ytMedia.volume = savedVol;
+  ytMedia.loadVideoId(att.ids[att.idx]).catch(err => {
+    if (vocaAttempt !== att || mediaToken !== att.token) return;
+    clearTimeout(att.watchdog);
+    setVocaMask("YouTube 播放器載入失敗", false);
+    setBuffering(false, `${err && err.message ? err.message : "YouTube 播放器載入失敗"}，請檢查網路或擋廣告外掛後按「略過」。`);
+  });
+}
+
+function onVocaPlaying() {
+  const att = vocaAttempt;
+  if (S.cfg.mode !== "vocaloid" || !att || mediaToken !== att.token) return;
+  clearTimeout(att.watchdog);
+  vocaAutoSkipStreak = 0;
+  if (!S.answered) setVocaMask("🎧 仔細聽…這首 VOCALOID 曲是？", false);
+  setBuffering(false);
+}
+
+function handleVocaError(code) {
+  const att = vocaAttempt;
+  if (!att || mediaToken !== att.token) return;
+  clearTimeout(att.watchdog);
+
+  // 153＝播放器設定錯誤（來源網址被擋），換影片也沒用
+  if (code === 153) {
+    setVocaMask("YouTube 播放器設定錯誤（153）", false);
+    setBuffering(false, "YouTube 播放器設定錯誤（153），請重新整理頁面後再試。");
+    return;
+  }
+  if (att.idx + 1 < att.ids.length) {
+    att.idx++;
+    setVocaMask("這支影片無法播放，改用其他上傳版本…", true);
+    startVocaAttempt(att);
+    return;
+  }
+  if (S.answered) {
+    setVocaMask("這首的 YouTube 影片無法嵌入播放", false);
+    setBuffering(false, "這首的 YouTube 影片無法嵌入播放。");
+    return;
+  }
+  vocaAutoSkipStreak++;
+  if (vocaAutoSkipStreak > VOCA_MAX_AUTO_SKIP) {
+    setVocaMask("連續多首無法播放", false);
+    setBuffering(false, "連續多首 YouTube 影片無法播放，請檢查網路或擋廣告外掛後按「略過」。");
+    return;
+  }
+  setVocaMask("這首的影片不允許嵌入，自動換下一首…", true);
+  setBuffering(true, `YouTube 錯誤 ${code || "?"}：這首無法播放，自動換下一首（不計分）…`);
+  setTimeout(() => {
+    if (vocaAttempt === att && mediaToken === att.token && !S.answered) nextQuestion();
+  }, 900);
+}
+
+function revealVocaloidPv() {
+  const frame = el("yt-frame");
+  frame.classList.remove("loading");
+  frame.classList.add("revealed");
+}
+
+function appendVocaLinks(container, q) {
+  const line = document.createElement("div");
+  const links = [];
+  const vdb = safeHttpUrl(q.vocadbUrl);
+  if (vdb) links.push(["在 VocaDB 查看", vdb]);
+  const ytId = (vocaAttempt && vocaAttempt.q === q) ? vocaAttempt.ids[vocaAttempt.idx] : (q.ytIds || [])[0];
+  if (ytId && YT_ID_RE.test(ytId)) links.push(["在 YouTube 觀看", `https://www.youtube.com/watch?v=${ytId}`]);
+  links.forEach(([text, href], i) => {
+    if (i > 0) line.appendChild(document.createTextNode(" · "));
+    const a = document.createElement("a");
+    a.href = href;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    a.textContent = text;
+    line.appendChild(a);
+  });
+  if (links.length) container.appendChild(line);
+}
+
+el("yt-mask").onclick = () => togglePlayPause();
+ytMedia.addEventListener("playing", onVocaPlaying);
+
 /* ---------- media controls (shared between Audio & 4 Video Slots) ---------- */
 const VOL_KEY = "tanime_quiz_volume";
 let savedVol = 0.8;
@@ -3183,6 +3810,7 @@ try {
 } catch (_) {}
 audio.volume = savedVol;
 for (const v of videoSlots) v.volume = savedVol;
+ytMedia.volume = savedVol;
 el("vol").value = String(savedVol);
 syncMuteIcon();
 
@@ -3209,6 +3837,7 @@ el("vol").oninput = e => {
   savedVol = v;
   audio.volume = v;
   for (const vs of videoSlots) vs.volume = v;
+  ytMedia.volume = v;
   const m = getActiveMedia();
   if (v > 0 && m.muted) m.muted = false;
   syncMuteIcon();
@@ -3281,6 +3910,10 @@ function bindMediaEvents(m, modeName, slotIdx = -1) {
       handleActiveVideoError();
       return;
     }
+    if (modeName === "vocaloid") {
+      handleVocaError(m.lastErrorCode);
+      return;
+    }
     el("playbtn").disabled = false;
     const actionName = S.answered ? "下一題" : "略過";
     el("bufmsg").textContent = `這首載入失敗，請按「${actionName}」換一首。`;
@@ -3288,6 +3921,7 @@ function bindMediaEvents(m, modeName, slotIdx = -1) {
 }
 
 bindMediaEvents(audio, "audio");
+bindMediaEvents(ytMedia, "vocaloid");
 for (let i = 0; i < videoSlots.length; i++) {
   bindMediaEvents(videoSlots[i], "video", i);
 }
@@ -3346,7 +3980,7 @@ window.addEventListener("keydown", e => {
   } else if (e.code === "ArrowRight") {
     e.preventDefault();
     el("fwd10").click();
-  } else if (e.code === "KeyC" && S.cfg.mode === "audio") {
+  } else if (e.code === "KeyC" && (S.cfg.mode === "audio" || S.cfg.mode === "vocaloid")) {
     e.preventDefault();
     jumpToChorusOrRandom();
   } else if (e.code === "KeyR" && S.cfg.mode === "video") {

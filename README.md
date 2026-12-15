@@ -1,6 +1,6 @@
 # tanime · 猜動漫歌 ♪
 
-從 [AnimeThemes.moe](https://animethemes.moe) 開放資料庫即時抽題的動漫片頭／片尾曲（OP / ED）猜歌與猜影片網頁遊戲，支援純靜態線上遊玩與本地伺服器執行。
+從 [AnimeThemes.moe](https://animethemes.moe) 開放資料庫即時抽題的動漫片頭／片尾曲（OP / ED）猜歌與猜影片網頁遊戲，並可從 [VocaDB](https://vocadb.net) 抽 VOCALOID 原創曲猜曲名，支援純靜態線上遊玩與本地伺服器執行。
 
 🔗 **Live Demo（線上立即玩）：[https://woodycheng987.github.io/anime-song-quiz/](https://woodycheng987.github.io/anime-song-quiz/)**
 
@@ -8,13 +8,14 @@
 
 ## ✨ 功能特色（Features）
 
-- **雙獨立遊戲模式**：
+- **三種獨立遊戲模式**：
   - **🎵 聽歌猜動畫**：純音訊串流猜歌模式，支援 **🔥 跳至副歌 (0:45)** 與背景預熱下一首音檔。
   - **🎬 看影片猜動畫**：獨立的 OP/ED 動畫影片猜題模式（目前固定使用 AnimeThemes 確保全年份篩選正常，openings.moe 暫時停用）：
     - **🎲 隨機空降順播 / ⏱️ 隨機 10 秒短片段**：自動避開片頭／片尾容易露作品名的區段隨機起播，載入跳轉完成前自動遮罩防第 0 秒暴雷，並提供「🎲 隨機換片段」按鈕；揭曉答案後解鎖完整進度條。
     - **🔊 有聲 / 🔇 靜音盲猜開局預設**：可於開局自由設定「影音同步（預設有聲）」或「純看畫面（預設靜音盲猜）」，遊玩中亦可隨時切換。
     - **官方無字幕 (NC) 優先篩選**：自動優先挑選無工作人員字幕（No Credits）與無歌詞版本，並提供「僅限官方無字幕 (NC)」勾選開關。
     - **自適應大畫面與全域單請求波次預下載**：依螢幕寬度自動延展劇院比例（支援全螢幕 `F`）；啟用 Cloudflare Worker 代理時採全域硬限制同時最多 1 筆請求（`concurrency = 1`），每波最多下載 3 支未快取影片進記憶體 Blob 緩衝池（預設 6 題、最高 8 題，設記憶體上限保護）後自動冷卻 15 秒，CD 結束立即自動補下一波；命中邊緣快取不扣波次額度，429／503 則依 `Retry-After` 暫停新下載並保留已就緒緩衝。
+  - **🎤 VOCALOID 猜歌**：串接 VocaDB 公開 API，依發表年份（最早 2004 年）與熱門程度（前 500／3000／15000 名）隨機抽出有 YouTube PV 的原創曲，答題前只聽聲音猜曲名，提示可看年份、P主與歌手，作答後揭曉 PV 並附 VocaDB／YouTube 連結；影片若不允許嵌入會先改用其他上傳版本，仍不行則自動換下一首且不計分。
 - **高隨機真抽題與日文原名優先**：串接 AnimeThemes 官方 `animethemeShuffle` 伺服器端真隨機 GraphQL 端點，搭配跨局防重複記憶（`localStorage`）與同作品防相鄰機制，動畫名稱、歌名與歌手皆優先顯示日文原名（`native`）。
 - **年代快捷與題庫挑戰連結（Deep Link）**：
   - 支援 **1963 ～ 最新年份**自由區間設定與一鍵年代快捷（「經典 ~90s」、「2000s」、「2010s」、「近五年新番」、「全部年份」），搭配三種難易度（3 / 4 / 6 選 1）與「僅限片頭 (OP)」。
@@ -28,7 +29,7 @@
 ## 🚀 快速開始（Quick Start）
 
 ### 方式一：線上直接玩（推薦）
-直接開啟 **[https://woodycheng987.github.io/anime-song-quiz/](https://woodycheng987.github.io/anime-song-quiz/)**，在右側切換 **「🎵 聽歌猜動畫」** 或 **「🎬 看影片猜動畫」**，設定條件後點擊開始即可遊玩。
+直接開啟 **[https://woodycheng987.github.io/anime-song-quiz/](https://woodycheng987.github.io/anime-song-quiz/)**，在右側切換 **「🎵 聽歌猜動畫」**、**「🎬 看影片猜動畫」** 或 **「🎤 VOCALOID」**，設定條件後點擊開始即可遊玩。
 
 ### 方式二：在電腦本地執行
 1. 下載或 Clone 本專案：
@@ -102,4 +103,5 @@ node build-config.mjs
 ## 📜 資料來源與聲明
 
 - 動畫資料、封面、音訊與 OP/ED 影片串流皆來自社群維護的開放資料庫 **[AnimeThemes.moe](https://animethemes.moe)**。
+- VOCALOID 曲目資料來自 **[VocaDB](https://vocadb.net)**，音源為 YouTube 官方嵌入播放器，影片版權歸原作者所有。
 - 主題曲音訊、影片與封面圖像之版權歸原動畫製作委員會、唱片公司與相關權利人所有，本專案僅供個人娛樂與技術展示用途。
