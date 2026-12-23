@@ -9,7 +9,7 @@ export const VOCA_MIN_YEAR = 2004;
 export const VOCA_POOL_WINDOW = { hot: 500, wide: 3000, deep: 15000 };
 export const YT_ID_RE = /^[A-Za-z0-9_-]{11}$/;
 
-const VOCA_BATCH = 50;
+const VOCA_BATCH = 80;
 const VOCA_PER_FILL = 12;
 const VOCA_NON_VOCAL_RE = /instrumental|off\s*-?\s*vocal|karaoke|カラオケ|オフボーカル|インスト/i;
 const vocaTotalCache = new Map();
@@ -114,4 +114,30 @@ export async function fillPoolVocaloid(state, pinnedIds, signal, allowRecentFall
     candidates.push(item);
   }
   return enqueueCandidates(state, candidates, pinnedIds, allowRecentFallback, VOCA_PER_FILL);
+}
+
+export async function fetchVocaDistractors(state, signal) {
+  const range = vocaYearRange(state.cfg);
+  if (!range.valid) return 0;
+  const key = `${range.from}-${range.to}`;
+  let total = vocaTotalCache.get(key);
+  if (total == null) {
+    const head = await fetchVocaJson(buildVocaParams(state.cfg, { maxResults: 1, getTotalCount: "true" }), signal);
+    total = Math.max(0, Number(head && head.totalCount) || 0);
+    vocaTotalCache.set(key, total);
+  }
+  if (total === 0) return 0;
+  const windowSize = Math.min(total, Math.max(VOCA_POOL_WINDOW[state.cfg.vocaPool] || VOCA_POOL_WINDOW.hot, 1000));
+  const start = Math.floor(Math.random() * Math.max(1, windowSize - 80 + 1));
+  const data = await fetchVocaJson(buildVocaParams(state.cfg, { start, maxResults: 80 }), signal);
+  let added = 0;
+  for (const song of (Array.isArray(data && data.items) ? data.items : [])) {
+    if (!song || song.id == null || typeof song.name !== "string" || !song.name.trim()) continue;
+    const id = "vdb" + song.id;
+    if (!state.nameMap.has(id)) {
+      state.nameMap.set(id, song.name.trim());
+      added++;
+    }
+  }
+  return added;
 }

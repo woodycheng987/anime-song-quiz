@@ -93,6 +93,8 @@ export const SoloState = {
   queued: new Set(),
   seen: new Set(),
   nameMap: new Map(),
+  usedChoiceIds: new Set(),
+  usedChoiceLabels: new Set(),
   history: [],
   cur: null,
   score: 0,

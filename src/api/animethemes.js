@@ -88,9 +88,21 @@ query ($year: Int!, $page: Int!, $first: Int!) {
 `;
 
 const CJK = /[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff\uff66-\uff9d]/;
-const SHUFFLE_BATCH = 25;
+const SHUFFLE_BATCH = 50;
 const FETCH_SIZE = 15;
 const PER_FILL = 8;
+
+const GQL_DISTRACTOR_QUERY = `
+query ($gte: Int!, $lte: Int!, $first: Int!) {
+  animethemeShuffle(year_gte: $gte, year_lte: $lte, first: $first) {
+    anime {
+      id
+      title { romaji native english }
+      synonyms { text language }
+    }
+  }
+}
+`;
 
 const pageCache = new Map();
 const yearLastPage = new Map();
@@ -344,6 +356,24 @@ export async function fillPoolShuffle(state, pinnedIds, signal, allowRecentFallb
     if (item) candidates.push(item);
   }
   return enqueueCandidates(state, candidates, pinnedIds, allowRecentFallback);
+}
+
+export async function fetchAnimeDistractors(state, signal) {
+  const data = await postGraphQL(GQL_DISTRACTOR_QUERY, {
+    gte: state.cfg.from,
+    lte: state.cfg.to,
+    first: 80,
+  }, signal);
+  let added = 0;
+  for (const th of (data.animethemeShuffle || [])) {
+    const a = th && th.anime;
+    if (!a || a.id == null) continue;
+    if (!state.nameMap.has(a.id)) {
+      state.nameMap.set(a.id, pickAnimeJa(a) || getAnimeRomaji(a));
+      added++;
+    }
+  }
+  return added;
 }
 
 function pickYear(cfg) {

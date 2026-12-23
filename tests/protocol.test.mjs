@@ -12,6 +12,7 @@ import {
   computeAwards,
   timingSafeStringEqual,
 } from "../worker/src/protocol.js";
+import { assignUniqueChoices } from "../worker/src/quiz-fetcher.js";
 
 test("generateRoomCode produces 6 uppercase non-ambiguous chars", () => {
   for (let i = 0; i < 30; i++) {
@@ -107,4 +108,40 @@ test("timingSafeStringEqual checks exact equality", () => {
   assert.equal(timingSafeStringEqual("abc123", "abc123"), true);
   assert.equal(timingSafeStringEqual("abc123", "abc124"), false);
   assert.equal(timingSafeStringEqual("abc", "abcd"), false);
+});
+
+test("sanitizeSettings accepts 50 rounds", () => {
+  const s = sanitizeSettings({ rounds: 50, difficulty: "hard" });
+  assert.equal(s.rounds, 50);
+  assert.equal(s.difficulty, "hard");
+});
+
+test("assignUniqueChoices guarantees zero repeated choices across 50 rounds x 6 choices", () => {
+  const items = Array.from({ length: 50 }, (_, i) => ({
+    id: `th${i}`,
+    correctId: `ans_${i}`,
+    animeDisplay: `Anime Answer ${i}`,
+  }));
+  const nameMap = new Map();
+  for (const it of items) nameMap.set(it.correctId, it.animeDisplay);
+  for (let d = 0; d < 280; d++) {
+    nameMap.set(`dist_${d}`, `Distractor Title ${d}`);
+  }
+
+  const out = assignUniqueChoices(items, nameMap, 6);
+  assert.equal(out.length, 50);
+
+  const seenIds = new Set();
+  const seenLabels = new Set();
+  for (const round of out) {
+    assert.equal(round.choices.length, 6);
+    assert.ok(round.choices.some(c => c.id === round.correctId));
+    for (const c of round.choices) {
+      assert.equal(seenIds.has(c.id), false, `duplicate choice id: ${c.id}`);
+      assert.equal(seenLabels.has(c.label.toLowerCase()), false, `duplicate choice label: ${c.label}`);
+      seenIds.add(c.id);
+      seenLabels.add(c.label.toLowerCase());
+    }
+  }
+  assert.equal(seenIds.size, 300);
 });

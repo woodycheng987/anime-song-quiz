@@ -1,7 +1,12 @@
 /**
  * Worker-Side Authoritative Quiz Fetcher
  * Fetches and normalizes match decks from AnimeThemes GraphQL and VocaDB
- * for all 4 modes: audio, video, vocaloid, and mix.
+ * for all 4 modes: audio, video, vocaloid, and mix (up to 50 rounds).
+ *
+ * Zero-Repeat Choice Guarantee:
+ * - No round's correct answer appears as a distractor in any other round.
+ * - Distractor options are never reused across rounds (unless an ultra-narrow
+ *   year filter literally exhausts all available works in the upstream DB).
  */
 
 import {
@@ -13,7 +18,7 @@ import {
 
 const GQL_ENDPOINT = "https://graphql.animethemes.moe/";
 const VOCADB_SONGS_API = "https://vocadb.net/api/songs";
-const UPSTREAM_UA = "tanime-mp-worker/1.0 (+https://woodycheng987.github.io/anime-song-quiz/)";
+const UPSTREAM_UA = "tanime-mp-worker/1.1 (+https://woodycheng987.github.io/anime-song-quiz/)";
 
 const CJK = /[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff\uff66-\uff9d]/;
 const YT_ID_RE = /^[A-Za-z0-9_-]{11}$/;
@@ -55,6 +60,19 @@ query ($gte: Int!, $lte: Int!, $first: Int!, $types: [ThemeType!]) {
           audio { link }
         }
       }
+    }
+  }
+}
+`;
+
+// Lightweight query used solely to harvest large batches of unique anime distractor names
+const GQL_DISTRACTOR_QUERY = `
+query ($gte: Int!, $lte: Int!, $first: Int!) {
+  animethemeShuffle(year_gte: $gte, year_lte: $lte, first: $first) {
+    anime {
+      id
+      title { romaji native english }
+      synonyms { text language }
     }
   }
 }
@@ -110,6 +128,10 @@ function safeHttps(raw) {
   } catch (_) {
     return null;
   }
+}
+
+function normLabel(raw) {
+  return String(raw || "").trim().toLowerCase();
 }
 
 function shuffle(arr) {
@@ -242,45 +264,155 @@ async function postGraphQL(query, variables, fetchImpl = fetch) {
   return json.data || {};
 }
 
-function buildChoicesForItem(item, nameMap, choiceCount) {
-  const usedLabels = new Set([item.animeDisplay.trim().toLowerCase()]);
-  const others = [...nameMap.entries()].filter(([id]) => String(id) !== String(item.correctId));
-  shuffle(others);
+/**
+ * Assigns non-repeating choices across an entire list of rounds.
+ * - No round's correct answer ever appears as a distractor in another round.
+ * - Each distractor title is consumed at most once across the match
+ *   (falling back to least-used only if the upstream pool is genuinely smaller
+ *   than rounds * (choiceCount - 1)).
+ */
+export function assignUniqueChoices(items, nameMap, choiceCount) {
+  if (!Array.isArray(items) || items.length === 0) return [];
+  const needPerRound = Math.max(1, (choiceCount || 4) - 1);
 
-  const picks = [];
-  for (const [id, label] of others) {
-    if (picks.length >= choiceCount - 1) break;
-    const norm = String(label || "").trim().toLowerCase();
-    if (!norm || usedLabels.has(norm)) continue;
-    usedLabels.add(norm);
-    picks.push({ id: String(id), label: String(label) });
+  const answerIds = new Set(items.map(q => String(q.correctId)));
+  const answerLabels = new Set(items.map(q => normLabel(q.animeDisplay)).filter(Boolean));
+
+  // Build deduplicated pool of pure distractors (never any round's answer)
+  const seenDistLabels = new Set(answerLabels);
+  const pureDistractors = [];
+  for (const [id, label] of nameMap.entries()) {
+    const sid = String(id);
+    const norm = normLabel(label);
+    if (!norm || answerIds.has(sid) || seenDistLabels.has(norm)) continue;
+    seenDistLabels.add(norm);
+    pureDistractors.push({ id: sid, label: String(label), norm });
   }
+  shuffle(pureDistractors);
 
-  return shuffle([{ id: String(item.correctId), label: item.animeDisplay }, ...picks]);
+  let cursor = 0;
+  const fallbackUseCounts = new Map();
+
+  return items.map(item => {
+    const roundUsedIds = new Set([String(item.correctId)]);
+    const roundUsedLabels = new Set([normLabel(item.animeDisplay)]);
+    const picks = [];
+
+    // 1. Primary: consume strictly unused pure distractors
+    while (picks.length < needPerRound && cursor < pureDistractors.length) {
+      const cand = pureDistractors[cursor++];
+      if (roundUsedIds.has(cand.id) || roundUsedLabels.has(cand.norm)) continue;
+      roundUsedIds.add(cand.id);
+      roundUsedLabels.add(cand.norm);
+      picks.push({ id: cand.id, label: cand.label });
+    }
+
+    // 2. Fallback A (narrow year filter only): reuse least-used pure distractors
+    if (picks.length < needPerRound && pureDistractors.length > 0) {
+      const sorted = [...pureDistractors].sort(
+        (a, b) => (fallbackUseCounts.get(a.id) || 0) - (fallbackUseCounts.get(b.id) || 0)
+      );
+      for (const cand of sorted) {
+        if (picks.length >= needPerRound) break;
+        if (roundUsedIds.has(cand.id) || roundUsedLabels.has(cand.norm)) continue;
+        roundUsedIds.add(cand.id);
+        roundUsedLabels.add(cand.norm);
+        fallbackUseCounts.set(cand.id, (fallbackUseCounts.get(cand.id) || 0) + 1);
+        picks.push({ id: cand.id, label: cand.label });
+      }
+    }
+
+    // 3. Fallback B (extreme edge case: fewer than choiceCount non-answer works in entire DB)
+    if (picks.length < needPerRound) {
+      const allOthers = shuffle([...nameMap.entries()]);
+      for (const [id, label] of allOthers) {
+        if (picks.length >= needPerRound) break;
+        const sid = String(id);
+        const norm = normLabel(label);
+        if (!norm || roundUsedIds.has(sid) || roundUsedLabels.has(norm)) continue;
+        roundUsedIds.add(sid);
+        roundUsedLabels.add(norm);
+        picks.push({ id: sid, label: String(label) });
+      }
+    }
+
+    return {
+      ...item,
+      choices: shuffle([{ id: String(item.correctId), label: item.animeDisplay }, ...picks]),
+    };
+  });
 }
 
-async function fetchAnimeQuestions(mode, neededCount, settings, seenIds, fetchImpl = fetch) {
-  const choiceCount = CHOICES_BY_DIFF[settings.difficulty] || 4;
-  const nameMap = new Map();
-  const collected = [];
-  const usedAnimeIds = new Set();
+function countPureDistractors(items, nameMap) {
+  const answerIds = new Set(items.map(q => String(q.correctId)));
+  const seenLabels = new Set(items.map(q => normLabel(q.animeDisplay)).filter(Boolean));
+  let count = 0;
+  for (const [id, label] of nameMap.entries()) {
+    const norm = normLabel(label);
+    if (!norm || answerIds.has(String(id)) || seenLabels.has(norm)) continue;
+    seenLabels.add(norm);
+    count++;
+  }
+  return count;
+}
 
-  const maxBatches = (mode === "video" && settings.ncOnly) ? 6 : 4;
-  for (let b = 0; b < maxBatches && (collected.length < neededCount || nameMap.size < choiceCount + 4); b++) {
+async function harvestAnimeDistractors(items, nameMap, choiceCount, settings, fetchImpl = fetch) {
+  const target = items.length * Math.max(1, choiceCount - 1);
+  let avail = countPureDistractors(items, nameMap);
+  if (avail >= target) return;
+
+  // Lightweight 100-item GraphQL batches (max 6 calls, run 2 in parallel per wave)
+  const maxWaves = Math.min(4, Math.ceil((target - avail) / 110) + 1);
+  for (let w = 0; w < maxWaves && avail < target; w++) {
+    const reqs = avail + 75 < target ? 2 : 1;
+    const results = await Promise.all(
+      Array.from({ length: reqs }, () =>
+        postGraphQL(GQL_DISTRACTOR_QUERY, {
+          gte: settings.from,
+          lte: settings.to,
+          first: 100,
+        }, fetchImpl).catch(() => ({}))
+      )
+    );
+    let added = 0;
+    for (const data of results) {
+      for (const th of (data.animethemeShuffle || [])) {
+        const a = th && th.anime;
+        if (!a || a.id == null) continue;
+        const sid = String(a.id);
+        if (!nameMap.has(sid)) {
+          nameMap.set(sid, pickAnimeJa(a) || getAnimeRomaji(a));
+          added++;
+        }
+      }
+    }
+    avail = countPureDistractors(items, nameMap);
+    if (added < 5) break; // narrow year pool saturated
+  }
+}
+
+async function collectAnimeItems(mode, neededCount, settings, seenIds, sharedUsedAnimeIds, nameMap, fetchImpl = fetch) {
+  const collected = [];
+  const batchSize = Math.min(100, Math.max(40, neededCount * 2));
+  const maxBatches = Math.min(
+    10,
+    Math.max(4, Math.ceil(neededCount / 22) + (mode === "video" && settings.ncOnly ? 4 : 2))
+  );
+
+  for (let b = 0; b < maxBatches && collected.length < neededCount; b++) {
     let list = [];
     try {
       const data = await postGraphQL(GQL_SHUFFLE_QUERY, {
         gte: settings.from,
         lte: settings.to,
-        first: 30,
+        first: batchSize,
         types: settings.opOnly ? ["OP"] : null,
       }, fetchImpl);
       list = data.animethemeShuffle || [];
     } catch (_) {
-      // Fallback to pagination on random year in range
       const span = Math.max(1, settings.to - settings.from + 1);
       const yr = settings.from + Math.floor(secureRandomFloat() * span);
-      const data = await postGraphQL(GQL_PAGINATION_QUERY, { year: yr, page: 1, first: 20 }, fetchImpl);
+      const data = await postGraphQL(GQL_PAGINATION_QUERY, { year: yr, page: 1, first: 25 }, fetchImpl);
       const animes = (data.animePagination && data.animePagination.data) || [];
       for (const a of animes) {
         if (!a) continue;
@@ -292,6 +424,7 @@ async function fetchAnimeQuestions(mode, neededCount, settings, seenIds, fetchIm
     }
 
     shuffle(list);
+    let addedThisBatch = 0;
     for (const th of list) {
       const a = th && th.anime;
       if (!a) continue;
@@ -302,17 +435,25 @@ async function fetchAnimeQuestions(mode, neededCount, settings, seenIds, fetchIm
       const item = extractAnimeTheme(th, a, mode, settings);
       if (!item) continue;
       if (seenIds.has(item.id)) continue;
-      if (usedAnimeIds.has(item.correctId)) continue;
-      usedAnimeIds.add(item.correctId);
+      if (sharedUsedAnimeIds.has(item.correctId)) continue;
+      sharedUsedAnimeIds.add(item.correctId);
       seenIds.add(item.id);
       collected.push(item);
+      addedThisBatch++;
     }
+    if (addedThisBatch === 0 && b >= 2) break;
   }
 
-  return collected.map(item => ({
-    ...item,
-    choices: buildChoicesForItem(item, nameMap, choiceCount),
-  }));
+  return collected;
+}
+
+async function fetchAnimeQuestions(mode, neededCount, settings, seenIds, fetchImpl = fetch) {
+  const choiceCount = CHOICES_BY_DIFF[settings.difficulty] || 4;
+  const nameMap = new Map();
+  const usedAnimeIds = new Set();
+  const collected = await collectAnimeItems(mode, neededCount, settings, seenIds, usedAnimeIds, nameMap, fetchImpl);
+  await harvestAnimeDistractors(collected, nameMap, choiceCount, settings, fetchImpl);
+  return assignUniqueChoices(collected, nameMap, choiceCount);
 }
 
 function pickVocaYoutubeIds(song) {
@@ -400,10 +541,26 @@ async function fetchVocaloidQuestions(neededCount, settings, seenIds, fetchImpl 
   const windowSize = Math.min(total, VOCA_POOL_WINDOW[settings.vocaPool] || VOCA_POOL_WINDOW.hot);
   const nameMap = new Map();
   const collected = [];
+  const usedOffsets = new Set();
 
-  for (let b = 0; b < 4 && collected.length < neededCount; b++) {
-    const start = Math.floor(secureRandomFloat() * Math.max(1, windowSize - 50 + 1));
-    const data = await fetchVoca({ start, maxResults: 50, fields: "PVs,Artists" });
+  const pickOffset = (win, pageSize) => {
+    const maxStart = Math.max(0, win - pageSize);
+    if (maxStart === 0) return 0;
+    for (let i = 0; i < 8; i++) {
+      const start = Math.floor(secureRandomFloat() * (maxStart + 1));
+      const bucket = Math.floor(start / Math.max(25, Math.floor(pageSize / 2)));
+      if (!usedOffsets.has(bucket)) {
+        usedOffsets.add(bucket);
+        return start;
+      }
+    }
+    return Math.floor(secureRandomFloat() * (maxStart + 1));
+  };
+
+  const maxFullBatches = Math.min(6, Math.max(3, Math.ceil(neededCount / 35) + 1));
+  for (let b = 0; b < maxFullBatches && collected.length < neededCount; b++) {
+    const start = pickOffset(windowSize, 100);
+    const data = await fetchVoca({ start, maxResults: 100, fields: "PVs,Artists" });
     const items = shuffle([...(Array.isArray(data && data.items) ? data.items : [])]);
     for (const song of items) {
       const item = extractVocaSong(song);
@@ -416,10 +573,35 @@ async function fetchVocaloidQuestions(neededCount, settings, seenIds, fetchImpl 
     }
   }
 
-  return collected.map(item => ({
-    ...item,
-    choices: buildChoicesForItem(item, nameMap, choiceCount),
-  }));
+  // Harvest extra lightweight song titles using non-overlapping 100-item pages (zero overlap, parallel!)
+  const targetDistractors = collected.length * Math.max(1, choiceCount - 1);
+  let avail = countPureDistractors(collected, nameMap);
+  if (avail < targetDistractors) {
+    const distWindow = Math.min(total, Math.max(windowSize, targetDistractors + collected.length + 200));
+    const pages = [];
+    for (let s = 0; s < distWindow; s += 100) pages.push(s);
+    shuffle(pages);
+    const pagesNeeded = Math.min(pages.length, Math.min(6, Math.ceil((targetDistractors - avail) / 85) + 1));
+    const batchPages = pages.slice(0, pagesNeeded);
+
+    // Fetch in parallel waves of up to 3 pages
+    for (let i = 0; i < batchPages.length && avail < targetDistractors; i += 3) {
+      const wave = batchPages.slice(i, i + 3);
+      const results = await Promise.all(
+        wave.map(start => fetchVoca({ start, maxResults: 100 }).catch(() => ({})))
+      );
+      for (const data of results) {
+        for (const song of (Array.isArray(data && data.items) ? data.items : [])) {
+          if (!song || song.id == null || typeof song.name !== "string" || !song.name.trim()) continue;
+          const sid = `vdb${song.id}`;
+          if (!nameMap.has(sid)) nameMap.set(sid, song.name.trim());
+        }
+      }
+      avail = countPureDistractors(collected, nameMap);
+    }
+  }
+
+  return assignUniqueChoices(collected, nameMap, choiceCount);
 }
 
 /**
@@ -442,20 +624,42 @@ export async function fetchMatchDeck(settings, fetchImpl = fetch) {
     };
   }
 
-  // Mix mode: fetch needed counts per sub-mode in parallel and interleave!
+  // Mix mode: share anime distractor pool & dedup across audio + video so anime options NEVER repeat!
+  const choiceCount = CHOICES_BY_DIFF[settings.difficulty] || 4;
   const seq = planMixModeSequence(rounds, settings.mixModes, secureRandomFloat);
   const counts = { audio: 0, video: 0, vocaloid: 0 };
   for (const m of seq) counts[m]++;
 
-  const [audioList, videoList, vocaAll] = await Promise.all([
-    counts.audio > 0 ? fetchAnimeQuestions("audio", counts.audio + 2, settings, seenIds, fetchImpl).catch(() => []) : Promise.resolve([]),
-    counts.video > 0 ? fetchAnimeQuestions("video", counts.video + 2, settings, seenIds, fetchImpl).catch(() => []) : Promise.resolve([]),
-    counts.vocaloid > 0 ? fetchVocaloidQuestions(counts.vocaloid + 3, settings, seenIds, fetchImpl).catch(() => []) : Promise.resolve([]),
-  ]);
+  const sharedAnimeNameMap = new Map();
+  const sharedAnimeUsedIds = new Set();
+
+  const animePromise = (async () => {
+    const audioRaw = counts.audio > 0
+      ? await collectAnimeItems("audio", counts.audio + 2, settings, seenIds, sharedAnimeUsedIds, sharedAnimeNameMap, fetchImpl).catch(() => [])
+      : [];
+    const videoRaw = counts.video > 0
+      ? await collectAnimeItems("video", counts.video + 2, settings, seenIds, sharedAnimeUsedIds, sharedAnimeNameMap, fetchImpl).catch(() => [])
+      : [];
+    const combinedRaw = [...audioRaw, ...videoRaw];
+    if (combinedRaw.length > 0) {
+      await harvestAnimeDistractors(combinedRaw, sharedAnimeNameMap, choiceCount, settings, fetchImpl);
+    }
+    const combinedWithChoices = assignUniqueChoices(combinedRaw, sharedAnimeNameMap, choiceCount);
+    return {
+      audio: combinedWithChoices.filter(x => x.mode === "audio"),
+      video: combinedWithChoices.filter(x => x.mode === "video"),
+    };
+  })();
+
+  const vocaPromise = counts.vocaloid > 0
+    ? fetchVocaloidQuestions(counts.vocaloid + 3, settings, seenIds, fetchImpl).catch(() => [])
+    : Promise.resolve([]);
+
+  const [animeBuckets, vocaAll] = await Promise.all([animePromise, vocaPromise]);
 
   const buckets = {
-    audio: [...audioList],
-    video: [...videoList],
+    audio: [...animeBuckets.audio],
+    video: [...animeBuckets.video],
     vocaloid: vocaAll.slice(0, counts.vocaloid),
   };
   const vocaSpares = vocaAll.slice(counts.vocaloid);
@@ -464,7 +668,6 @@ export async function fetchMatchDeck(settings, fetchImpl = fetch) {
   for (const mode of seq) {
     let pick = buckets[mode].shift();
     if (!pick) {
-      // Fallback to whichever bucket still has questions
       for (const alt of ["audio", "video", "vocaloid"]) {
         if (buckets[alt].length) {
           pick = buckets[alt].shift();

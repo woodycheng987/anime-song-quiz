@@ -17,9 +17,10 @@ import {
   shuffle,
   fillPoolShuffle,
   fillPoolPagination,
+  fetchAnimeDistractors,
   resetPaginationCaches,
 } from "../api/animethemes.js";
-import { VOCA_MIN_YEAR, vocaYearRange, fillPoolVocaloid } from "../api/vocadb.js";
+import { VOCA_MIN_YEAR, vocaYearRange, fillPoolVocaloid, fetchVocaDistractors } from "../api/vocadb.js";
 import { blobPool } from "../media/video-pool.js";
 import { mediaController } from "../media/media-controller.js";
 import { soundFx } from "../net/sound-fx.js";
@@ -244,6 +245,8 @@ class SoloEngine {
     S.queued.clear();
     S.seen.clear();
     S.nameMap.clear();
+    S.usedChoiceIds.clear();
+    S.usedChoiceLabels.clear();
     resetPaginationCaches();
     S.history = [];
     el("history-card").classList.add("hidden");
@@ -386,22 +389,79 @@ class SoloEngine {
       mediaController.prewarmNextSoloTrack();
     }
 
-    this._buildSoloChoices(q);
+    await this._buildSoloChoices(q, gen, signal);
   }
 
-  _buildSoloChoices(q) {
+  async _buildSoloChoices(q, gen, signal) {
     const n = CHOICES_BY_DIFF[S.cfg.difficulty] || 4;
-    const usedNames = new Set([q.animeDisplay.trim().toLowerCase()]);
-    const others = [...S.nameMap.entries()].filter(([id]) => id !== q.animeId);
-    shuffle(others);
+    const need = n - 1;
+    const upcomingIds = new Set(S.pool.map(item => String(item.animeId)));
+    const upcomingLabels = new Set(S.pool.map(item => (item.animeDisplay || "").trim().toLowerCase()).filter(Boolean));
+    const curNorm = (q.animeDisplay || "").trim().toLowerCase();
 
+    const collectFresh = () => {
+      const fresh = [];
+      const seenNorms = new Set([curNorm]);
+      for (const [id, disp] of S.nameMap.entries()) {
+        const sid = String(id);
+        const norm = (disp || "").trim().toLowerCase();
+        if (!norm || sid === String(q.animeId) || seenNorms.has(norm)) continue;
+        if (S.usedChoiceIds.has(sid) || S.usedChoiceLabels.has(norm)) continue;
+        if (upcomingIds.has(sid) || upcomingLabels.has(norm)) continue;
+        seenNorms.add(norm);
+        fresh.push({ id, label: disp, norm });
+      }
+      return fresh;
+    };
+
+    let fresh = collectFresh();
+    // Proactively fetch fresh distractor names if running low
+    if (fresh.length < need) {
+      try {
+        if (S.cfg.mode === "vocaloid") await fetchVocaDistractors(S, signal);
+        else await fetchAnimeDistractors(S, signal);
+      } catch (_) {}
+      if (gen !== S.reqGen || !this.active) return;
+      fresh = collectFresh();
+    } else if (fresh.length < need * 3) {
+      // Background top-up for upcoming rounds
+      const topUp = S.cfg.mode === "vocaloid" ? fetchVocaDistractors : fetchAnimeDistractors;
+      topUp(S, signal).catch(() => {});
+    }
+
+    shuffle(fresh);
+    const roundUsedIds = new Set([String(q.animeId)]);
+    const roundUsedLabels = new Set([curNorm]);
     const picks = [];
-    for (const [id, disp] of others) {
-      if (picks.length >= n - 1) break;
-      const norm = (disp || "").trim().toLowerCase();
-      if (!norm || usedNames.has(norm)) continue;
-      usedNames.add(norm);
-      picks.push({ id, label: disp });
+
+    for (const c of fresh) {
+      if (picks.length >= need) break;
+      roundUsedIds.add(String(c.id));
+      roundUsedLabels.add(c.norm);
+      picks.push({ id: c.id, label: c.label });
+    }
+
+    // Fallback only if ultra-narrow year range truly exhausted all unused titles
+    if (picks.length < need) {
+      const others = shuffle([...S.nameMap.entries()]);
+      for (const [id, disp] of others) {
+        if (picks.length >= need) break;
+        const sid = String(id);
+        const norm = (disp || "").trim().toLowerCase();
+        if (!norm || roundUsedIds.has(sid) || roundUsedLabels.has(norm)) continue;
+        roundUsedIds.add(sid);
+        roundUsedLabels.add(norm);
+        picks.push({ id, label: disp });
+      }
+    }
+
+    // Mark every displayed option (answer + all distractors) as used so they won't repeat later!
+    S.usedChoiceIds.add(String(q.animeId));
+    if (curNorm) S.usedChoiceLabels.add(curNorm);
+    for (const p of picks) {
+      S.usedChoiceIds.add(String(p.id));
+      const pNorm = (p.label || "").trim().toLowerCase();
+      if (pNorm) S.usedChoiceLabels.add(pNorm);
     }
 
     const opts = shuffle([{ id: q.animeId, label: q.animeDisplay }, ...picks]);
