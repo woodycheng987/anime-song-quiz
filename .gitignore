@@ -1,5 +1,5 @@
 # Runtime generated config (never commit real secrets/endpoints)
-config.js
+/config.js
 .env
 .env.*
 
