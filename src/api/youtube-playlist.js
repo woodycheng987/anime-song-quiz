@@ -1,0 +1,286 @@
+/* =========================================================================
+ * YouTube Data API v3 Custom Playlist Importer (BYOK — Client-Side Only)
+ * User's API key is stored strictly in browser localStorage and ONLY sent
+ * directly to googleapis.com. Never transmitted to our Worker server.
+ * ========================================================================= */
+
+export const YT_API_KEY_STORAGE = "tanime_yt_api_key_v1";
+export const YT_PLAYLISTS_STORAGE = "tanime_yt_playlists_v1";
+export const YT_ID_RE = /^[A-Za-z0-9_-]{11}$/;
+export const MAX_SAVED_PLAYLISTS = 15;
+export const MAX_PLAYLIST_TRACKS = 250;
+
+export function loadYtApiKey() {
+  try {
+    return String(localStorage.getItem(YT_API_KEY_STORAGE) || "").trim();
+  } catch (_) {
+    return "";
+  }
+}
+
+export function saveYtApiKey(key) {
+  const clean = String(key || "").trim();
+  try {
+    if (clean) localStorage.setItem(YT_API_KEY_STORAGE, clean);
+    else localStorage.removeItem(YT_API_KEY_STORAGE);
+  } catch (_) {}
+  return clean;
+}
+
+export function clearYtApiKey() {
+  try {
+    localStorage.removeItem(YT_API_KEY_STORAGE);
+  } catch (_) {}
+}
+
+export function loadSavedPlaylists() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(YT_PLAYLISTS_STORAGE) || "[]");
+    if (!Array.isArray(raw)) return [];
+    return raw.filter(p => p && typeof p.id === "string" && Array.isArray(p.tracks) && p.tracks.length > 0);
+  } catch (_) {
+    return [];
+  }
+}
+
+export function savePlaylists(list) {
+  const trimmed = (Array.isArray(list) ? list : []).slice(0, MAX_SAVED_PLAYLISTS);
+  try {
+    localStorage.setItem(YT_PLAYLISTS_STORAGE, JSON.stringify(trimmed));
+  } catch (_) {}
+  return trimmed;
+}
+
+export function upsertSavedPlaylist(playlist) {
+  if (!playlist || !playlist.id || !Array.isArray(playlist.tracks) || !playlist.tracks.length) {
+    return loadSavedPlaylists();
+  }
+  const existing = loadSavedPlaylists().filter(p => p.id !== playlist.id);
+  return savePlaylists([playlist, ...existing]);
+}
+
+export function deleteSavedPlaylist(playlistId) {
+  const next = loadSavedPlaylists().filter(p => p.id !== playlistId);
+  return savePlaylists(next);
+}
+
+export function updateSavedPlaylistTracks(playlistId, tracks) {
+  const list = loadSavedPlaylists();
+  const next = list
+    .map(p => (p.id === playlistId ? { ...p, tracks } : p))
+    .filter(p => Array.isArray(p.tracks) && p.tracks.length > 0);
+  return savePlaylists(next);
+}
+
+/**
+ * Extracts a YouTube playlist ID from a full URL (youtube.com, music.youtube.com,
+ * youtu.be) or a raw playlist ID string (PL..., OLAK5uy_..., UU..., etc.).
+ */
+export function parseYoutubePlaylistId(input) {
+  const raw = String(input || "").trim();
+  if (!raw) return "";
+
+  try {
+    const withProto = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+    if (/[./?]/.test(raw)) {
+      const u = new URL(withProto);
+      const listParam = (u.searchParams.get("list") || "").trim();
+      if (/^[A-Za-z0-9_-]{10,128}$/.test(listParam)) return listParam;
+    }
+  } catch (_) {}
+
+  const listMatch = raw.match(/[?&]list=([A-Za-z0-9_-]{10,128})/);
+  if (listMatch) return listMatch[1];
+
+  if (/^[A-Za-z0-9_-]{10,128}$/.test(raw) && !YT_ID_RE.test(raw)) {
+    return raw;
+  }
+  return "";
+}
+
+/**
+ * Optionally strips common YouTube noise suffixes like [Official MV], (Lyrics),
+ * 【公式MV】, (4K), (Audio), etc., while never emptying the title.
+ */
+export function cleanYoutubeTrackTitle(raw) {
+  const orig = String(raw || "").replace(/\s+/g, " ").trim();
+  if (!orig) return "";
+
+  let s = orig;
+  const tagPatterns = [
+    /\s*[\(\[\{【「『]\s*(?:official\s*)?(?:music\s*video|m\/?v|video|audio|lyric(?:s)?(?:\s*video)?|visualizer|pv|full(?:\s*ver\.?)?|short(?:\s*ver\.?)?|tv\s*size|hd|4k|8k|remastered?|live|ver\.?\s*\d*|公式(?:mv|pv|映像)?|官方(?:mv|高畫質)?|中文字幕|中日歌詞|歌詞(?:付き)?|高音質|無損)\s*[\)\]\}】」』]/gi,
+    /\s*(?:[-|\/]\s*)?(?:official\s*(?:music\s*video|video|audio|mv)|m\/v)\s*$/gi,
+  ];
+
+  for (let pass = 0; pass < 3; pass++) {
+    const prev = s;
+    for (const re of tagPatterns) s = s.replace(re, "");
+    s = s.replace(/\s+/g, " ").replace(/^[\s\-|/·•]+|[\s\-|/·•]+$/g, "").trim();
+    if (s === prev) break;
+  }
+
+  return (s.length >= 2 ? s : orig).slice(0, 120);
+}
+
+export function buildTitleFirstCharHint(title) {
+  const clean = String(title || "").trim();
+  if (!clean) return "（無資料）";
+  const chars = [...clean];
+  return `「${chars[0]}…」・共 ${chars.length} 字`;
+}
+
+function formatYtApiError(status, body) {
+  const errObj = body && body.error ? body.error : null;
+  const reason = errObj && Array.isArray(errObj.errors) && errObj.errors[0]
+    ? String(errObj.errors[0].reason || "")
+    : "";
+  const msg = errObj && errObj.message ? String(errObj.message) : "";
+
+  if (reason === "keyInvalid" || /API key not valid/i.test(msg)) {
+    return "YouTube API 金鑰無效！請確認複製完整，並確認沒有多餘空白或限制錯誤。";
+  }
+  if (reason === "accessNotConfigured" || /has not been used|is disabled/i.test(msg)) {
+    return "此金鑰所屬的 Google Cloud 專案尚未啟用「YouTube Data API v3」，請啟用後稍等約 1 分鐘再試。";
+  }
+  if (reason === "quotaExceeded" || reason === "dailyLimitExceeded") {
+    return "此 API 金鑰今日免費配額（10,000 點）已用完，請明天再試或更換金鑰。";
+  }
+  if (reason === "ipRefererBlocked" || reason === "API_KEY_HTTP_REFERRER_BLOCKED") {
+    return "此金鑰設定了 HTTP 參照網址限制且未包含目前網域，請到 Google Cloud 憑證設定放行目前網址或設為無限制。";
+  }
+  if (status === 404 || reason === "playlistNotFound") {
+    return "找不到這個歌單！請確認連結正確，且歌單權限已設為「公開」或「不公開（知道連結即可）」（私人歌單無法透過 API 讀取）。";
+  }
+  if (status === 403) {
+    return `YouTube API 拒絕存取（403）：${msg || "請確認金鑰權限與歌單是否為公開／不公開"}`;
+  }
+  return `YouTube API 請求失敗（HTTP ${status}）：${msg || "請稍後再試"}`;
+}
+
+/**
+ * Fetches playlist metadata and up to `maxTracks` playable tracks directly from
+ * YouTube Data API v3 in the user's browser.
+ */
+export async function fetchYoutubePlaylist({
+  apiKey,
+  playlistId,
+  cleanTitles = true,
+  maxTracks = MAX_PLAYLIST_TRACKS,
+  onProgress = () => {},
+  signal = null,
+}) {
+  const key = String(apiKey || "").trim();
+  const pid = parseYoutubePlaylistId(playlistId);
+  if (!key) throw new Error("請先輸入並儲存你的 YouTube Data API v3 金鑰");
+  if (!pid) throw new Error("歌單網址或 ID 格式不正確，請貼上包含 list= 的 YouTube 歌單連結");
+
+  onProgress({ stage: "meta", loaded: 0, skipped: 0, page: 0 });
+
+  // 1. Fetch playlist title & verify accessibility
+  const metaUrl = `https://www.googleapis.com/youtube/v3/playlists?part=snippet&id=${encodeURIComponent(pid)}&key=${encodeURIComponent(key)}`;
+  const metaRes = await fetch(metaUrl, { signal });
+  const metaJson = await metaRes.json().catch(() => ({}));
+  if (!metaRes.ok) {
+    throw new Error(formatYtApiError(metaRes.status, metaJson));
+  }
+  const metaItem = Array.isArray(metaJson.items) && metaJson.items[0];
+  if (!metaItem) {
+    throw new Error("找不到這個歌單，或歌單為「私人」狀態！請將 YouTube 歌單改為「不公開」或「公開」後再匯入。");
+  }
+  const playlistTitle = String(metaItem.snippet?.title || "我的 YouTube 歌單").trim().slice(0, 60) || "我的 YouTube 歌單";
+
+  // 2. Paginate playlistItems (50 per page, 1 quota unit per page!)
+  const limit = Math.min(MAX_PLAYLIST_TRACKS, Math.max(10, Number(maxTracks) || MAX_PLAYLIST_TRACKS));
+  const maxPages = Math.ceil(limit / 50);
+  const seenIds = new Set();
+  const tracks = [];
+  let skippedCount = 0;
+  let pageToken = "";
+
+  for (let page = 1; page <= maxPages && tracks.length < limit; page++) {
+    const qs = new URLSearchParams({
+      part: "snippet,contentDetails",
+      maxResults: "50",
+      playlistId: pid,
+      key,
+    });
+    if (pageToken) qs.set("pageToken", pageToken);
+
+    const res = await fetch(`https://www.googleapis.com/youtube/v3/playlistItems?${qs.toString()}`, { signal });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(formatYtApiError(res.status, data));
+    }
+
+    const items = Array.isArray(data.items) ? data.items : [];
+    for (const item of items) {
+      if (tracks.length >= limit) break;
+      const sn = item && item.snippet;
+      const cd = item && item.contentDetails;
+      const ytId = String((cd && cd.videoId) || (sn && sn.resourceId && sn.resourceId.videoId) || "").trim();
+      const rawTitle = String((sn && sn.title) || "").trim();
+
+      if (
+        !YT_ID_RE.test(ytId)
+        || seenIds.has(ytId)
+        || !rawTitle
+        || /^(Private video|Deleted video|Unavailable video)$/i.test(rawTitle)
+      ) {
+        skippedCount++;
+        continue;
+      }
+
+      seenIds.add(ytId);
+      const title = cleanTitles ? cleanYoutubeTrackTitle(rawTitle) : rawTitle.slice(0, 120);
+      const rawChannel = String((sn && (sn.videoOwnerChannelTitle || sn.channelTitle)) || "YouTube 頻道");
+      const channel = rawChannel.replace(/\s*-\s*Topic$/i, "").trim().slice(0, 60) || "YouTube 頻道";
+      const pubDate = (cd && cd.videoPublishedAt) || (sn && sn.publishedAt) || "";
+      const yMatch = String(pubDate).match(/^(\d{4})-/);
+      const yr = yMatch ? parseInt(yMatch[1], 10) : null;
+      const year = yr && yr >= 2005 && yr <= 2035 ? yr : null;
+
+      tracks.push({ ytId, title, channel, year });
+    }
+
+    onProgress({ stage: "items", loaded: tracks.length, skipped: skippedCount, page, title: playlistTitle });
+
+    pageToken = data.nextPageToken || "";
+    if (!pageToken) break;
+  }
+
+  if (tracks.length < 3) {
+    throw new Error(`此歌單只有 ${tracks.length} 首有效影片（略過 ${skippedCount} 首私人／已刪除影片），至少需要 3 首才能開猜！`);
+  }
+
+  return {
+    id: `ytpl_${pid}`,
+    playlistId: pid,
+    title: playlistTitle,
+    tracks,
+    skippedCount,
+    importedAt: Date.now(),
+  };
+}
+
+/**
+ * Converts a saved custom YouTube playlist into SoloEngine question objects.
+ */
+export function playlistToSoloQuestions(playlist) {
+  const plTitle = (playlist && playlist.title) ? playlist.title : "YT 自訂歌單";
+  const list = Array.isArray(playlist && playlist.tracks) ? playlist.tracks : [];
+  return list
+    .filter(tr => tr && YT_ID_RE.test(tr.ytId) && tr.title)
+    .map(tr => ({
+      id: `yt_${tr.ytId}`,
+      mode: "yt_playlist",
+      animeId: `yt_${tr.ytId}`,
+      animeDisplay: tr.title,
+      animeRomaji: "",
+      year: tr.year || null,
+      type: `YT 歌單 · ${plTitle}`,
+      songTitle: tr.channel || "YouTube 頻道",
+      artists: buildTitleFirstCharHint(tr.title),
+      ytIds: [tr.ytId],
+      cover: null,
+    }));
+}

@@ -14,6 +14,7 @@
   - **🎬 看影片猜動畫**：伺服器同步統一隨機起播比例（`startRatio`），全體觀看分秒不差的同一段 OP/ED（支援隨機空降順播 / 10 秒循環、有聲 / 靜音盲猜、NC 無字幕優先）；透過 Worker 邊緣快取＋上游請求合併，12 人同房每題仍最多只打上游 1 次，徹底防 503 限流。
   - **🎤 VOCALOID 猜歌**：答題前遮罩只聽聲音猜曲名、揭曉瞬間同步展開 YouTube PV；內建**多數決錯誤投票機制**，遇禁止嵌入影片自動全體同步切備用版本或無痛換題不扣局數。
   - **🎲 派對混搭（多人限定）**：自由勾選 2～3 種模式，每題自動隨機切換聽歌／看影片／VOCALOID！
+  - **📺 YouTube 自訂歌單猜歌（BYOK 自備金鑰）**：獨立頂部「📺 YT 歌單」工作坊入口！填入你自己的 YouTube Data API v3 金鑰（**僅儲存於本機瀏覽器 `localStorage`，絕不傳送給伺服器**）即可匯入任意公開／不公開歌單（最多 250 首，自動清理 `[Official MV]` 等雜訊標籤與單首微調剔除），支援單人練歌或一鍵建立多人房（**只有房主需匯入，朋友進房免金鑰直接玩**）！
 - **兩種經典對戰玩法**：
   - **⚡ 競速積分（Speed Race）**：全體獨立作答，越快答對分數越高（基礎 100 ＋ 速度加成最高 +100 ＋ 連對加成），全員鎖定即提前揭曉。
   - **🔔 極速搶答（First Buzzer）**：搶按大顆搶答鈕（`Space`）取得 5 秒專屬答題權！答對獨得 200 分＋連對加成；答錯或超時扣 50 分並鎖定本題，其餘玩家繼續搶答！
@@ -61,7 +62,7 @@
 | :--- | :--- |
 | [index.html](./index.html) | 精簡語意骨架（四大視圖：入口大廳／多人等候室／統一對戰舞台／頒獎台） |
 | [styles/](./styles/) | 設計系統樣式（`tokens.css`、`base.css`、`layout.css`、`stage.css`、`multiplayer.css`） |
-| [src/api/](./src/api/) | AnimeThemes GraphQL（`animethemes.js`）與 VocaDB（`vocadb.js`）抽題模組 |
+| [src/api/](./src/api/) | AnimeThemes GraphQL（`animethemes.js`）、AniList 熱門榜（`anilist.js`）、VocaDB（`vocadb.js`）與 YouTube 自訂歌單匯入（`youtube-playlist.js`） |
 | [src/media/](./src/media/) | 統一媒體控制器（`media-controller.js`）、波次 Blob 預下載池（`video-pool.js`）、YouTube 轉接層（`youtube-adapter.js`） |
 | [src/game/](./src/game/) | 單人引擎（`solo-engine.js`）與多人對戰前端引擎（`multi-engine.js`） |
 | [src/net/](./src/net/) | WebSocket 房間連線與自動重連（`room-client.js`）、Web Audio 合成音效（`sound-fx.js`） |

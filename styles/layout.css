@@ -114,6 +114,11 @@ header.topbar {
   box-shadow: 0 3px 0 var(--party-lip);
 }
 
+#nav-yt.active {
+  background: #dc2626;
+  box-shadow: 0 3px 0 #8c1414;
+}
+
 .topbar-right {
   display: flex;
   align-items: center;
@@ -283,6 +288,186 @@ header.topbar {
   right: 0;
   height: 7px;
   background: var(--party);
+}
+
+.hub-card.yt-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 7px;
+  background: #dc2626;
+}
+
+/* ---- YouTube Custom Playlist Studio ---- */
+.yt-hero::before {
+  background: linear-gradient(90deg, #dc2626 0% 55%, var(--party) 55% 100%);
+}
+
+.yt-key-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.yt-key-row input {
+  flex: 1 1 200px;
+  min-width: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.yt-guide-details {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-1);
+  border: 1.5px solid var(--border);
+  font-size: 12.5px;
+  color: var(--ink-soft);
+}
+
+.yt-guide-details summary {
+  cursor: pointer;
+  font-weight: 900;
+  color: var(--ink);
+  user-select: none;
+}
+
+.yt-guide-details ol {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  line-height: 1.7;
+}
+
+.yt-saved-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.yt-pl-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 13px;
+  background: var(--surface-1);
+  border: 2px solid var(--border);
+  box-shadow: 0 2px 0 var(--lip-soft);
+  cursor: pointer;
+  transition: transform 0.1s ease, border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.yt-pl-item:hover {
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+
+.yt-pl-item.selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: 0 3px 0 var(--accent-border);
+}
+
+.yt-pl-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.yt-pl-title {
+  font-size: 13.5px;
+  font-weight: 900;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.yt-pl-sub {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink-soft);
+  margin-top: 2px;
+}
+
+.yt-track-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 300px;
+  overflow-y: auto;
+  margin-top: 8px;
+}
+
+.yt-track-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 10px;
+  border-radius: 11px;
+  background: var(--surface-1);
+  border: 1.5px solid var(--border);
+}
+
+.yt-track-num {
+  width: 24px;
+  text-align: center;
+  font-size: 11.5px;
+  font-weight: 900;
+  color: var(--ink-muted);
+  flex-shrink: 0;
+}
+
+.yt-track-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.yt-track-name {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.yt-track-sub {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.yt-empty-box {
+  padding: 18px 14px;
+  border-radius: 13px;
+  border: 2px dashed var(--border-strong);
+  background: var(--surface-1);
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+  line-height: 1.6;
+}
+
+@media (max-width: 520px) {
+  .nav-tabs {
+    width: 100%;
+    justify-content: center;
+  }
+  .nav-tab {
+    flex: 1;
+    padding: 7px 8px;
+    font-size: 12.5px;
+    text-align: center;
+  }
 }
 
 .hub-card-head {

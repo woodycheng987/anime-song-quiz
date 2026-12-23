@@ -147,6 +147,12 @@ export const MODE_META = {
     short: "派對混搭",
     desc: "每題隨機切換聽歌 / 看影片 / VOCALOID",
   },
+  yt_playlist: {
+    icon: "📺",
+    label: "YT 自訂歌單",
+    short: "YT 歌單",
+    desc: "匯入自己的 YouTube 歌單盲聽猜歌",
+  },
 };
 
 export const REACTION_ITEMS = [

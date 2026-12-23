@@ -34,6 +34,7 @@
         <div class="nav-tabs" id="main-nav-tabs">
           <button type="button" class="nav-tab active" id="nav-solo">👤 單人練習</button>
           <button type="button" class="nav-tab" id="nav-party">👥 好友派對</button>
+          <button type="button" class="nav-tab" id="nav-yt">📺 YT 歌單</button>
         </div>
         <button type="button" class="badge hidden" id="topbar-room-pill" title="點擊複製房間代碼">
           🚪 房間 <span id="topbar-room-code">------</span>
@@ -233,6 +234,7 @@
               <option value="video">🎬 看影片猜動畫</option>
               <option value="vocaloid">🎤 VOCALOID 猜歌</option>
               <option value="mix">🎲 派對混搭（全模式隨機輪番！）</option>
+              <option value="yt_playlist">📺 YT 自訂歌單（進房載入自己的歌單）</option>
             </select>
             <button type="button" class="btn btn-party full" id="btn-create-room" style="margin-top:12px">
               🚀 建立好友房間
@@ -262,6 +264,152 @@
         </section>
       </div>
     </main>
+
+    <!-- ==================== VIEW 1.5: YOUTUBE CUSTOM PLAYLIST STUDIO ==================== -->
+    <section id="view-yt-studio" class="hidden">
+      <section class="home-hero yt-hero">
+        <div class="deco-note" aria-hidden="true">📺</div>
+        <div class="home-hero-badge">
+          <span class="badge">🔑 自備 API 金鑰（僅存本機）· 朋友進房免金鑰直接玩！</span>
+        </div>
+        <h1>YouTube 自訂歌單 <span class="hl">猜歌工作坊</span></h1>
+        <p>
+          貼上你的 YouTube 或 YouTube Music 歌單連結，透過你自己的 YouTube Data API v3 金鑰直接於瀏覽器匯入（最多 250 首）。支援單人盲聽練歌，或一鍵建立多人派對房與朋友搶答——<strong>只有房主需要匯入歌單，朋友免設金鑰即可一起玩！</strong>
+        </p>
+      </section>
+
+      <div class="home-grid">
+        <!-- LEFT: BYOK KEY + IMPORT + SAVED PLAYLISTS -->
+        <section class="card hub-card yt-card">
+          <div class="hub-card-head">
+            <div>
+              <h2>🔑 步驟 1 · 匯入你的 YouTube 歌單</h2>
+              <p>API 金鑰僅保存於你的瀏覽器 localStorage，絕不會傳送給我們的伺服器</p>
+            </div>
+            <span class="badge neutral" id="yt-key-status-badge">⚪ 尚未設定金鑰</span>
+          </div>
+
+          <div class="sub-block accent-block">
+            <h4>🔐 YouTube Data API v3 金鑰（BYOK 本機私有）</h4>
+            <div class="yt-key-row">
+              <input type="password" id="yt-api-key-input" placeholder="貼上你的 AIzaSy... API Key" autocomplete="off" spellcheck="false">
+              <button type="button" class="btn btn-ghost sm" id="btn-yt-toggle-key" title="顯示金鑰" aria-label="顯示或隱藏金鑰">👁️</button>
+              <button type="button" class="btn btn-primary sm" id="btn-yt-save-key">💾 儲存</button>
+              <button type="button" class="btn btn-ghost sm" id="btn-yt-clear-key">清除</button>
+            </div>
+            <div class="field-hint">
+              🔒 隱私保證：你的金鑰只會直接呼叫 <code>googleapis.com</code> 抓取歌單清單，建立多人房間時僅同步歌單的影片 ID 與歌名，絕不傳送 API 金鑰。
+            </div>
+            <details class="yt-guide-details">
+              <summary>📖 2 分鐘免費取得 YouTube Data API v3 金鑰教學（點此展開）</summary>
+              <ol>
+                <li>前往 <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener noreferrer">Google Cloud Console</a> 登入 Google 帳號並建立一個專案（免費、不需綁信用卡）。</li>
+                <li>在「YouTube Data API v3」頁面點擊「<strong>啟用</strong>」。</li>
+                <li>左側選單點「<strong>憑證</strong>」→ 上方點「<strong>＋建立憑證</strong>」→ 選擇「<strong>API 金鑰</strong>」。</li>
+                <li>複製產生的 <code>AIza...</code> 金鑰貼到上方儲存即可！（每日免費 10,000 點，匯入 250 首歌只花 6 點）</li>
+              </ol>
+            </details>
+          </div>
+
+          <div class="sub-block">
+            <h4>📥 貼上 YouTube / YT Music 歌單網址</h4>
+            <label class="field-label" for="yt-playlist-url">支援公開或「不公開（知道連結即可）」歌單（不支援私人歌單）</label>
+            <input type="url" id="yt-playlist-url" class="full" placeholder="例如 https://www.youtube.com/playlist?list=PL... 或直接貼歌單 ID">
+            <label class="check" style="margin-top:10px">
+              <input type="checkbox" id="yt-clean-titles" checked>
+              ✨ 自動清理歌名雜訊（移除 [Official MV]、(Lyrics)、【公式MV】等標籤）
+            </label>
+            <button type="button" class="btn btn-primary full" id="btn-yt-import" style="margin-top:11px">📥 立即匯入歌單</button>
+            <div class="field-hint hidden" id="yt-import-status" style="margin-top:8px;font-weight:700"></div>
+          </div>
+
+          <div class="sub-block">
+            <div class="row-between" style="margin-bottom:8px">
+              <h4 style="margin:0">📚 本機已儲存歌單</h4>
+              <span class="badge neutral" id="yt-saved-count">0 份</span>
+            </div>
+            <div class="yt-saved-list" id="yt-saved-list"></div>
+          </div>
+        </section>
+
+        <!-- RIGHT: SELECTED PLAYLIST PREVIEW & LAUNCH -->
+        <section class="card hub-card party-card">
+          <div class="hub-card-head">
+            <div>
+              <h2>🎮 步驟 2 · 檢視曲目並開猜！</h2>
+              <p>答題前只聽音樂盲猜，答完立即揭曉原版 YouTube MV；跨回合選項自動零重複</p>
+            </div>
+          </div>
+
+          <div id="yt-preview-empty" class="yt-empty-box">
+            👈 請先在左側匯入你的 YouTube 歌單，匯入後即可在這裡預覽／剔除非歌曲影片，並選擇單人練歌或開好友派對房！
+          </div>
+
+          <div id="yt-preview-active" class="hidden" style="display:flex;flex-direction:column;gap:12px">
+            <div class="sub-block">
+              <div class="row-between" style="margin-bottom:8px">
+                <h4 style="margin:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
+                  🎵 <span id="yt-selected-title">未選擇</span>
+                </h4>
+                <span class="badge good" id="yt-selected-count">0 首</span>
+              </div>
+              <input type="search" id="yt-track-search" class="full" placeholder="🔍 搜尋曲目或頻道（可點右側 ✕ 剔除不想考的影片）">
+              <div class="field-hint hidden" id="yt-track-min-warn" style="color:var(--bad-ink);font-weight:800"></div>
+              <div class="yt-track-list" id="yt-track-list"></div>
+            </div>
+          </div>
+
+          <div class="sub-block">
+            <h4>⚙️ 猜歌開局設定</h4>
+            <div class="two-col">
+              <div>
+                <label class="field-label" for="yt-difficulty">🎯 難易度</label>
+                <select id="yt-difficulty" class="full">
+                  <option value="easy">簡單（3 選 1）</option>
+                  <option value="normal" selected>普通（4 選 1）</option>
+                  <option value="hard">困難（6 選 1）</option>
+                </select>
+              </div>
+              <div>
+                <label class="field-label" for="yt-start-point">⏱️ 歌曲起播點</label>
+                <select id="yt-start-point" class="full">
+                  <option value="start" selected>▶ 從頭開始（猜前奏）</option>
+                  <option value="random">🎲 隨機空降（0:25～1:15）</option>
+                  <option value="chorus">🔥 副歌空降（約 0:55）</option>
+                </select>
+              </div>
+            </div>
+            <div class="two-col" style="margin-top:10px">
+              <div>
+                <label class="field-label" for="yt-mp-rounds">👥 多人房預設題數</label>
+                <select id="yt-mp-rounds" class="full">
+                  <option value="5">5 題（快速局）</option>
+                  <option value="10" selected>10 題（標準局）</option>
+                  <option value="15">15 題（熱戰局）</option>
+                  <option value="20">20 題（長局）</option>
+                  <option value="30">30 題（馬拉松）</option>
+                  <option value="50">50 題（超長耐久戰）</option>
+                </select>
+              </div>
+              <div>
+                <label class="field-label" for="yt-mp-nickname">🎭 你的派對暱稱</label>
+                <input type="text" id="yt-mp-nickname" class="full" maxlength="16" placeholder="輸入暱稱（開房用）">
+              </div>
+            </div>
+          </div>
+
+          <button type="button" class="btn btn-primary full" id="btn-yt-play-solo" disabled>
+            👤 單人用這份歌單開猜！
+          </button>
+          <button type="button" class="btn btn-party full" id="btn-yt-create-room" disabled>
+            👥 開好友派對房一起猜！（朋友免金鑰）
+          </button>
+          <div class="field-hint" style="margin-top:0">
+            💡 小提示：如果歌單中有部分版權影片被上傳者禁止外部嵌入，系統在單人與多人模式都會自動偵測並無縫換下一首！
+          </div>
+        </section>
+      </div>
+    </section>
 
     <!-- ==================== VIEW 2: MULTIPLAYER LOBBY ==================== -->
     <section id="view-lobby" class="hidden">
@@ -329,6 +477,7 @@
               <button type="button" data-mode="video">🎬 看影片</button>
               <button type="button" data-mode="vocaloid">🎤 V家</button>
               <button type="button" data-mode="mix">🎲 混搭</button>
+              <button type="button" data-mode="yt_playlist">📺 YT歌單</button>
             </div>
             <div id="lobby-mix-wrap" class="hidden" style="margin-top:10px">
               <div class="field-label">混搭包含模式（至少勾選 2 種）</div>
@@ -409,18 +558,18 @@
           </div>
 
           <div class="sub-block" id="lobby-year-block">
-            <h4>📅 曲庫年份與難度</h4>
+            <h4 id="lobby-year-heading">📅 曲庫年份與難度</h4>
             <div class="row" style="margin-bottom:8px">
-              <select id="lobby-year-from" aria-label="房間起始年份"></select>
-              <span class="arrowsep">至</span>
-              <select id="lobby-year-to" aria-label="房間結束年份"></select>
+              <select id="lobby-year-from" class="lobby-year-only" aria-label="房間起始年份"></select>
+              <span class="arrowsep lobby-year-only">至</span>
+              <select id="lobby-year-to" class="lobby-year-only" aria-label="房間結束年份"></select>
               <select id="lobby-difficulty" style="flex:1;min-width:120px" aria-label="房間難度">
                 <option value="easy">簡單（3 選 1）</option>
                 <option value="normal" selected>普通（4 選 1）</option>
                 <option value="hard">困難（6 選 1）</option>
               </select>
             </div>
-            <div class="presets" id="lobby-year-presets">
+            <div class="presets lobby-year-only" id="lobby-year-presets">
               <button type="button" class="chip" data-from="1963" data-to="1999">~90s</button>
               <button type="button" class="chip" data-from="2000" data-to="2009">2000s</button>
               <button type="button" class="chip" data-from="2010" data-to="2019">2010s</button>
@@ -487,6 +636,29 @@
                   <option value="chorus">🔥 副歌空降（1:00）</option>
                 </select>
               </div>
+            </div>
+          </div>
+
+          <div class="sub-block accent-block hidden" id="lobby-yt-opts">
+            <h4>📺 YouTube 自訂歌單選項</h4>
+            <div class="field-hint" id="lobby-yt-summary" style="margin-top:0;font-weight:800;color:var(--ink)">
+              尚未載入歌單
+            </div>
+            <div id="lobby-yt-host-controls" class="hidden" style="margin-top:10px">
+              <label class="field-label" for="lobby-yt-picker">從房主本機歌單挑選並同步到房間（朋友免金鑰）</label>
+              <div class="row">
+                <select id="lobby-yt-picker" class="grow"></select>
+                <button type="button" class="btn btn-primary sm" id="btn-lobby-yt-load">📤 載入</button>
+              </div>
+              <div class="field-hint" id="lobby-yt-empty-tip"></div>
+            </div>
+            <div style="margin-top:10px">
+              <label class="field-label" for="lobby-yt-start">開局起播點</label>
+              <select id="lobby-yt-start" class="full">
+                <option value="start" selected>▶ 從頭開始（猜前奏）</option>
+                <option value="random">🎲 隨機空降（0:25～1:15）</option>
+                <option value="chorus">🔥 副歌空降（約 0:55）</option>
+              </select>
             </div>
           </div>
         </aside>
@@ -574,7 +746,7 @@
                     <div id="yt-holder"></div>
                     <div class="video-mask yt-mask" id="yt-mask" title="播放/暫停 (Space)">
                       <div class="spinner"></div>
-                      <div class="yt-note" aria-hidden="true">🎤</div>
+                      <div class="yt-note" id="yt-note-ico" aria-hidden="true">🎤</div>
                       <div id="yt-mask-msg">正在載入 VOCALOID 曲目…</div>
                     </div>
                     <div class="video-hud">
@@ -606,7 +778,7 @@
               <div class="hints-bar" id="hints-bar">
                 <div class="hint-card" id="fact-year" data-hint="year">
                   <div class="hint-card-top">
-                    <span class="hint-label">📅 播出年份</span>
+                    <span class="hint-label">📅 <span id="fl-year">播出年份</span></span>
                     <button type="button" class="tip" id="tip-year">💡 點擊提示</button>
                   </div>
                   <div class="hint-val" id="f-year">？？？</div>

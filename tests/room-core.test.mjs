@@ -366,3 +366,70 @@ test("Host disconnect grace period transfers host & mid-match reconnect restores
   assert.ok(aliceRe.inbox.some(m => m.type === "round_prepare"));
   assert.ok(aliceRe.inbox.some(m => m.type === "round_start"));
 });
+
+test("Custom YouTube Playlist multiplayer room: anti-cheat summary, playback & embed-error replacement", async () => {
+  let externalFetcherCalled = false;
+  const h = createMockHarness(async () => {
+    externalFetcherCalled = true;
+    return sampleDeck();
+  });
+  h.core.initRoom("TESTYT", { mode: "yt_playlist", rounds: 5, difficulty: "easy", ytStartPoint: "random", answerSeconds: 20, revealSeconds: 5 });
+
+  const host = await h.join("Host");
+  const guest = await h.join("Guest");
+
+  // Starting before uploading playlist fails gracefully
+  host.clearInbox();
+  await host.send({ type: "start_match" });
+  assert.ok(host.inbox.some(m => m.type === "match_load_failed"));
+  assert.equal(h.core.state.phase, "LOBBY");
+
+  const tracks = Array.from({ length: 12 }, (_, i) => ({
+    ytId: `yt${String(i).padStart(9, "0")}`,
+    title: `自訂神曲 ${i + 1}`,
+    channel: `頻道 ${i + 1}`,
+    year: 2022,
+  }));
+
+  // Guest cannot upload playlist
+  await guest.send({ type: "set_custom_playlist", playlist: { title: "Hack", tracks } });
+  assert.equal(h.core.state.customPlaylist, null);
+
+  // Host uploads custom playlist
+  guest.clearInbox();
+  await host.send({ type: "set_custom_playlist", playlist: { title: "好友精選歌單", tracks }, switchMode: true });
+  const roomState = guest.inbox.find(m => m.type === "room_state");
+  assert.ok(roomState);
+  // Anti-cheat: room_state exposes only summary, NEVER full track list!
+  assert.deepEqual(roomState.customPlaylistSummary, { title: "好友精選歌單", trackCount: 12 });
+  assert.equal(roomState.customPlaylist, undefined);
+
+  // Host starts match — uses local playlist deck, never calls external fetcher!
+  host.clearInbox();
+  guest.clearInbox();
+  await host.send({ type: "start_match" });
+  assert.equal(externalFetcherCalled, false);
+  assert.equal(h.core.state.phase, "PREPARING");
+
+  const prep = guest.inbox.find(m => m.type === "round_prepare");
+  assert.ok(prep);
+  assert.equal(prep.mode, "yt_playlist");
+  assert.equal(prep.startPoint, "random");
+  assert.ok(prep.ytRandomStartSec >= 25 && prep.ytRandomStartSec <= 74);
+  assert.equal(prep.choices.length, 3);
+  assert.equal(prep.correctId, undefined);
+  assert.equal(prep.animeDisplay, undefined);
+
+  await host.send({ type: "client_ready", roundIndex: 0 });
+  await guest.send({ type: "client_ready", roundIndex: 0 });
+  assert.equal(h.core.state.phase, "PLAYING");
+
+  // Majority YT embed error triggers automatic replacement from spares!
+  const firstYtId = prep.ytIds[0];
+  guest.clearInbox();
+  await host.send({ type: "yt_error", roundIndex: 0, ytIdx: 0, code: 150 });
+  assert.ok(guest.inbox.some(m => m.type === "round_void"));
+  const prep2 = guest.inbox.find(m => m.type === "round_prepare");
+  assert.ok(prep2);
+  assert.notEqual(prep2.ytIds[0], firstYtId);
+});

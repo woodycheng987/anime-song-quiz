@@ -208,7 +208,9 @@ class MultiEngine {
       resetCoverPlaceholder(false);
       el("qtype").textContent = msg.mode === "video"
         ? "🎬 觀看 OP/ED 猜動畫"
-        : (msg.mode === "vocaloid" ? "🎤 聽 VOCALOID 猜曲名" : "🎵 聽歌猜動畫");
+        : (msg.mode === "vocaloid"
+            ? "🎤 聽 VOCALOID 猜曲名"
+            : (msg.mode === "yt_playlist" ? "📺 聽 YouTube 歌單猜歌名" : "🎵 聽歌猜動畫"));
       el("qtitle").textContent = "???";
 
       resetHintCards({
@@ -247,6 +249,7 @@ class MultiEngine {
         startRatio: msg.startRatio,
         audioMode: msg.audioMode,
         startPoint: msg.startPoint,
+        ytRandomStartSec: msg.ytRandomStartSec || 0,
         videoNc: msg.videoNc,
       });
 
@@ -562,10 +565,11 @@ class MultiEngine {
   }
 
   _applyHintValue(hintType, value, sourceLabel) {
+    const mode = this.currentRound && this.currentRound.mode;
     const labelMap = {
-      year: "播出年份",
-      song: this.currentRound && this.currentRound.mode === "vocaloid" ? "P主名稱" : "歌曲名稱",
-      artist: this.currentRound && this.currentRound.mode === "vocaloid" ? "VOCALOID 歌手" : "演唱歌手",
+      year: mode === "yt_playlist" ? "上傳年份" : "播出年份",
+      song: mode === "yt_playlist" ? "頻道名稱" : (mode === "vocaloid" ? "P主名稱" : "歌曲名稱"),
+      artist: mode === "yt_playlist" ? "字數與首字" : (mode === "vocaloid" ? "VOCALOID 歌手" : "演唱歌手"),
     };
     const label = labelMap[hintType];
     if (!label) return;

@@ -26,6 +26,7 @@ import {
   resetPopularPoolCache,
 } from "../api/anilist.js";
 import { VOCA_MIN_YEAR, vocaYearRange, fillPoolVocaloid, fetchVocaDistractors } from "../api/vocadb.js";
+import { playlistToSoloQuestions } from "../api/youtube-playlist.js";
 import { blobPool } from "../media/video-pool.js";
 import { mediaController } from "../media/media-controller.js";
 import { soundFx } from "../net/sound-fx.js";
@@ -93,6 +94,7 @@ class SoloEngine {
   }
 
   async ensurePool(min, signal) {
+    if (S.cfg.mode === "yt_playlist") return;
     const pinned = mediaController.getPinnedPoolIds();
     if (S.cfg.mode === "vocaloid") {
       let vocaErr = null;
@@ -204,6 +206,63 @@ class SoloEngine {
     if (el("opOnly").checked && S.uiMode !== "vocaloid") sp.set("op", "1");
     const base = location.href.split("?")[0].split("#")[0];
     return `${base}?${sp.toString()}`;
+  }
+
+  async startCustomYtGame(playlist, { difficulty = "normal", startPoint = "start" } = {}) {
+    const questions = playlistToSoloQuestions(playlist);
+    const minNeed = CHOICES_BY_DIFF[difficulty] || 4;
+    if (questions.length < minNeed) {
+      showToast(`此難度至少需要 ${minNeed} 首有效曲目`, "warn");
+      return;
+    }
+
+    soundFx.unlock();
+    if (this.activeAbort) this.activeAbort.abort();
+    const ctrl = new AbortController();
+    this.activeAbort = ctrl;
+    const gen = ++S.reqGen;
+    this.active = true;
+
+    mediaController.stopAll();
+
+    S.cfg.mode = "yt_playlist";
+    S.cfg.difficulty = difficulty;
+    S.cfg.ytStartPoint = startPoint;
+    S.customYtPlaylist = playlist;
+
+    mediaController.setHooks({
+      getPool: () => S.pool,
+      ensurePool: async () => {},
+      onSoloVocaAutoSkip: () => {
+        if (this.active && !S.answered) this.nextQuestion();
+      },
+    });
+
+    this.onNavigateStage("solo");
+    setStageKind(false);
+    applyStageModeLayout("yt_playlist", { isMultiplayer: false });
+
+    S.pool = shuffle([...questions]);
+    S.queued.clear();
+    S.seen.clear();
+    S.nameMap.clear();
+    for (const q of questions) S.nameMap.set(q.animeId, q.animeDisplay);
+    S.usedChoiceIds.clear();
+    S.usedChoiceLabels.clear();
+    S.history = [];
+    el("history-card").classList.add("hidden");
+    clear(el("history-list"));
+    S.score = 0;
+    S.streak = 0;
+    S.total = 0;
+    this.updateScore();
+
+    el("error").classList.add("hidden");
+    el("question").classList.add("hidden");
+    el("loading").classList.remove("hidden");
+    el("loadmsg").textContent = `正在載入自訂歌單「${playlist.title}」…`;
+
+    await this.nextQuestion(gen, ctrl.signal);
   }
 
   async startGame() {
@@ -346,7 +405,9 @@ class SoloEngine {
 
     if (S.pool.length === 0) {
       showStageError("題庫抽完了 🎉", [
-        "目前篩選條件下的題目已抽完，請打開右上角「⚙️ 題庫設定」放寬條件或重新抽題。",
+        S.cfg.mode === "yt_playlist"
+          ? "這份 YouTube 歌單的所有曲目都已經猜完了！點擊頂部「📺 YT 歌單」可重開一局或切換其他歌單。"
+          : "目前篩選條件下的題目已抽完，請打開右上角「⚙️ 題庫設定」放寬條件或重新抽題。",
       ]);
       return;
     }
@@ -380,7 +441,9 @@ class SoloEngine {
 
     el("qtype").textContent = S.cfg.mode === "video"
       ? "🎬 觀看 OP/ED 猜動畫"
-      : (S.cfg.mode === "vocaloid" ? "🎤 聽 VOCALOID 猜曲名" : "🎵 聽歌猜動畫");
+      : (S.cfg.mode === "vocaloid"
+          ? "🎤 聽 VOCALOID 猜曲名"
+          : (S.cfg.mode === "yt_playlist" ? "📺 聽 YouTube 歌單猜歌名" : "🎵 聽歌猜動畫"));
     el("qtitle").textContent = "???";
 
     resetHintCards({ isMultiplayer: false, canClick: true, hasYear: Boolean(q.year) });
@@ -393,7 +456,9 @@ class SoloEngine {
     if (S.cfg.mode === "video") {
       mediaController.loadSoloVideo(q);
     } else if (S.cfg.mode === "vocaloid") {
-      mediaController.loadSoloVocaloid(q);
+      mediaController.loadSoloVocaloid(q, "start");
+    } else if (S.cfg.mode === "yt_playlist") {
+      mediaController.loadSoloVocaloid(q, S.cfg.ytStartPoint || "start");
     } else {
       mediaController.loadSoloAudio(q.audio);
       mediaController.prewarmNextSoloTrack();
@@ -424,19 +489,21 @@ class SoloEngine {
       return fresh;
     };
 
-    const topUpDistractors = S.cfg.mode === "vocaloid"
-      ? fetchVocaDistractors
-      : (S.cfg.animePool && S.cfg.animePool !== "random" ? fetchPopularAnimeDistractors : fetchAnimeDistractors);
+    const topUpDistractors = S.cfg.mode === "yt_playlist"
+      ? null
+      : (S.cfg.mode === "vocaloid"
+          ? fetchVocaDistractors
+          : (S.cfg.animePool && S.cfg.animePool !== "random" ? fetchPopularAnimeDistractors : fetchAnimeDistractors));
 
     let fresh = collectFresh();
     // Proactively fetch fresh distractor names if running low
-    if (fresh.length < need) {
+    if (topUpDistractors && fresh.length < need) {
       try {
         await topUpDistractors(S, signal);
       } catch (_) {}
       if (gen !== S.reqGen || !this.active) return;
       fresh = collectFresh();
-    } else if (fresh.length < need * 3) {
+    } else if (topUpDistractors && fresh.length < need * 3) {
       // Background top-up for upcoming rounds
       topUpDistractors(S, signal).catch(() => {});
     }
@@ -572,7 +639,7 @@ class SoloEngine {
   _recordHistory(q, statusIcon) {
     S.history.unshift({
       icon: statusIcon,
-      modeTag: S.cfg.mode === "video" ? "🎬" : (S.cfg.mode === "vocaloid" ? "🎤" : "♪"),
+      modeTag: S.cfg.mode === "video" ? "🎬" : (S.cfg.mode === "vocaloid" ? "🎤" : (S.cfg.mode === "yt_playlist" ? "📺" : "♪")),
       animeDisplay: q.animeDisplay,
       type: q.type,
       year: q.year,
@@ -617,7 +684,7 @@ class SoloEngine {
       e.preventDefault();
       el("fwd10").click();
       return true;
-    } else if (e.code === "KeyC" && (S.cfg.mode === "audio" || S.cfg.mode === "vocaloid")) {
+    } else if (e.code === "KeyC" && (S.cfg.mode === "audio" || S.cfg.mode === "vocaloid" || S.cfg.mode === "yt_playlist")) {
       e.preventDefault();
       mediaController.jumpToChorusOrRandom();
       return true;

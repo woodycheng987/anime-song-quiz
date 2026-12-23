@@ -16,6 +16,7 @@ export class RoomClient {
     this.reconnectAttempts = 0;
     this.manualLeave = false;
     this.connectParams = null;
+    this.pendingPlaylist = null;
   }
 
   on(type, fn) {
@@ -78,10 +79,11 @@ export class RoomClient {
     return data;
   }
 
-  connect({ roomCode, nickname, avatarId, spectator = false }) {
+  connect({ roomCode, nickname, avatarId, spectator = false, pendingPlaylist = null }) {
     this.disconnect(false);
     this.manualLeave = false;
     this.reconnectAttempts = 0;
+    this.pendingPlaylist = pendingPlaylist || null;
     const cleanCode = String(roomCode || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
     const savedSession = roomStore.loadRoomSession(cleanCode);
 
@@ -158,6 +160,11 @@ export class RoomClient {
         roomStore.saveRoomSession(msg.roomCode, msg.playerId, msg.reconnectToken);
         if (Number.isFinite(msg.serverTime)) {
           roomStore.clockOffsetMs = Math.round(msg.serverTime - Date.now());
+        }
+        if (this.pendingPlaylist) {
+          const pl = this.pendingPlaylist;
+          this.pendingPlaylist = null;
+          this.setCustomPlaylist(pl, true);
         }
       }
 
@@ -242,12 +249,14 @@ export class RoomClient {
       this.ws = null;
     }
     this.connectParams = null;
+    this.pendingPlaylist = null;
     roomStore.connected = false;
     roomStore.reconnecting = false;
   }
 
   // ---- Typed Action Helpers ----
   updateSettings(settings) { return this.send("update_settings", { settings }); }
+  setCustomPlaylist(playlist, switchMode = true) { return this.send("set_custom_playlist", { playlist, switchMode }); }
   setReady(ready) { return this.send("set_ready", { ready: Boolean(ready) }); }
   setSpectator(spectator) { return this.send("set_spectator", { spectator: Boolean(spectator) }); }
   startMatch() { return this.send("start_match"); }

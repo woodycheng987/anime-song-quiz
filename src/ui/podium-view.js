@@ -18,7 +18,9 @@ export function initPodiumView({ onLeave }) {
       const m = MODE_META[r.mode] || MODE_META.audio;
       const meta = r.mode === "vocaloid"
         ? `P主：${r.songTitle} / 歌手：${r.artists}${r.ytId ? ` (https://youtu.be/${r.ytId})` : ""}`
-        : `${r.type}${r.year ? ` (${r.year})` : ""} · ${r.songTitle} — ${r.artists}`;
+        : (r.mode === "yt_playlist"
+            ? `頻道：${r.songTitle}${r.year ? ` (${r.year})` : ""}${r.ytId ? ` (https://youtu.be/${r.ytId})` : ""}`
+            : `${r.type}${r.year ? ` (${r.year})` : ""} · ${r.songTitle} — ${r.artists}`);
       return `${i + 1}. ${m.icon} ${r.animeDisplay} | ${meta} [答對 ${r.correctCount}/${r.playerCount}]`;
     });
     const ok = await copyText(`🎵 tanime 派對歌單回顧\n` + lines.join("\n"));
@@ -107,7 +109,9 @@ export function renderPodium(data) {
 
     const subtitle = item.mode === "vocaloid"
       ? `P主：${item.songTitle} · 歌手：${item.artists}`
-      : `${item.type}${item.year ? ` · ${item.year}` : ""} · ${item.songTitle} — ${item.artists}`;
+      : (item.mode === "yt_playlist"
+          ? `頻道：${item.songTitle}${item.year ? ` · ${item.year}` : ""}`
+          : `${item.type}${item.year ? ` · ${item.year}` : ""} · ${item.songTitle} — ${item.artists}`);
 
     recap.appendChild(h("div", { class: "recap-row" }, [
       h("div", { class: "row", style: { gap: "10px", flex: "1", minWidth: "220px" } }, [

@@ -18,11 +18,13 @@ import {
   ROOM_IDLE_TTL_MS,
   EMPTY_ROOM_TTL_MS,
   VALID_REACTIONS,
+  CHOICES_BY_DIFF,
   createDefaultSettings,
   sanitizeNickname,
   sanitizeAvatar,
   sanitizeChatText,
   sanitizeSettings,
+  sanitizeCustomPlaylist,
   calcSpeedScore,
   calcBuzzerScore,
   sortStandings,
@@ -30,7 +32,7 @@ import {
   secureRandomToken,
   timingSafeStringEqual,
 } from "./protocol.js";
-import { fetchMatchDeck } from "./quiz-fetcher.js";
+import { fetchMatchDeck, buildCustomYtDeck } from "./quiz-fetcher.js";
 
 export class QuizRoomCore {
   constructor(ctx, env, deps = {}) {
@@ -123,6 +125,7 @@ export class QuizRoomCore {
       hostId: null,
       hostDisconnectedAt: null,
       settings: sanitizeSettings(initialSettings, createDefaultSettings()),
+      customPlaylist: null,
       players: [],
       deck: [],
       vocaSpares: [],
@@ -372,6 +375,24 @@ export class QuizRoomCore {
         this._broadcastRoomState();
         return;
 
+      case "set_custom_playlist":
+        if (s.hostId !== playerId || s.phase !== "LOBBY") return;
+        {
+          const clean = sanitizeCustomPlaylist(msg.playlist);
+          if (!clean) {
+            this._sendTo(ws, { type: "error", message: "歌單格式無效或沒有可用曲目" });
+            return;
+          }
+          s.customPlaylist = clean;
+          if (msg.switchMode !== false) {
+            s.settings = sanitizeSettings({ mode: "yt_playlist" }, s.settings);
+          }
+          this._appendSystemChat(`📺 房主已載入 YouTube 歌單「${clean.title}」（共 ${clean.tracks.length} 首）`);
+          this._saveState();
+          this._broadcastRoomState();
+        }
+        return;
+
       case "set_ready":
         if (s.phase !== "LOBBY" || player.spectator) return;
         player.ready = Boolean(msg.ready);
@@ -578,10 +599,33 @@ export class QuizRoomCore {
     }
 
     this.loadingMatch = true;
-    this._broadcast({ type: "match_loading", message: "正在從曲庫即時抽取本局題目…" });
+    this._broadcast({
+      type: "match_loading",
+      message: s.settings.mode === "yt_playlist"
+        ? "正在從自訂 YouTube 歌單隨機組題…"
+        : "正在從曲庫即時抽取本局題目…",
+    });
 
     try {
-      const { deck, vocaSpares } = await this.fetchDeck(s.settings);
+      let deck;
+      let vocaSpares;
+      if (s.settings.mode === "yt_playlist") {
+        const minNeed = CHOICES_BY_DIFF[s.settings.difficulty] || 4;
+        if (!s.customPlaylist || !Array.isArray(s.customPlaylist.tracks) || s.customPlaylist.tracks.length < minNeed) {
+          this._broadcast({
+            type: "match_load_failed",
+            message: `請房主先載入 YouTube 歌單（此難度至少需要 ${minNeed} 首有效曲目）。`,
+          });
+          return;
+        }
+        const built = buildCustomYtDeck(s.customPlaylist, s.settings);
+        deck = built.deck;
+        vocaSpares = built.vocaSpares;
+      } else {
+        const fetched = await this.fetchDeck(s.settings);
+        deck = fetched.deck;
+        vocaSpares = fetched.vocaSpares;
+      }
       if (!deck || deck.length === 0) {
         this._broadcast({ type: "match_load_failed", message: "目前年份／篩選條件找不到可用題目，請放寬條件後再試。" });
         return;
@@ -637,7 +681,10 @@ export class QuizRoomCore {
       hasYear: Boolean(q.year),
       playMode: s.settings.videoPlayMode,
       audioMode: s.settings.videoAudioMode,
-      startPoint: q.mode === "vocaloid" ? s.settings.vocaStartPoint : s.settings.audioStartPoint,
+      startPoint: q.mode === "vocaloid"
+        ? s.settings.vocaStartPoint
+        : (q.mode === "yt_playlist" ? s.settings.ytStartPoint : s.settings.audioStartPoint),
+      ytRandomStartSec: q.ytRandomStartSec || 0,
       answerSeconds: s.settings.answerSeconds,
       rulePreset: s.settings.rulePreset,
       hintsMode: s.settings.hintsMode,
@@ -929,7 +976,7 @@ export class QuizRoomCore {
     if (!s.round || roundIndex !== s.roundIndex) return;
     if (s.phase !== "PREPARING" && s.phase !== "PLAYING") return;
     const q = s.deck[s.roundIndex];
-    if (!q || q.mode !== "vocaloid") return;
+    if (!q || (q.mode !== "vocaloid" && q.mode !== "yt_playlist")) return;
     if (ytIdx !== (q.ytIdx || 0)) return;
     if (code === 153) return; // client embed origin issue, do not vote skip room
 
@@ -1332,6 +1379,9 @@ export class QuizRoomCore {
       phase: s.phase,
       hostId: s.hostId,
       settings: s.settings,
+      customPlaylistSummary: s.customPlaylist
+        ? { title: s.customPlaylist.title, trackCount: s.customPlaylist.tracks.length }
+        : null,
       roundIndex: s.roundIndex,
       totalRounds: s.deck.length,
       players: s.players.map(p => this._publicPlayer(p)),

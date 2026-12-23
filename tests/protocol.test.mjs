@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 import {
   sanitizeSettings,
+  sanitizeCustomPlaylist,
   sanitizeNickname,
   sanitizeRoomCode,
   generateRoomCode,
@@ -12,7 +13,12 @@ import {
   computeAwards,
   timingSafeStringEqual,
 } from "../worker/src/protocol.js";
-import { assignUniqueChoices } from "../worker/src/quiz-fetcher.js";
+import { assignUniqueChoices, buildCustomYtDeck } from "../worker/src/quiz-fetcher.js";
+import {
+  parseYoutubePlaylistId,
+  cleanYoutubeTrackTitle,
+  buildTitleFirstCharHint,
+} from "../src/api/youtube-playlist.js";
 
 test("generateRoomCode produces 6 uppercase non-ambiguous chars", () => {
   for (let i = 0; i < 30; i++) {
@@ -159,4 +165,70 @@ test("assignUniqueChoices guarantees zero repeated choices across 50 rounds x 6 
     }
   }
   assert.equal(seenIds.size, 300);
+});
+
+test("sanitizeCustomPlaylist validates tracks, deduplicates ytIds, and rejects empty", () => {
+  assert.equal(sanitizeCustomPlaylist(null), null);
+  assert.equal(sanitizeCustomPlaylist({ title: "Empty", tracks: [{ ytId: "bad", title: "x" }] }), null);
+
+  const clean = sanitizeCustomPlaylist({
+    title: "  我的動漫歌單 \n",
+    tracks: [
+      { ytId: "dQw4w9WgXcQ", title: "Never Gonna Give You Up", channel: "Rick Astley", year: 2009 },
+      { ytId: "dQw4w9WgXcQ", title: "Duplicate Video", channel: "Dup", year: 2010 },
+      { ytId: "short", title: "Invalid ID" },
+      { ytId: "9bZkp7q19f0", title: "Gangnam Style", channel: "PSY", year: 2012 },
+      { ytId: "kJQP7kiw5Fk", title: "Despacito", channel: "Luis Fonsi", year: 2017 },
+    ],
+  });
+  assert.ok(clean);
+  assert.equal(clean.title, "我的動漫歌單");
+  assert.equal(clean.tracks.length, 3);
+  assert.equal(clean.tracks[0].ytId, "dQw4w9WgXcQ");
+  assert.equal(clean.tracks[0].year, 2009);
+});
+
+test("buildCustomYtDeck generates zero-repeat choices and reserves spares", () => {
+  const tracks = Array.from({ length: 40 }, (_, i) => ({
+    ytId: `vid${String(i).padStart(8, "0")}`,
+    title: `Song Title ${i}`,
+    channel: `Channel ${i}`,
+    year: 2020,
+  }));
+  const { deck, vocaSpares } = buildCustomYtDeck(
+    { title: "My Playlist", tracks },
+    { rounds: 8, difficulty: "normal" }, // 8 * 4 = 32 <= 40
+  );
+  assert.equal(deck.length, 8);
+  assert.equal(vocaSpares.length, 6);
+
+  const seenChoiceIds = new Set();
+  for (const q of deck) {
+    assert.equal(q.mode, "yt_playlist");
+    assert.equal(q.choices.length, 4);
+    assert.ok(q.ytRandomStartSec >= 25 && q.ytRandomStartSec <= 74);
+    assert.match(q.artists, /「S…」・共 \d+ 字/);
+    for (const c of q.choices) {
+      assert.equal(seenChoiceIds.has(c.id), false);
+      seenChoiceIds.add(c.id);
+    }
+  }
+  assert.equal(seenChoiceIds.size, 32);
+});
+
+test("parseYoutubePlaylistId, cleanYoutubeTrackTitle, and buildTitleFirstCharHint work cleanly", () => {
+  assert.equal(
+    parseYoutubePlaylistId("https://www.youtube.com/playlist?list=PL1234567890abcdef"),
+    "PL1234567890abcdef",
+  );
+  assert.equal(
+    parseYoutubePlaylistId("https://music.youtube.com/watch?v=dQw4w9WgXcQ&list=OLAK5uy_abc123456789"),
+    "OLAK5uy_abc123456789",
+  );
+  assert.equal(parseYoutubePlaylistId("PLrawPlaylistId12345"), "PLrawPlaylistId12345");
+  assert.equal(parseYoutubePlaylistId("dQw4w9WgXcQ"), ""); // 11-char single video ID is not a playlist ID
+
+  assert.equal(cleanYoutubeTrackTitle("YOASOBI「アイドル」 [Official Music Video] (4K)"), "YOASOBI「アイドル」");
+  assert.equal(cleanYoutubeTrackTitle("米津玄師 - Lemon 【公式MV】"), "米津玄師 - Lemon");
+  assert.equal(buildTitleFirstCharHint("紅蓮華"), "「紅…」・共 3 字");
 });

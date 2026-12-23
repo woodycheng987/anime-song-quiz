@@ -4,7 +4,8 @@
  * ========================================================================= */
 
 import { el, clear, h, copyText, showToast, renderAvatarEl } from "./dom.js";
-import { NOW_YEAR } from "../state/solo-store.js";
+import { NOW_YEAR, CHOICES_BY_DIFF } from "../state/solo-store.js";
+import { loadSavedPlaylists } from "../api/youtube-playlist.js";
 import { roomStore } from "../state/room-store.js";
 import { roomClient } from "../net/room-client.js";
 import { soundFx } from "../net/sound-fx.js";
@@ -118,6 +119,20 @@ export function initLobbyView({ onLeave }) {
   el("lobby-nc-only").onchange = e => sendHostSettingsPatch({ ncOnly: e.target.checked });
   el("lobby-voca-pool").onchange = e => sendHostSettingsPatch({ vocaPool: e.target.value });
   el("lobby-voca-start").onchange = e => sendHostSettingsPatch({ vocaStartPoint: e.target.value });
+  el("lobby-yt-start").onchange = e => sendHostSettingsPatch({ ytStartPoint: e.target.value });
+  el("btn-lobby-yt-load").onclick = () => {
+    if (!roomStore.isHost()) return;
+    const pickedId = el("lobby-yt-picker").value;
+    const saved = loadSavedPlaylists();
+    const pl = saved.find(p => p.id === pickedId);
+    if (!pl) {
+      showToast("找不到選擇的本機歌單，請先在「📺 YT 歌單」工作坊匯入", "warn");
+      return;
+    }
+    soundFx.click();
+    roomClient.setCustomPlaylist({ title: pl.title, tracks: pl.tracks }, true);
+    showToast(`📤 正在同步歌單「${pl.title}」到房間…`, "good");
+  };
 
   for (const btn of document.querySelectorAll("#lobby-year-presets .chip")) {
     btn.onclick = () => {
@@ -247,9 +262,14 @@ export function renderLobby() {
   if (isHost) {
     readyBtn.classList.add("hidden");
     startBtn.classList.remove("hidden");
-    startBtn.disabled = activePlayers.length === 0;
+    const isYtMode = st.mode === "yt_playlist";
+    const minNeed = CHOICES_BY_DIFF[st.difficulty] || 4;
+    const ytPlReady = !isYtMode || (room.customPlaylistSummary && room.customPlaylistSummary.trackCount >= minNeed);
+    startBtn.disabled = activePlayers.length === 0 || !ytPlReady;
     if (activePlayers.length === 0) {
       hint.textContent = "至少需 1 位非觀戰玩家才可開始";
+    } else if (!ytPlReady) {
+      hint.textContent = `📺 請房主先在右側「YT 自訂歌單」區塊載入至少 ${minNeed} 首曲目的歌單！`;
     } else if (activePlayers.length === 1) {
       hint.textContent = "目前僅你一人：可直接開局試玩，或先複製邀請連結邀朋友進房！";
     } else if (readyCount < nonHostActive.length) {
@@ -322,6 +342,7 @@ export function renderLobby() {
   syncCheck("lobby-nc-only", st.ncOnly);
   syncSelect("lobby-voca-pool", st.vocaPool ?? "hot");
   syncSelect("lobby-voca-start", st.vocaStartPoint ?? "start");
+  syncSelect("lobby-yt-start", st.ytStartPoint ?? "start");
 
   for (const btn of document.querySelectorAll("#lobby-year-presets .chip")) {
     btn.disabled = !isHost;
@@ -338,6 +359,7 @@ export function renderLobby() {
   }
 
   // Show mode-relevant option blocks (all included ones in mix mode!)
+  const isYtPl = st.mode === "yt_playlist";
   const showAudio = st.mode === "audio" || (isMix && mixSet.has("audio"));
   const showVideo = st.mode === "video" || (isMix && mixSet.has("video"));
   const showVoca = st.mode === "vocaloid" || (isMix && mixSet.has("vocaloid"));
@@ -347,9 +369,43 @@ export function renderLobby() {
   el("lobby-audio-start").closest("div").classList.toggle("hidden", !showAudio);
   el("lobby-video-opts").classList.toggle("hidden", !showVideo);
   el("lobby-voca-opts").classList.toggle("hidden", !showVoca);
+  el("lobby-yt-opts").classList.toggle("hidden", !isYtPl);
+
+  // Hide year inputs in YT custom playlist mode while keeping difficulty selector visible
+  const yearHeading = el("lobby-year-heading");
+  if (yearHeading) yearHeading.textContent = isYtPl ? "🎯 選項難度" : "📅 曲庫年份與難度";
+  for (const node of document.querySelectorAll("#lobby-year-block .lobby-year-only")) {
+    node.classList.toggle("hidden", isYtPl);
+  }
+
+  // Render YT playlist summary & host picker
+  if (isYtPl) {
+    const sum = room.customPlaylistSummary;
+    el("lobby-yt-summary").textContent = sum
+      ? `✅ 房間已載入歌單：「${sum.title}」（共 ${sum.trackCount} 首 · 所有好友免金鑰直接同樂！）`
+      : "⚠️ 房間尚未載入 YouTube 歌單，請房主從下方選擇一份本機歌單載入。";
+
+    const hostCtrl = el("lobby-yt-host-controls");
+    hostCtrl.classList.toggle("hidden", !isHost);
+    if (isHost) {
+      const saved = loadSavedPlaylists();
+      const picker = el("lobby-yt-picker");
+      const prevVal = picker.value;
+      clear(picker);
+      for (const pl of saved) {
+        picker.add(new Option(`${pl.title}（${pl.tracks.length} 首）`, pl.id));
+      }
+      if (prevVal && saved.some(p => p.id === prevVal)) picker.value = prevVal;
+      picker.disabled = saved.length === 0;
+      el("btn-lobby-yt-load").disabled = saved.length === 0;
+      el("lobby-yt-empty-tip").textContent = saved.length === 0
+        ? "你尚未匯入任何 YouTube 歌單：請先離開房間到頂部「📺 YT 歌單」頁匯入，再一鍵開房！"
+        : "若剛新增歌單，切換或點選「📤 載入」即可即時替換房間題庫。";
+    }
+  }
 
   const fixedAnime = ["popular_top100", "popular_top300", "popular_top500", "top_rated", "seasonal"].includes(st.animePool);
-  const yearOverride = (showAnimePool && fixedAnime && !showVoca) || (!showAnimePool && showVoca && st.vocaPool === "recent_hot");
+  const yearOverride = !isYtPl && ((showAnimePool && fixedAnime && !showVoca) || (!showAnimePool && showVoca && st.vocaPool === "recent_hot"));
   el("lobby-year-block").classList.toggle("pool-override", yearOverride);
   el("lobby-pool-hint").textContent = fixedAnime
     ? "✨ 目前使用固定熱門／當季榜單（動漫題不受下方年份區間限制，且干擾選項也來自同熱門榜並保持零重複！）。"

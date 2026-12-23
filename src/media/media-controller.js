@@ -23,6 +23,7 @@ import {
 } from "./video-pool.js";
 
 const VOCA_MAX_AUTO_SKIP = 6;
+const isYtMode = m => m === "vocaloid" || m === "yt_playlist";
 
 export class MediaController {
   constructor() {
@@ -111,7 +112,7 @@ export class MediaController {
     if (answered) {
       this.scrubberLocked = false;
       this._syncControlLocks();
-      if (this.mode === "vocaloid") this.revealVocaloidPv();
+      if (isYtMode(this.mode)) this.revealVocaloidPv();
       if (this.mode === "video") this.updateVideoHud();
     }
   }
@@ -135,7 +136,7 @@ export class MediaController {
 
   getActiveMedia() {
     if (this.mode === "video") return this.getActiveVideo();
-    if (this.mode === "vocaloid") return this.ytMedia;
+    if (isYtMode(this.mode)) return this.ytMedia;
     return this.audio;
   }
 
@@ -1103,7 +1104,7 @@ export class MediaController {
     frame.classList.add("revealed");
   }
 
-  loadSoloVocaloid(q) {
+  loadSoloVocaloid(q, startPoint = "start") {
     this.stopActive();
     const ids = Array.isArray(q && q.ytIds) ? q.ytIds.filter(id => YT_ID_RE.test(id)) : [];
     if (!ids.length) {
@@ -1111,11 +1112,16 @@ export class MediaController {
       this.setBuffering(false, "這首沒有可播放的影片，請按「略過」換一首。");
       return;
     }
+    const isCustomYt = this.mode === "yt_playlist";
+    let startSec = 0;
+    if (startPoint === "chorus") startSec = isCustomYt ? 55 : 60;
+    else if (startPoint === "random") startSec = 25 + Math.floor(Math.random() * 50);
+
     const token = Symbol("vocaloid");
     this.mediaToken = token;
-    this.vocaAttempt = { token, q, ids, idx: 0, watchdog: null };
+    this.vocaAttempt = { token, q, ids, idx: 0, startSec, watchdog: null };
     el("yt-frame").classList.remove("revealed");
-    this.setVocaMask("正在載入 VOCALOID 曲目…", true);
+    this.setVocaMask(isCustomYt ? "正在載入 YouTube 歌單曲目…" : "正在載入 VOCALOID 曲目…", true);
     this.setBuffering(true, "載入歌曲中…");
     this.syncMuteIcon();
     this._startSoloVocaAttempt(this.vocaAttempt);
@@ -1130,7 +1136,7 @@ export class MediaController {
       this.setBuffering(false, "瀏覽器可能擋下自動播放，請按 ▶ 開始播放。");
     }, 8000);
     this.ytMedia.volume = this.savedVol;
-    this.ytMedia.loadVideoId(att.ids[att.idx], { startSeconds: 0, autoplay: true }).catch(err => {
+    this.ytMedia.loadVideoId(att.ids[att.idx], { startSeconds: att.startSec || 0, autoplay: true }).catch(err => {
       if (this.vocaAttempt !== att || this.mediaToken !== att.token) return;
       clearTimeout(att.watchdog);
       this.setVocaMask("YouTube 播放器載入失敗", false);
@@ -1139,9 +1145,12 @@ export class MediaController {
   }
 
   _onVocaPlaying() {
-    if (this.mode !== "vocaloid") return;
+    if (!isYtMode(this.mode)) return;
+    const listenText = this.mode === "yt_playlist"
+      ? "🎧 仔細聽…這首是歌單裡的哪一首？"
+      : "🎧 仔細聽…這首 VOCALOID 曲是？";
     if (this.isMultiplayer) {
-      if (!this.answered) this.setVocaMask("🎧 仔細聽…這首 VOCALOID 曲是？", false);
+      if (!this.answered) this.setVocaMask(listenText, false);
       this.setBuffering(false);
       return;
     }
@@ -1149,7 +1158,7 @@ export class MediaController {
     if (!att || this.mediaToken !== att.token) return;
     clearTimeout(att.watchdog);
     this.vocaAutoSkipStreak = 0;
-    if (!this.answered) this.setVocaMask("🎧 仔細聽…這首 VOCALOID 曲是？", false);
+    if (!this.answered) this.setVocaMask(listenText, false);
     this.setBuffering(false);
   }
 
@@ -1204,7 +1213,7 @@ export class MediaController {
     }).catch(() => {});
   }
 
-  async prepareMultiplayerMedia({ roundKey, mode, mediaUrl, ytIds, ytIdx = 0, playMode = "random_seek", startRatio = 0.4, audioMode = "unmuted", startPoint = "start", videoNc = false }) {
+  async prepareMultiplayerMedia({ roundKey, mode, mediaUrl, ytIds, ytIdx = 0, playMode = "random_seek", startRatio = 0.4, audioMode = "unmuted", startPoint = "start", ytRandomStartSec = 0, videoNc = false }) {
     this.stopActive();
     this.configureContext({
       mode,
@@ -1330,18 +1339,25 @@ export class MediaController {
       });
     }
 
-    if (mode === "vocaloid") {
+    if (isYtMode(mode)) {
       const ids = Array.isArray(ytIds) ? ytIds.filter(id => YT_ID_RE.test(id)) : [];
       const targetId = ids[ytIdx] || ids[0];
+      const isCustomYt = mode === "yt_playlist";
       el("yt-frame").classList.remove("revealed");
-      this.setVocaMask("⏳ 正在與所有人同步載入 VOCALOID 曲目…", true);
+      this.setVocaMask(
+        isCustomYt ? "⏳ 正在與所有人同步載入 YouTube 歌單曲目…" : "⏳ 正在與所有人同步載入 VOCALOID 曲目…",
+        true,
+      );
       this.setBuffering(true, "正在同步載入 YouTube 音源…");
       this.syncMuteIcon();
       if (!targetId) {
         this.setVocaMask("這首沒有可用的 YouTube 音源", false);
         return true;
       }
-      const startSec = startPoint === "chorus" ? 60 : 0;
+      let startSec = 0;
+      if (startPoint === "random") startSec = ytRandomStartSec > 0 ? ytRandomStartSec : 35;
+      else if (startPoint === "chorus") startSec = isCustomYt ? 55 : 60;
+
       this.mpPreparedStartSec = startSec;
       this.vocaAttempt = { token, ids, idx: ytIdx, startSec };
       return await new Promise(resolve => {
@@ -1364,7 +1380,7 @@ export class MediaController {
   }
 
   async switchMultiplayerYoutube(ytIds, ytIdx, elapsedSec = 0) {
-    if (this.mode !== "vocaloid") return;
+    if (!isYtMode(this.mode)) return;
     const targetId = (ytIds || [])[ytIdx];
     if (!targetId || !YT_ID_RE.test(targetId)) return;
     const baseStart = (this.vocaAttempt && this.vocaAttempt.startSec) || 0;
@@ -1415,8 +1431,11 @@ export class MediaController {
       return;
     }
 
-    if (this.mode === "vocaloid") {
-      this.setVocaMask("🎧 仔細聽…這首 VOCALOID 曲是？", false);
+    if (isYtMode(this.mode)) {
+      this.setVocaMask(
+        this.mode === "yt_playlist" ? "🎧 仔細聽…這首是歌單裡的哪一首？" : "🎧 仔細聽…這首 VOCALOID 曲是？",
+        false,
+      );
       const target = (this.mpPreparedStartSec || 0) + Math.max(0, elapsedSec);
       try {
         if (elapsedSec > 1.2) this.ytMedia.currentTime = target;
@@ -1447,10 +1466,11 @@ export class MediaController {
 
   jumpToChorusOrRandom() {
     if (this.isMultiplayer && this.scrubberLocked && !this.answered) return;
-    if (this.mode === "vocaloid") {
+    if (isYtMode(this.mode)) {
       if (!this.ytMedia.src) return;
       const vdur = Number.isFinite(this.ytMedia.duration) && this.ytMedia.duration > 0 ? this.ytMedia.duration : 180;
-      this.ytMedia.currentTime = vdur >= 150 ? 60 : Math.max(0, vdur * 0.35);
+      const chorusTarget = this.mode === "yt_playlist" ? 55 : 60;
+      this.ytMedia.currentTime = vdur >= 150 ? chorusTarget : Math.max(0, vdur * 0.35);
       if (this.ytMedia.paused) this.ytMedia.play().catch(() => {});
       return;
     }
@@ -1555,7 +1575,8 @@ export class MediaController {
   }
 
   _bindMediaEvents(m, modeName, slotIdx = -1) {
-    const isActive = () => this.mode === modeName && (modeName !== "video" || this.activeVideoIdx === slotIdx);
+    const isActive = () => (modeName === "vocaloid" ? isYtMode(this.mode) : this.mode === modeName)
+      && (modeName !== "video" || this.activeVideoIdx === slotIdx);
 
     m.addEventListener("play", () => {
       if (!isActive()) return;

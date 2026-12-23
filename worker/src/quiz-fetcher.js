@@ -855,3 +855,62 @@ export async function fetchMatchDeck(settings, fetchImpl = fetch) {
 
   return { deck, vocaSpares };
 }
+
+function buildTitleFirstCharHint(title) {
+  const clean = String(title || "").trim();
+  if (!clean) return "（無資料）";
+  const chars = [...clean];
+  const first = chars[0] || "";
+  return `「${first}…」・共 ${chars.length} 字`;
+}
+
+/**
+ * Builds a server-authoritative match deck from a host-uploaded YouTube playlist.
+ * Uses the same zero-repeat choice assignment across all rounds and places
+ * remaining tracks into spares for automatic embed-error replacement.
+ */
+export function buildCustomYtDeck(playlist, settings) {
+  if (!playlist || !Array.isArray(playlist.tracks) || !playlist.tracks.length) {
+    return { deck: [], vocaSpares: [] };
+  }
+  const choiceCount = CHOICES_BY_DIFF[settings.difficulty] || 4;
+  const requestedRounds = settings.rounds || 10;
+  const nameMap = new Map();
+  const normalized = [];
+
+  for (const tr of playlist.tracks) {
+    if (!tr || !YT_ID_RE.test(tr.ytId) || !tr.title) continue;
+    const id = `yt_${tr.ytId}`;
+    nameMap.set(id, tr.title);
+    const randomStartSec = 25 + Math.floor(secureRandomFloat() * 50); // 25s..74s
+    normalized.push({
+      id,
+      mode: "yt_playlist",
+      correctId: id,
+      animeDisplay: tr.title,
+      animeRomaji: null,
+      year: tr.year || null,
+      type: `YT 歌單 · ${playlist.title}`,
+      songTitle: tr.channel || "（無頻道資料）",
+      artists: buildTitleFirstCharHint(tr.title),
+      cover: null,
+      ytIds: [tr.ytId],
+      ytIdx: 0,
+      ytRandomStartSec: randomStartSec,
+      vocadbUrl: null,
+      mediaUrl: null,
+      mediaToken: null,
+      videoNc: false,
+      startRatio: 0,
+    });
+  }
+
+  shuffle(normalized);
+  const actualRounds = Math.min(requestedRounds, normalized.length);
+  const mainItems = normalized.slice(0, actualRounds);
+  const spareItems = normalized.slice(actualRounds, actualRounds + 6);
+  return {
+    deck: assignUniqueChoices(mainItems, nameMap, choiceCount),
+    vocaSpares: spareItems.length ? assignUniqueChoices(spareItems, nameMap, choiceCount) : [],
+  };
+}

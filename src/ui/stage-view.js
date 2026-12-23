@@ -10,23 +10,38 @@ import { YT_ID_RE } from "../api/vocadb.js";
 export function applyStageModeLayout(mode, { isMultiplayer = false, rulePreset = "speed" } = {}) {
   const isVideo = mode === "video";
   const isVoca = mode === "vocaloid";
+  const isYtPl = mode === "yt_playlist";
+  const isYt = isVoca || isYtPl;
 
   document.body.dataset.mode = mode;
   document.body.classList.toggle("mode-video", isVideo);
 
   el("video-stage").classList.toggle("hidden", !isVideo);
-  el("yt-stage").classList.toggle("hidden", !isVoca);
-  el("cover").classList.toggle("hidden", isVideo || isVoca);
+  el("yt-stage").classList.toggle("hidden", !isYt);
+  el("cover").classList.toggle("hidden", isVideo || isYt);
   const coverWrap = el("cover-wrap");
-  if (coverWrap) coverWrap.classList.toggle("hidden", isVideo || isVoca);
-  el("play-area").classList.toggle("compact", isVideo || isVoca);
-  el("fl-song").textContent = isVoca ? "P主名稱" : "歌曲名稱";
-  el("fl-artist").textContent = isVoca ? "VOCALOID 歌手" : "演唱歌手";
+  if (coverWrap) coverWrap.classList.toggle("hidden", isVideo || isYt);
+  el("play-area").classList.toggle("compact", isVideo || isYt);
+
+  const flYear = el("fl-year");
+  if (flYear) flYear.textContent = isYtPl ? "上傳年份" : "播出年份";
+  el("fl-song").textContent = isYtPl ? "頻道名稱" : (isVoca ? "P主名稱" : "歌曲名稱");
+  el("fl-artist").textContent = isYtPl ? "字數與首字" : (isVoca ? "VOCALOID 歌手" : "演唱歌手");
+
+  const ytBadge = el("yt-badge");
+  if (ytBadge) {
+    ytBadge.textContent = isYtPl ? "📺 YT 自訂歌單 · 只聽聲音猜歌名" : "🎤 VOCALOID · 只聽聲音猜曲名";
+  }
+  const ytNote = el("yt-note-ico");
+  if (ytNote) ytNote.textContent = isYtPl ? "📺" : "🎤";
 
   const actionBtn = el("chorusbtn");
   if (isVideo) {
     actionBtn.textContent = "🎲 隨機換片段";
     actionBtn.title = "重新隨機跳轉至影片其他片段 (R)";
+  } else if (isYtPl) {
+    actionBtn.textContent = "🔥 跳至副歌";
+    actionBtn.title = "跳到歌曲中段副歌附近（約 0:55）(C)";
   } else if (isVoca) {
     actionBtn.textContent = "🔥 跳至副歌";
     actionBtn.title = "跳到副歌附近（完整版約 1:00）(C)";
@@ -171,7 +186,21 @@ export function renderRevealDetails(answer, mode, activeYtId = null) {
       text: `${mode === "vocaloid" ? "原曲名" : "羅馬拼音"}：${answer.animeRomaji}`,
     }));
   }
-  if (mode === "vocaloid") {
+  if (mode === "yt_playlist") {
+    meta.appendChild(h("div", { text: `頻道：${answer.songTitle || "（無資料）"}` }));
+    const ytId = activeYtId || (answer.ytIds && answer.ytIds[answer.ytIdx || 0]);
+    if (ytId && YT_ID_RE.test(ytId)) {
+      const linkLine = h("div", {}, [
+        h("a", {
+          href: `https://www.youtube.com/watch?v=${ytId}`,
+          target: "_blank",
+          rel: "noopener noreferrer",
+          text: "在 YouTube 觀看完整影片",
+        }),
+      ]);
+      meta.appendChild(linkLine);
+    }
+  } else if (mode === "vocaloid") {
     meta.appendChild(h("div", { text: `P主：${answer.songTitle || "（無資料）"}` }));
     meta.appendChild(h("div", { text: `歌手：${answer.artists || "（無資料）"}` }));
     const links = [];

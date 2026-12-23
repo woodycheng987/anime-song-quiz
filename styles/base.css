@@ -150,6 +150,8 @@ a:focus-visible {
 
 select,
 input[type="text"],
+input[type="password"],
+input[type="search"],
 input[type="number"],
 input[type="url"] {
   font-size: 14px;
@@ -166,6 +168,8 @@ input[type="url"] {
 
 select:hover,
 input[type="text"]:hover,
+input[type="password"]:hover,
+input[type="search"]:hover,
 input[type="number"]:hover,
 input[type="url"]:hover {
   border-color: var(--accent);
@@ -173,6 +177,8 @@ input[type="url"]:hover {
 
 select:focus,
 input[type="text"]:focus,
+input[type="password"]:focus,
+input[type="search"]:focus,
 input[type="number"]:focus,
 input[type="url"]:focus {
   border-color: var(--party);
@@ -209,6 +215,7 @@ input.full {
 /* ---- Tactile Segmented Controls & Chips ---- */
 .seg {
   display: flex;
+  flex-wrap: wrap;
   background: var(--surface-3);
   border: 1.5px solid var(--border);
   border-radius: 14px;
@@ -217,7 +224,7 @@ input.full {
 }
 
 .seg button {
-  flex: 1;
+  flex: 1 1 auto;
   border: 0;
   background: transparent;
   padding: 9px 8px;

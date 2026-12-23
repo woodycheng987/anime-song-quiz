@@ -11,8 +11,10 @@ export const ROOM_IDLE_TTL_MS = 30 * 60 * 1000;
 export const EMPTY_ROOM_TTL_MS = 10 * 60 * 1000;
 
 export const ROOM_CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-export const VALID_MODES = ["audio", "video", "vocaloid", "mix"];
+export const VALID_MODES = ["audio", "video", "vocaloid", "mix", "yt_playlist"];
 export const SUB_MODES = ["audio", "video", "vocaloid"];
+export const YT_ID_RE = /^[A-Za-z0-9_-]{11}$/;
+export const MAX_CUSTOM_PLAYLIST_TRACKS = 250;
 export const VALID_RULES = ["speed", "buzzer"];
 export const VALID_HINTS = ["auto", "penalty", "none"];
 export const CHOICES_BY_DIFF = { easy: 3, normal: 4, hard: 6 };
@@ -63,6 +65,7 @@ export function createDefaultSettings() {
     ncOnly: false,
     vocaPool: "hot",
     vocaStartPoint: "start",
+    ytStartPoint: "start",
   };
 }
 
@@ -167,8 +170,45 @@ export function sanitizeSettings(patch, current = createDefaultSettings()) {
   if (p.vocaStartPoint === "start" || p.vocaStartPoint === "chorus") {
     base.vocaStartPoint = p.vocaStartPoint;
   }
+  if (p.ytStartPoint === "start" || p.ytStartPoint === "chorus" || p.ytStartPoint === "random") {
+    base.ytStartPoint = p.ytStartPoint;
+  }
 
   return base;
+}
+
+export function sanitizeCustomPlaylist(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const nowY = getNowYear();
+  const title = String(raw.title || "自訂 YouTube 歌單")
+    .replace(/[\u0000-\u001f\u007f]/g, "")
+    .trim()
+    .slice(0, 60) || "自訂 YouTube 歌單";
+
+  const list = Array.isArray(raw.tracks) ? raw.tracks : [];
+  const seen = new Set();
+  const tracks = [];
+  for (const item of list) {
+    if (!item || typeof item !== "object") continue;
+    const ytId = String(item.ytId || "").trim();
+    if (!YT_ID_RE.test(ytId) || seen.has(ytId)) continue;
+    const tName = String(item.title || "")
+      .replace(/[\u0000-\u001f\u007f]/g, "")
+      .trim()
+      .slice(0, 120);
+    if (!tName) continue;
+    seen.add(ytId);
+    const channel = String(item.channel || "")
+      .replace(/[\u0000-\u001f\u007f]/g, "")
+      .trim()
+      .slice(0, 60) || "（無頻道資料）";
+    const yr = parseInt(item.year, 10);
+    const year = Number.isFinite(yr) && yr >= 1950 && yr <= nowY + 1 ? yr : null;
+    tracks.push({ ytId, title: tName, channel, year });
+    if (tracks.length >= MAX_CUSTOM_PLAYLIST_TRACKS) break;
+  }
+  if (!tracks.length) return null;
+  return { title, tracks };
 }
 
 export function calcSpeedScore({ correct, remainingMs, totalMs, streakAfter = 0, hintsUsedCount = 0 }) {

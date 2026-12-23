@@ -174,3 +174,20 @@ body[data-mode="mix"] {
   --accent-soft: rgba(59, 130, 246, 0.18);
   --accent-border: rgba(59, 130, 246, 0.48);
 }
+
+body[data-mode="yt_playlist"] {
+  --accent: #dc2626;
+  --accent-strong: #b91c1c;
+  --accent-lip: #8c1414;
+  --accent-2: #ef4444;
+  --accent-soft: #fef2f2;
+  --accent-border: #fca5a5;
+}
+
+[data-theme="dark"] body[data-mode="yt_playlist"] {
+  --accent: #ef4444;
+  --accent-strong: #dc2626;
+  --accent-lip: #991b1b;
+  --accent-soft: rgba(239, 68, 68, 0.17);
+  --accent-border: rgba(239, 68, 68, 0.48);
+}

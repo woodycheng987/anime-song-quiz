@@ -3,18 +3,19 @@
  * ========================================================================= */
 
 import { el, copyText, showToast } from "./ui/dom.js";
-import { loadTheme, saveTheme } from "./state/solo-store.js";
+import { loadTheme, saveTheme, SoloState as S } from "./state/solo-store.js";
 import { roomStore } from "./state/room-store.js";
 import { soundFx } from "./net/sound-fx.js";
 import { mediaController } from "./media/media-controller.js";
 import { soloEngine } from "./game/solo-engine.js";
 import { multiEngine } from "./game/multi-engine.js";
 import { initHomeView, refreshServerStatus } from "./ui/home-view.js";
+import { initYtStudioView, refreshYtStudioView } from "./ui/yt-studio-view.js";
 import { initSettingsDrawer, closeSettingsDrawer } from "./ui/settings-drawer.js";
 import { initLobbyView, renderLobby } from "./ui/lobby-view.js";
 import { initPodiumView, renderPodium } from "./ui/podium-view.js";
 
-let currentView = "home"; // "home" | "lobby" | "stage" | "podium"
+let currentView = "home"; // "home" | "yt" | "lobby" | "stage" | "podium"
 let stageOwner = "solo";  // "solo" | "multi"
 let themePref = "auto";   // "auto" | "light" | "dark"
 const colorSchemeMq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
@@ -51,20 +52,30 @@ function showView(view, owner = stageOwner) {
   if (view !== "stage" || owner !== "solo") closeSettingsDrawer();
 
   el("view-home").classList.toggle("hidden", view !== "home");
+  el("view-yt-studio").classList.toggle("hidden", view !== "yt");
   el("view-lobby").classList.toggle("hidden", view !== "lobby");
   el("view-stage").classList.toggle("hidden", view !== "stage");
   el("view-podium").classList.toggle("hidden", view !== "podium");
 
   const inSoloGame = view === "stage" && stageOwner === "solo";
+  const inSoloYtGame = inSoloGame && S.cfg.mode === "yt_playlist";
   const inRoom = view === "lobby" || view === "podium" || (view === "stage" && stageOwner === "multi");
 
   el("solo-scoreboard").classList.toggle("hidden", !inSoloGame);
-  el("btn-open-drawer").classList.toggle("hidden", !inSoloGame);
+  el("btn-open-drawer").classList.toggle("hidden", !inSoloGame || inSoloYtGame);
   el("main-nav-tabs").classList.toggle("hidden", inRoom);
   el("topbar-room-pill").classList.toggle("hidden", !inRoom);
 
   if (!inRoom) {
-    el("nav-solo").classList.toggle("active", view !== "home" || !el("home-party-card").dataset.focused);
+    const isYtActive = view === "yt" || inSoloYtGame;
+    el("nav-yt").classList.toggle("active", isYtActive);
+    if (isYtActive) {
+      el("nav-solo").classList.remove("active");
+      el("nav-party").classList.remove("active");
+    } else if (view !== "home") {
+      el("nav-solo").classList.add("active");
+      el("nav-party").classList.remove("active");
+    }
   }
 }
 
@@ -75,18 +86,36 @@ function goHome() {
     return;
   }
   soloEngine.stop();
+  document.body.dataset.mode = S.uiMode || "audio";
+  document.body.classList.toggle("mode-video", S.uiMode === "video");
+  el("nav-solo").classList.add("active");
+  el("nav-party").classList.remove("active");
+  el("nav-yt").classList.remove("active");
   showView("home");
   refreshServerStatus();
+}
+
+function openYtStudio() {
+  if (multiEngine.active) return;
+  soloEngine.stop();
+  document.body.dataset.mode = "yt_playlist";
+  document.body.classList.remove("mode-video");
+  showView("yt");
+  refreshYtStudioView();
+  window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
 function focusHomeSection(which) {
   if (currentView !== "home") {
     if (multiEngine.active) return;
     soloEngine.stop();
+    document.body.dataset.mode = S.uiMode || "audio";
+    document.body.classList.toggle("mode-video", S.uiMode === "video");
     showView("home");
   }
   el("nav-solo").classList.toggle("active", which === "solo");
   el("nav-party").classList.toggle("active", which === "party");
+  el("nav-yt").classList.remove("active");
   const target = which === "party" ? el("home-party-card") : el("home-solo-card");
   if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
 }
@@ -118,6 +147,7 @@ function bootstrap() {
   el("brand-home-btn").onclick = goHome;
   el("nav-solo").onclick = () => focusHomeSection("solo");
   el("nav-party").onclick = () => focusHomeSection("party");
+  el("nav-yt").onclick = openYtStudio;
   el("topbar-room-pill").onclick = async () => {
     if (!roomStore.roomCode) return;
     const ok = await copyText(roomStore.roomCode);
@@ -151,6 +181,14 @@ function bootstrap() {
       soloEngine.stop();
       showView("lobby", "multi");
     },
+  });
+
+  initYtStudioView({
+    onEnterParty: () => {
+      soloEngine.stop();
+      showView("lobby", "multi");
+    },
+    onOpenServerModal: () => el("btn-server-config").click(),
   });
 
   if (inviteRoomCode) {
