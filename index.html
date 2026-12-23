@@ -133,17 +133,34 @@
           <!-- VOCALOID Options -->
           <div class="sub-block accent-block hidden" id="voca-settings-block">
             <h4>🎤 VOCALOID 猜歌設定</h4>
-            <label class="field-label" for="vocaPool">曲庫範圍（依 VocaDB 評分排行）</label>
+            <label class="field-label" for="vocaPool">曲庫範圍（依 VocaDB 排行）</label>
             <select id="vocaPool" class="full">
-              <option value="hot" selected>🔥 熱門名曲（前 500 名，推薦）</option>
+              <option value="hot" selected>🔥 總熱門名曲（前 500 名，推薦）</option>
+              <option value="recent_hot">🆕 近一年熱門新曲（近 12 個月人氣榜）</option>
+              <option value="classic_hot">👑 殿堂經典傳說曲（收藏數前 350 名）</option>
               <option value="wide">🎶 進階曲庫（前 3000 名）</option>
               <option value="deep">🕵️ 深度挖掘（前 15000 名，冷門挑戰）</option>
             </select>
             <div class="field-hint">只抽原創曲且有 YouTube PV（最早 2004 年），答題前只聽聲音，作答後揭曉 PV。</div>
           </div>
 
+          <!-- Anime Popularity / Seasonal Pool -->
+          <div class="sub-block accent-block" id="anime-pool-block">
+            <h4>🔥 動漫題庫熱度 ／ 榜單</h4>
+            <select id="animePool" class="full" aria-label="動漫題庫熱度與榜單">
+              <option value="random" selected>🎲 全曲庫真隨機（依所選年份）</option>
+              <option value="year_popular">🔥 所選年份內熱門番（前 300 人氣，推薦）</option>
+              <option value="popular_top100">👑 全站總熱門經典（前 100 神作）</option>
+              <option value="popular_top300">🏆 全站總熱門精選（前 300 熱門）</option>
+              <option value="popular_top500">✨ 全站總熱門大池（前 500，適合長局）</option>
+              <option value="top_rated">⭐ 評分最高神作榜（前 250 高分）</option>
+              <option value="seasonal">🌸 當季 ／ 近兩季熱門新番</option>
+            </select>
+            <div class="field-hint" id="anime-pool-hint">「總熱門／高分／當季」由 AniList 即時人氣榜對應 AnimeThemes 片源，與朋友同樂最有共鳴！</div>
+          </div>
+
           <!-- Year Range -->
-          <div class="sub-block">
+          <div class="sub-block" id="solo-year-block">
             <h4>📅 所選年份範圍</h4>
             <div class="rangelabel">目前區間：<b><span id="lbl-from">2010</span> ～ <span id="lbl-to">2026</span></b></div>
             <div class="row">
@@ -377,7 +394,21 @@
             </div>
           </div>
 
-          <div class="sub-block">
+          <div class="sub-block" id="lobby-anime-pool-block">
+            <h4>🔥 動漫題庫熱度 ／ 榜單</h4>
+            <select id="lobby-anime-pool" class="full" aria-label="房間動漫題庫熱度">
+              <option value="random" selected>🎲 全曲庫真隨機（依所選年份）</option>
+              <option value="year_popular">🔥 所選年份內熱門番（前 300 人氣，推薦）</option>
+              <option value="popular_top100">👑 全站總熱門經典（前 100 神作）</option>
+              <option value="popular_top300">🏆 全站總熱門精選（前 300 熱門）</option>
+              <option value="popular_top500">✨ 全站總熱門大池（前 500，適合 50 題）</option>
+              <option value="top_rated">⭐ 評分最高神作榜（前 250 高分）</option>
+              <option value="seasonal">🌸 當季 ／ 近兩季熱門新番</option>
+            </select>
+            <div class="field-hint" id="lobby-pool-hint">選擇總熱門、高分或當季新番時，選項也會優先從同榜單熱門作中挑選且零重複！</div>
+          </div>
+
+          <div class="sub-block" id="lobby-year-block">
             <h4>📅 曲庫年份與難度</h4>
             <div class="row" style="margin-bottom:8px">
               <select id="lobby-year-from" aria-label="房間起始年份"></select>
@@ -442,7 +473,9 @@
               <div>
                 <label class="field-label" for="lobby-voca-pool">曲庫範圍</label>
                 <select id="lobby-voca-pool" class="full">
-                  <option value="hot" selected>🔥 熱門名曲（前 500）</option>
+                  <option value="hot" selected>🔥 總熱門名曲（前 500）</option>
+                  <option value="recent_hot">🆕 近一年熱門新曲</option>
+                  <option value="classic_hot">👑 殿堂經典傳說（前 350）</option>
                   <option value="wide">🎶 進階曲庫（前 3000）</option>
                   <option value="deep">🕵️ 深度挖掘（前 15000）</option>
                 </select>
@@ -500,9 +533,6 @@
               <button type="button" class="btn btn-primary" id="btn-unlock-autoplay">▶ 立即同步播放</button>
             </div>
 
-            <!-- Floating Reactions Layer (Multiplayer) -->
-            <div class="reaction-layer" id="reaction-layer" aria-hidden="true"></div>
-
             <!-- Loading / Error -->
             <div id="loading" class="status-box">
               <div class="spinner"></div>
@@ -512,63 +542,88 @@
 
             <!-- Active Question -->
             <div id="question" class="hidden">
-              <!-- VIDEO STAGE -->
-              <div class="video-stage hidden" id="video-stage">
-                <div class="video-frame" id="video-frame">
-                  <video id="video-a" class="active" playsinline preload="auto" referrerpolicy="no-referrer"></video>
-                  <video id="video-b" playsinline preload="auto" referrerpolicy="no-referrer"></video>
-                  <video id="video-c" playsinline preload="auto" referrerpolicy="no-referrer"></video>
-                  <video id="video-d" playsinline preload="auto" referrerpolicy="no-referrer"></video>
-                  <div class="video-mask" id="video-mask">
-                    <div class="spinner"></div>
-                    <div id="video-mask-msg">🎲 正在隨機抽取片段…</div>
+              <!-- MAIN VISUAL MEDIA SHELL (Reactions float directly inside here, NEVER over choices!) -->
+              <div class="stage-media-shell" id="stage-media-shell">
+                <div class="reaction-layer" id="reaction-layer" aria-hidden="true"></div>
+
+                <!-- VIDEO STAGE -->
+                <div class="video-stage hidden" id="video-stage">
+                  <div class="video-frame" id="video-frame">
+                    <video id="video-a" class="active" playsinline preload="auto" referrerpolicy="no-referrer"></video>
+                    <video id="video-b" playsinline preload="auto" referrerpolicy="no-referrer"></video>
+                    <video id="video-c" playsinline preload="auto" referrerpolicy="no-referrer"></video>
+                    <video id="video-d" playsinline preload="auto" referrerpolicy="no-referrer"></video>
+                    <div class="video-mask" id="video-mask">
+                      <div class="spinner"></div>
+                      <div id="video-mask-msg">🎲 正在隨機抽取片段…</div>
+                    </div>
+                    <div class="video-hud">
+                      <span class="vbadge" id="video-badge">🎬 隨機片段</span>
+                      <div class="video-hud-right">
+                        <span class="vbadge preload-ok hidden" id="video-preload-pill">⚡ 已預載 0/3 題</span>
+                        <button type="button" class="vbadge action hidden" id="video-unmute-pill">🔇 靜音盲猜中 · 點此開聲</button>
+                        <button type="button" class="vbadge action" id="video-fs-btn" title="切換全螢幕 (F)" aria-label="切換全螢幕">⛶ 全螢幕</button>
+                      </div>
+                    </div>
                   </div>
-                  <div class="video-hud">
-                    <span class="vbadge" id="video-badge">🎬 隨機片段</span>
-                    <div class="video-hud-right">
-                      <span class="vbadge preload-ok hidden" id="video-preload-pill">⚡ 已預載 0/3 題</span>
-                      <button type="button" class="vbadge action hidden" id="video-unmute-pill">🔇 靜音盲猜中 · 點此開聲</button>
-                      <button type="button" class="vbadge action" id="video-fs-btn" title="切換全螢幕 (F)" aria-label="切換全螢幕">⛶ 全螢幕</button>
+                </div>
+
+                <!-- VOCALOID STAGE -->
+                <div class="video-stage hidden" id="yt-stage">
+                  <div class="video-frame yt-frame loading" id="yt-frame">
+                    <div id="yt-holder"></div>
+                    <div class="video-mask yt-mask" id="yt-mask" title="播放/暫停 (Space)">
+                      <div class="spinner"></div>
+                      <div class="yt-note" aria-hidden="true">🎤</div>
+                      <div id="yt-mask-msg">正在載入 VOCALOID 曲目…</div>
+                    </div>
+                    <div class="video-hud">
+                      <span class="vbadge" id="yt-badge">🎤 VOCALOID · 只聽聲音猜曲名</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- AUDIO STUDIO COVER + PEEKING VINYL DISC + HEADING -->
+                <div class="play-area" id="play-area">
+                  <div class="cover-wrap" id="cover-wrap">
+                    <div class="vinyl-peek" aria-hidden="true"></div>
+                    <button type="button" class="cover" id="cover" aria-label="點擊顯示封面提示">
+                      <div class="eq-bars" id="cover-eq" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+                      <div class="q">?</div>
+                      <div class="cap">封面（提示）</div>
+                    </button>
+                  </div>
+                  <div class="qinfo">
+                    <div class="qinfo-head">
+                      <div class="sub" id="qtype">???</div>
+                      <h2 id="qtitle">???</h2>
                     </div>
                   </div>
                 </div>
               </div>
 
-              <!-- VOCALOID STAGE -->
-              <div class="video-stage hidden" id="yt-stage">
-                <div class="video-frame yt-frame loading" id="yt-frame">
-                  <div id="yt-holder"></div>
-                  <div class="video-mask yt-mask" id="yt-mask" title="播放/暫停 (Space)">
-                    <div class="spinner"></div>
-                    <div class="yt-note" aria-hidden="true">🎤</div>
-                    <div id="yt-mask-msg">正在載入 VOCALOID 曲目…</div>
+              <!-- BIG SPOTLIGHT HINTS BAR (Prominently visible right below media stage!) -->
+              <div class="hints-bar" id="hints-bar">
+                <div class="hint-card" id="fact-year" data-hint="year">
+                  <div class="hint-card-top">
+                    <span class="hint-label">📅 播出年份</span>
+                    <button type="button" class="tip" id="tip-year">💡 點擊提示</button>
                   </div>
-                  <div class="video-hud">
-                    <span class="vbadge" id="yt-badge">🎤 VOCALOID · 只聽聲音猜曲名</span>
-                  </div>
+                  <div class="hint-val" id="f-year">？？？</div>
                 </div>
-              </div>
-
-              <!-- AUDIO STUDIO COVER + PEEKING VINYL DISC + INFO / HINTS -->
-              <div class="play-area" id="play-area">
-                <div class="cover-wrap" id="cover-wrap">
-                  <div class="vinyl-peek" aria-hidden="true"></div>
-                  <button type="button" class="cover" id="cover" aria-label="點擊顯示封面提示">
-                    <div class="eq-bars" id="cover-eq" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
-                    <div class="q">?</div>
-                    <div class="cap">封面（提示）</div>
-                  </button>
+                <div class="hint-card" id="fact-song" data-hint="song">
+                  <div class="hint-card-top">
+                    <span class="hint-label" id="fl-song-wrap">🎵 <span id="fl-song">歌曲名稱</span></span>
+                    <button type="button" class="tip" id="tip-song">💡 點擊提示</button>
+                  </div>
+                  <div class="hint-val" id="f-song">？？？</div>
                 </div>
-                <div class="qinfo">
-                  <div class="qinfo-head">
-                    <div class="sub" id="qtype">???</div>
-                    <h2 id="qtitle">???</h2>
+                <div class="hint-card" id="fact-artist" data-hint="artist">
+                  <div class="hint-card-top">
+                    <span class="hint-label" id="fl-artist-wrap">🎤 <span id="fl-artist">演唱歌手</span></span>
+                    <button type="button" class="tip" id="tip-artist">💡 點擊提示</button>
                   </div>
-                  <div class="facts">
-                    <div class="fact" id="fact-year">年份：<span class="v" id="f-year">????</span><button type="button" class="tip" id="tip-year">點我提示</button></div>
-                    <div class="fact"><span id="fl-song">歌名</span>：<span class="v" id="f-song">????</span><button type="button" class="tip" id="tip-song">點我提示</button></div>
-                    <div class="fact"><span id="fl-artist">演唱</span>：<span class="v" id="f-artist">????</span><button type="button" class="tip" id="tip-artist">點我提示</button></div>
-                  </div>
+                  <div class="hint-val" id="f-artist">？？？</div>
                 </div>
               </div>
 

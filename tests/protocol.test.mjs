@@ -110,10 +110,25 @@ test("timingSafeStringEqual checks exact equality", () => {
   assert.equal(timingSafeStringEqual("abc", "abcd"), false);
 });
 
-test("sanitizeSettings accepts 50 rounds", () => {
-  const s = sanitizeSettings({ rounds: 50, difficulty: "hard" });
+test("sanitizeSettings accepts 50 rounds, animePool, vocaPool, and 12 reactions", () => {
+  const s = sanitizeSettings({
+    rounds: 50,
+    difficulty: "hard",
+    animePool: "seasonal",
+    vocaPool: "recent_hot",
+  });
   assert.equal(s.rounds, 50);
   assert.equal(s.difficulty, "hard");
+  assert.equal(s.animePool, "seasonal");
+  assert.equal(s.vocaPool, "recent_hot");
+
+  const s2 = sanitizeSettings({ animePool: "popular_top100", vocaPool: "classic_hot" });
+  assert.equal(s2.animePool, "popular_top100");
+  assert.equal(s2.vocaPool, "classic_hot");
+
+  const bad = sanitizeSettings({ animePool: "bogus", vocaPool: "bogus" });
+  assert.equal(bad.animePool, "random");
+  assert.equal(bad.vocaPool, "hot");
 });
 
 test("assignUniqueChoices guarantees zero repeated choices across 50 rounds x 6 choices", () => {

@@ -6,7 +6,7 @@ import { enqueueCandidates } from "./animethemes.js";
 
 const VOCADB_SONGS_API = "https://vocadb.net/api/songs";
 export const VOCA_MIN_YEAR = 2004;
-export const VOCA_POOL_WINDOW = { hot: 500, wide: 3000, deep: 15000 };
+export const VOCA_POOL_WINDOW = { hot: 500, recent_hot: 400, classic_hot: 350, wide: 3000, deep: 15000 };
 export const YT_ID_RE = /^[A-Za-z0-9_-]{11}$/;
 
 const VOCA_BATCH = 80;
@@ -15,21 +15,39 @@ const VOCA_NON_VOCAL_RE = /instrumental|off\s*-?\s*vocal|karaoke|カラオケ|�
 const vocaTotalCache = new Map();
 
 export function vocaYearRange(cfg) {
+  if (cfg.vocaPool === "recent_hot") {
+    const now = new Date();
+    const past = new Date(now.getTime() - 365 * 24 * 60 * 60 * 1000);
+    return {
+      from: past.getFullYear(),
+      to: now.getFullYear(),
+      afterDate: past.toISOString().slice(0, 10),
+      beforeDate: new Date(now.getTime() + 86400000).toISOString().slice(0, 10),
+      valid: true,
+    };
+  }
   const from = Math.max(VOCA_MIN_YEAR, cfg.from);
   const to = cfg.to;
-  return { from, to, valid: to >= from };
+  return {
+    from,
+    to,
+    afterDate: `${from}-01-01`,
+    beforeDate: `${to + 1}-01-01`,
+    valid: to >= from,
+  };
 }
 
 function buildVocaParams(cfg, extra) {
-  const { from, to } = vocaYearRange(cfg);
+  const { afterDate, beforeDate } = vocaYearRange(cfg);
+  const sort = cfg.vocaPool === "classic_hot" ? "FavoritedTimes" : "RatingScore";
   const p = new URLSearchParams({
     songTypes: "Original",
     onlyWithPvs: "true",
     pvServices: "Youtube",
-    sort: "RatingScore",
+    sort,
     lang: "Japanese",
-    afterDate: `${from}-01-01`,
-    beforeDate: `${to + 1}-01-01`,
+    afterDate,
+    beforeDate,
   });
   for (const [k, v] of Object.entries(extra || {})) p.set(k, String(v));
   return p;
@@ -93,7 +111,7 @@ export function extractVocaSong(song) {
 export async function fillPoolVocaloid(state, pinnedIds, signal, allowRecentFallback = false) {
   const range = vocaYearRange(state.cfg);
   if (!range.valid) return 0;
-  const key = `${range.from}-${range.to}`;
+  const key = `${state.cfg.vocaPool}:${range.afterDate}-${range.beforeDate}`;
   let total = vocaTotalCache.get(key);
   if (total == null) {
     const head = await fetchVocaJson(buildVocaParams(state.cfg, { maxResults: 1, getTotalCount: "true" }), signal);
@@ -119,7 +137,7 @@ export async function fillPoolVocaloid(state, pinnedIds, signal, allowRecentFall
 export async function fetchVocaDistractors(state, signal) {
   const range = vocaYearRange(state.cfg);
   if (!range.valid) return 0;
-  const key = `${range.from}-${range.to}`;
+  const key = `${state.cfg.vocaPool}:${range.afterDate}-${range.beforeDate}`;
   let total = vocaTotalCache.get(key);
   if (total == null) {
     const head = await fetchVocaJson(buildVocaParams(state.cfg, { maxResults: 1, getTotalCount: "true" }), signal);

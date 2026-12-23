@@ -14,6 +14,24 @@ import { roomClient } from "../net/room-client.js";
 import { soundFx } from "../net/sound-fx.js";
 import { soloEngine } from "../game/solo-engine.js";
 
+const FIXED_ANIME_POOLS = new Set(["popular_top100", "popular_top300", "popular_top500", "top_rated", "seasonal"]);
+
+export function syncSoloPoolYearState() {
+  const isVoca = S.uiMode === "vocaloid";
+  const aPool = el("animePool") ? el("animePool").value : "random";
+  const vPool = el("vocaPool") ? el("vocaPool").value : "hot";
+  const override = isVoca ? (vPool === "recent_hot") : FIXED_ANIME_POOLS.has(aPool);
+
+  const yearBlock = el("solo-year-block");
+  if (yearBlock) yearBlock.classList.toggle("pool-override", override);
+  const hint = el("anime-pool-hint");
+  if (hint && !isVoca) {
+    hint.textContent = override
+      ? "✨ 目前使用固定熱門／當季榜單（不受下方年份區間限制；切回「年份內熱門」或「全曲庫真隨機」可自訂年份）。"
+      : "「總熱門／高分／當季」由 AniList 即時人氣榜對應 AnimeThemes 片源，與朋友同樂最有共鳴！";
+  }
+}
+
 export function setSoloUiMode(mode) {
   S.uiMode = (mode === "video" || mode === "vocaloid") ? mode : "audio";
   const isVideo = S.uiMode === "video";
@@ -29,6 +47,7 @@ export function setSoloUiMode(mode) {
 
   el("video-settings-block").classList.toggle("hidden", !isVideo);
   el("voca-settings-block").classList.toggle("hidden", !isVoca);
+  el("anime-pool-block").classList.toggle("hidden", isVoca);
   el("op-block").classList.toggle("hidden", isVoca);
   el("startbtn").textContent = isVideo
     ? "🎬 開始看影片猜題！"
@@ -36,6 +55,7 @@ export function setSoloUiMode(mode) {
 
   document.body.dataset.mode = S.uiMode;
   document.body.classList.toggle("mode-video", isVideo);
+  syncSoloPoolYearState();
 }
 
 function syncSoloYearLabels() {
@@ -76,7 +96,12 @@ function applyUrlQueryParams() {
     setSoloUiMode(qMode === "video" || qMode === "vocaloid" ? qMode : "audio");
 
     const qVpool = sp.get("vpool");
-    if (qVpool === "hot" || qVpool === "wide" || qVpool === "deep") el("vocaPool").value = qVpool;
+    if (["hot", "recent_hot", "classic_hot", "wide", "deep"].includes(qVpool)) el("vocaPool").value = qVpool;
+
+    const qApool = sp.get("apool");
+    if (["random", "year_popular", "popular_top100", "popular_top300", "popular_top500", "top_rated", "seasonal"].includes(qApool)) {
+      el("animePool").value = qApool;
+    }
 
     const qVplay = sp.get("vplay");
     if (qVplay === "random_seek" || qVplay === "clip10") el("videoPlayMode").value = qVplay;
@@ -113,6 +138,7 @@ function applyUrlQueryParams() {
     else if (op === "0" || op === "false") el("opOnly").checked = false;
 
     syncSoloYearLabels();
+    syncSoloPoolYearState();
   } catch (_) {}
   return inviteRoomCode;
 }
@@ -207,6 +233,8 @@ export function initHomeView({ onEnterParty }) {
   el("mode-audio").onclick = () => setSoloUiMode("audio");
   el("mode-video").onclick = () => setSoloUiMode("video");
   el("mode-vocaloid").onclick = () => setSoloUiMode("vocaloid");
+  el("animePool").onchange = () => syncSoloPoolYearState();
+  el("vocaPool").onchange = () => syncSoloPoolYearState();
   el("videoPreloadCount").onchange = e => soloEngine.updatePreloadCountLive(e.target.value);
 
   el("startbtn").onclick = () => soloEngine.startGame();

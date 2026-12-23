@@ -107,6 +107,7 @@ export function initLobbyView({ onLeave }) {
   el("lobby-answer-sec").onchange = e => sendHostSettingsPatch({ answerSeconds: Number(e.target.value) });
   el("lobby-reveal-sec").onchange = e => sendHostSettingsPatch({ revealSeconds: Number(e.target.value) });
   el("lobby-hints-mode").onchange = e => sendHostSettingsPatch({ hintsMode: e.target.value });
+  el("lobby-anime-pool").onchange = e => sendHostSettingsPatch({ animePool: e.target.value });
   el("lobby-year-from").onchange = e => sendHostSettingsPatch({ from: Number(e.target.value) });
   el("lobby-year-to").onchange = e => sendHostSettingsPatch({ to: Number(e.target.value) });
   el("lobby-difficulty").onchange = e => sendHostSettingsPatch({ difficulty: e.target.value });
@@ -310,6 +311,7 @@ export function renderLobby() {
   syncSelect("lobby-answer-sec", st.answerSeconds ?? 20);
   syncSelect("lobby-reveal-sec", st.revealSeconds ?? 8);
   syncSelect("lobby-hints-mode", st.hintsMode ?? "auto");
+  syncSelect("lobby-anime-pool", st.animePool ?? "random");
   syncSelect("lobby-year-from", st.from ?? 2010);
   syncSelect("lobby-year-to", st.to ?? NOW_YEAR);
   syncSelect("lobby-difficulty", st.difficulty ?? "normal");
@@ -339,8 +341,17 @@ export function renderLobby() {
   const showAudio = st.mode === "audio" || (isMix && mixSet.has("audio"));
   const showVideo = st.mode === "video" || (isMix && mixSet.has("video"));
   const showVoca = st.mode === "vocaloid" || (isMix && mixSet.has("vocaloid"));
+  const showAnimePool = showAudio || showVideo;
+  el("lobby-anime-pool-block").classList.toggle("hidden", !showAnimePool);
   el("lobby-audio-opts").classList.toggle("hidden", !showAudio && !showVideo);
   el("lobby-audio-start").closest("div").classList.toggle("hidden", !showAudio);
   el("lobby-video-opts").classList.toggle("hidden", !showVideo);
   el("lobby-voca-opts").classList.toggle("hidden", !showVoca);
+
+  const fixedAnime = ["popular_top100", "popular_top300", "popular_top500", "top_rated", "seasonal"].includes(st.animePool);
+  const yearOverride = (showAnimePool && fixedAnime && !showVoca) || (!showAnimePool && showVoca && st.vocaPool === "recent_hot");
+  el("lobby-year-block").classList.toggle("pool-override", yearOverride);
+  el("lobby-pool-hint").textContent = fixedAnime
+    ? "✨ 目前使用固定熱門／當季榜單（動漫題不受下方年份區間限制，且干擾選項也來自同熱門榜並保持零重複！）。"
+    : "選擇總熱門、高分或當季新番時，選項也會優先從同榜單熱門作中挑選且零重複！";
 }

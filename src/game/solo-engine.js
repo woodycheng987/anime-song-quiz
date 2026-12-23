@@ -20,6 +20,11 @@ import {
   fetchAnimeDistractors,
   resetPaginationCaches,
 } from "../api/animethemes.js";
+import {
+  fillPoolPopularAnime,
+  fetchPopularAnimeDistractors,
+  resetPopularPoolCache,
+} from "../api/anilist.js";
 import { VOCA_MIN_YEAR, vocaYearRange, fillPoolVocaloid, fetchVocaDistractors } from "../api/vocadb.js";
 import { blobPool } from "../media/video-pool.js";
 import { mediaController } from "../media/media-controller.js";
@@ -32,6 +37,8 @@ import {
   showCoverImage,
   renderChoices,
   renderRevealDetails,
+  resetHintCards,
+  revealHintCard,
 } from "../ui/stage-view.js";
 
 class SoloEngine {
@@ -49,15 +56,14 @@ class SoloEngine {
     el("cover").addEventListener("click", () => {
       if (this.active) this.revealCover();
     });
-    el("tip-year").addEventListener("click", () => {
-      if (this.active) this._revealHint("tip-year", S.cur && S.cur.year, "f-year");
-    });
-    el("tip-song").addEventListener("click", () => {
-      if (this.active) this._revealHint("tip-song", S.cur && S.cur.songTitle, "f-song");
-    });
-    el("tip-artist").addEventListener("click", () => {
-      if (this.active) this._revealHint("tip-artist", S.cur && S.cur.artists, "f-artist");
-    });
+    const bindHintCard = (cardId, hintType, getVal) => {
+      el(cardId).addEventListener("click", () => {
+        if (this.active && !S.answered) this._revealHint(hintType, getVal());
+      });
+    };
+    bindHintCard("fact-year", "year", () => S.cur && S.cur.year);
+    bindHintCard("fact-song", "song", () => S.cur && S.cur.songTitle);
+    bindHintCard("fact-artist", "artist", () => S.cur && S.cur.artists);
     el("retrybtn").onclick = () => {
       if (this.active && S.cfg.mode === "video" && S.cur) {
         mediaController.loadSoloVideo(S.cur);
@@ -106,11 +112,16 @@ class SoloEngine {
     const maxRounds = (S.cfg.mode === "video" && S.cfg.ncOnly) ? 6 : 4;
     let lastErr = null;
     let shuffleFailed = false;
+    let popularFailed = false;
+    const usePopular = S.cfg.animePool && S.cfg.animePool !== "random";
 
     for (let r = 0; r < maxRounds && S.pool.length < min; r++) {
       const allowRecent = r >= 2;
       try {
-        if (!shuffleFailed) {
+        if (usePopular && !popularFailed) {
+          const added = await fillPoolPopularAnime(S, pinned, signal, allowRecent);
+          if (added === 0 && r >= 2) popularFailed = true;
+        } else if (!shuffleFailed) {
           const added = await fillPoolShuffle(S, pinned, signal, allowRecent);
           if (added === 0 && r >= 1) await fillPoolPagination(S, pinned, signal, allowRecent);
         } else {
@@ -119,7 +130,10 @@ class SoloEngine {
       } catch (err) {
         if (signal && signal.aborted) throw err;
         lastErr = err;
-        if (!shuffleFailed) {
+        if (usePopular && !popularFailed) {
+          popularFailed = true;
+          try { await fillPoolShuffle(S, pinned, signal, allowRecent); } catch (e2) { lastErr = e2; }
+        } else if (!shuffleFailed) {
           shuffleFailed = true;
           try {
             await fillPoolPagination(S, pinned, signal, allowRecent);
@@ -181,6 +195,9 @@ class SoloEngine {
       sp.set("mode", "vocaloid");
       if (el("vocaPool").value !== "hot") sp.set("vpool", el("vocaPool").value);
     }
+    if (S.uiMode !== "vocaloid" && el("animePool") && el("animePool").value !== "random") {
+      sp.set("apool", el("animePool").value);
+    }
     sp.set("from", String(f));
     sp.set("to", String(t));
     sp.set("diff", el("difficulty").value);
@@ -207,6 +224,7 @@ class SoloEngine {
     S.cfg.from = fromY;
     S.cfg.to = toY;
     S.cfg.difficulty = el("difficulty").value;
+    S.cfg.animePool = el("animePool") ? el("animePool").value : "random";
     S.cfg.opOnly = el("opOnly").checked;
     S.cfg.videoPlayMode = el("videoPlayMode").value;
     S.cfg.videoAudioMode = el("videoAudioMode").value;
@@ -248,6 +266,7 @@ class SoloEngine {
     S.usedChoiceIds.clear();
     S.usedChoiceLabels.clear();
     resetPaginationCaches();
+    resetPopularPoolCache();
     S.history = [];
     el("history-card").classList.add("hidden");
     clear(el("history-list"));
@@ -364,16 +383,7 @@ class SoloEngine {
       : (S.cfg.mode === "vocaloid" ? "🎤 聽 VOCALOID 猜曲名" : "🎵 聽歌猜動畫");
     el("qtitle").textContent = "???";
 
-    el("fact-year").classList.toggle("hidden", !q.year);
-    el("f-year").textContent = "????";
-    el("f-song").textContent = "????";
-    el("f-artist").textContent = "????";
-    ["tip-year", "tip-song", "tip-artist"].forEach(id => {
-      const t = el(id);
-      t.classList.remove("hidden", "spent");
-      t.textContent = "點我提示";
-      t.disabled = false;
-    });
+    resetHintCards({ isMultiplayer: false, canClick: true, hasYear: Boolean(q.year) });
 
     el("seek").value = 0;
     el("cur").textContent = "00:00";
@@ -414,19 +424,21 @@ class SoloEngine {
       return fresh;
     };
 
+    const topUpDistractors = S.cfg.mode === "vocaloid"
+      ? fetchVocaDistractors
+      : (S.cfg.animePool && S.cfg.animePool !== "random" ? fetchPopularAnimeDistractors : fetchAnimeDistractors);
+
     let fresh = collectFresh();
     // Proactively fetch fresh distractor names if running low
     if (fresh.length < need) {
       try {
-        if (S.cfg.mode === "vocaloid") await fetchVocaDistractors(S, signal);
-        else await fetchAnimeDistractors(S, signal);
+        await topUpDistractors(S, signal);
       } catch (_) {}
       if (gen !== S.reqGen || !this.active) return;
       fresh = collectFresh();
     } else if (fresh.length < need * 3) {
       // Background top-up for upcoming rounds
-      const topUp = S.cfg.mode === "vocaloid" ? fetchVocaDistractors : fetchAnimeDistractors;
-      topUp(S, signal).catch(() => {});
+      topUpDistractors(S, signal).catch(() => {});
     }
 
     shuffle(fresh);
@@ -541,21 +553,19 @@ class SoloEngine {
     showCoverImage(q.cover, q.animeDisplay);
   }
 
-  _revealHint(id, value, field) {
-    const tip = el(id);
-    if (tip.classList.contains("spent")) return;
-    el(field).textContent = value || "（無資料）";
-    tip.classList.add("spent");
-    tip.textContent = "（已顯示）";
-    tip.disabled = true;
+  _revealHint(hintType, value) {
+    const tipId = hintType === "year" ? "tip-year" : (hintType === "song" ? "tip-song" : "tip-artist");
+    const tip = el(tipId);
+    if (!tip || tip.classList.contains("spent")) return;
+    revealHintCard(hintType, value, "✨ 已提示");
     soundFx.click();
   }
 
   revealNextHint() {
     if (!S.cur || S.answered) return;
-    if (S.cur.year && !el("tip-year").classList.contains("spent")) el("tip-year").click();
-    else if (!el("tip-song").classList.contains("spent")) el("tip-song").click();
-    else if (!el("tip-artist").classList.contains("spent")) el("tip-artist").click();
+    if (S.cur.year && !el("tip-year").classList.contains("spent")) this._revealHint("year", S.cur.year);
+    else if (!el("tip-song").classList.contains("spent")) this._revealHint("song", S.cur.songTitle);
+    else if (!el("tip-artist").classList.contains("spent")) this._revealHint("artist", S.cur.artists);
     else if (S.cfg.mode === "audio" && !S.coverRevealed) this.revealCover();
   }
 

@@ -20,8 +20,8 @@ export function applyStageModeLayout(mode, { isMultiplayer = false, rulePreset =
   const coverWrap = el("cover-wrap");
   if (coverWrap) coverWrap.classList.toggle("hidden", isVideo || isVoca);
   el("play-area").classList.toggle("compact", isVideo || isVoca);
-  el("fl-song").textContent = isVoca ? "P主" : "歌名";
-  el("fl-artist").textContent = isVoca ? "歌手" : "演唱";
+  el("fl-song").textContent = isVoca ? "P主名稱" : "歌曲名稱";
+  el("fl-artist").textContent = isVoca ? "VOCALOID 歌手" : "演唱歌手";
 
   const actionBtn = el("chorusbtn");
   if (isVideo) {
@@ -145,6 +145,16 @@ export function renderRevealDetails(answer, mode, activeYtId = null) {
   if (answer.year) el("f-year").textContent = String(answer.year);
   el("f-song").textContent = answer.songTitle || "（無資料）";
   el("f-artist").textContent = answer.artists || "（無資料）";
+  for (const id of ["fact-year", "fact-song", "fact-artist"]) {
+    const card = el(id);
+    if (!card) continue;
+    card.classList.remove("can-click");
+    card.classList.add("revealed");
+  }
+  for (const id of ["tip-year", "tip-song", "tip-artist"]) {
+    const tip = el(id);
+    if (tip) tip.classList.add("hidden");
+  }
 
   el("r-title").textContent = answer.animeDisplay;
   const meta = el("r-meta");
@@ -265,34 +275,114 @@ export function appendChatMessage(feedEl, msg) {
   feedEl.scrollTop = feedEl.scrollHeight;
 }
 
-export function spawnFloatingReaction({ nickname, reactionId }) {
+export function resetHintCards({ isMultiplayer = false, hintsMode = "auto", canClick = false, hasYear = true } = {}) {
+  const showBar = !isMultiplayer || hintsMode !== "none";
+  el("hints-bar").classList.toggle("hidden", !showBar);
+  el("fact-year").classList.toggle("hidden", !hasYear);
+
+  const specs = [
+    ["fact-year", "f-year", "tip-year", "50% 時間自動公開"],
+    ["fact-song", "f-song", "tip-song", "揭曉時公開"],
+    ["fact-artist", "f-artist", "tip-artist", "25% 時間自動公開"],
+  ];
+
+  for (const [cardId, valId, tipId, autoText] of specs) {
+    const card = el(cardId);
+    const val = el(valId);
+    const tip = el(tipId);
+    if (!card || !val || !tip) continue;
+
+    card.classList.remove("revealed", "can-click");
+    val.textContent = "？？？";
+    tip.classList.remove("hidden", "spent", "auto-wait");
+
+    if (!isMultiplayer) {
+      card.classList.add("can-click");
+      tip.textContent = "💡 點擊提示";
+      tip.disabled = false;
+    } else if (hintsMode === "penalty") {
+      if (canClick) {
+        card.classList.add("can-click");
+        tip.textContent = "💡 提示 (-20%)";
+        tip.disabled = false;
+      } else {
+        tip.textContent = "💡 提示 (-20%)";
+        tip.disabled = true;
+      }
+    } else if (hintsMode === "auto") {
+      tip.classList.add("auto-wait");
+      tip.textContent = `⏱️ ${autoText}`;
+      tip.disabled = true;
+    } else {
+      tip.classList.add("hidden");
+    }
+  }
+}
+
+export function revealHintCard(hintType, value, badgeLabel = "✨ 已揭示") {
+  const map = {
+    year: ["fact-year", "f-year", "tip-year"],
+    song: ["fact-song", "f-song", "tip-song"],
+    artist: ["fact-artist", "f-artist", "tip-artist"],
+  };
+  const spec = map[hintType];
+  if (!spec) return;
+  const [cardId, valId, tipId] = spec;
+  const card = el(cardId);
+  const val = el(valId);
+  const tip = el(tipId);
+  if (val) val.textContent = value || "（無資料）";
+  if (card) {
+    card.classList.remove("can-click", "revealed");
+    void card.offsetWidth; // trigger pop animation cleanly
+    card.classList.add("revealed");
+  }
+  if (tip) {
+    tip.classList.remove("auto-wait", "hidden");
+    tip.classList.add("spent");
+    tip.textContent = badgeLabel;
+    tip.disabled = true;
+  }
+}
+
+export function spawnFloatingReaction({ nickname, avatarId, reactionId }) {
   const layer = el("reaction-layer");
   if (!layer) return;
   const meta = REACTION_ITEMS.find(r => r.id === reactionId);
   if (!meta) return;
+
+  // Spread across horizontal lanes directly inside the main media canvas!
+  const leftPct = 6 + Math.floor(Math.random() * 58);
+  const children = [];
+  if (avatarId) children.push(renderAvatarEl(avatarId, "sm"));
+  children.push(h("span", { class: "fr-emoji", text: meta.emoji }));
+  children.push(h("span", { text: meta.label }));
+  if (nickname) children.push(h("span", { class: "fr-name", text: nickname }));
+
   const pill = h("div", {
     class: "float-react",
-    style: { right: `${6 + Math.floor(Math.random() * 28)}px` },
-    text: `${meta.emoji} ${nickname} ${meta.label}`,
-  });
+    style: { left: `${leftPct}%` },
+  }, children);
   layer.appendChild(pill);
-  setTimeout(() => pill.remove(), 2700);
+  setTimeout(() => pill.remove(), 3200);
 }
 
 export function initReactionDock(onSend) {
   const dock = el("reaction-dock");
   clear(dock);
   dock.appendChild(h("span", {
-    style: { fontSize: "12px", color: "var(--ink-muted)", fontWeight: "700" },
-    text: "快捷反應：",
+    style: { fontSize: "12.5px", color: "var(--ink-soft)", fontWeight: "900", width: "100%", marginBottom: "2px" },
+    text: "🎉 快速反應（點擊後直接飄在主畫面上，不擋選項！）",
   }));
   for (const item of REACTION_ITEMS) {
     dock.appendChild(h("button", {
       type: "button",
       class: "react-btn",
-      text: `${item.emoji} ${item.label}`,
       onClick: () => onSend(item.id),
-    }));
+    }, [
+      h("span", { class: "rb-ico", text: item.emoji }),
+      h("span", { text: item.label }),
+    ]));
   }
 }
 

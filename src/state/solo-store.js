@@ -112,6 +112,7 @@ export const SoloState = {
     from: Math.min(2010, NOW_YEAR),
     to: NOW_YEAR,
     difficulty: "normal",
+    animePool: "random",
     opOnly: false,
     videoPlayMode: "random_seek",
     videoAudioMode: "unmuted",

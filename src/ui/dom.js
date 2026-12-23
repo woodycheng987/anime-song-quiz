@@ -152,8 +152,14 @@ export const MODE_META = {
 export const REACTION_ITEMS = [
   { id: "heard", emoji: "😱", label: "聽過！" },
   { id: "fire", emoji: "🔥", label: "神曲！" },
-  { id: "skull", emoji: "💀", label: "完蛋" },
-  { id: "party", emoji: "🎉", label: "穩了" },
+  { id: "flash", emoji: "⚡", label: "秒殺！" },
+  { id: "party", emoji: "🎉", label: "穩了！" },
+  { id: "vibe", emoji: "🎵", label: "好好聽" },
+  { id: "cry", emoji: "😭", label: "淚目了" },
+  { id: "eyes", emoji: "👀", label: "好眼熟" },
   { id: "think", emoji: "🤔", label: "蛤？" },
-  { id: "clap", emoji: "👏", label: "太強" },
+  { id: "skull", emoji: "💀", label: "完蛋" },
+  { id: "clown", emoji: "🤡", label: "猜錯了" },
+  { id: "clap", emoji: "👏", label: "太強了" },
+  { id: "hundred", emoji: "💯", label: "神作" },
 ];

@@ -23,7 +23,20 @@ export const VALID_AVATARS = new Set([
   "fox", "cat", "headphones", "mic", "clapper", "sakura",
   "bolt", "dango", "star", "ramen", "ghost", "crown",
 ]);
-export const VALID_REACTIONS = new Set(["heard", "fire", "skull", "party", "think", "clap"]);
+export const VALID_REACTIONS = new Set([
+  "heard", "fire", "skull", "party", "think", "clap",
+  "cry", "flash", "vibe", "clown", "eyes", "hundred",
+]);
+export const VALID_ANIME_POOLS = [
+  "random",
+  "year_popular",
+  "popular_top100",
+  "popular_top300",
+  "popular_top500",
+  "top_rated",
+  "seasonal",
+];
+export const VALID_VOCA_POOLS = ["hot", "recent_hot", "classic_hot", "wide", "deep"];
 
 export function getNowYear() {
   return new Date().getFullYear();
@@ -42,6 +55,7 @@ export function createDefaultSettings() {
     from: Math.min(2010, nowY),
     to: nowY,
     difficulty: "normal",
+    animePool: "random",
     opOnly: false,
     audioStartPoint: "start",
     videoPlayMode: "random_seek",
@@ -133,6 +147,9 @@ export function sanitizeSettings(patch, current = createDefaultSettings()) {
   if (Object.prototype.hasOwnProperty.call(CHOICES_BY_DIFF, p.difficulty)) {
     base.difficulty = p.difficulty;
   }
+  if (VALID_ANIME_POOLS.includes(p.animePool)) {
+    base.animePool = p.animePool;
+  }
   if (p.opOnly !== undefined) base.opOnly = Boolean(p.opOnly);
   if (p.audioStartPoint === "start" || p.audioStartPoint === "chorus") {
     base.audioStartPoint = p.audioStartPoint;
@@ -144,7 +161,7 @@ export function sanitizeSettings(patch, current = createDefaultSettings()) {
     base.videoAudioMode = p.videoAudioMode;
   }
   if (p.ncOnly !== undefined) base.ncOnly = Boolean(p.ncOnly);
-  if (p.vocaPool === "hot" || p.vocaPool === "wide" || p.vocaPool === "deep") {
+  if (VALID_VOCA_POOLS.includes(p.vocaPool)) {
     base.vocaPool = p.vocaPool;
   }
   if (p.vocaStartPoint === "start" || p.vocaStartPoint === "chorus") {

@@ -17,6 +17,8 @@ import {
   showCoverImage,
   renderChoices,
   renderRevealDetails,
+  resetHintCards,
+  revealHintCard,
   renderLeaderboard,
   appendChatMessage,
   spawnFloatingReaction,
@@ -71,14 +73,14 @@ class MultiEngine {
       input.value = "";
     };
 
-    // Penalty hint buttons in multiplayer
-    el("tip-year").addEventListener("click", () => {
+    // Clicking anywhere on the big hint card requests personal hint in penalty mode
+    el("fact-year").addEventListener("click", () => {
       if (this.active) this._requestPersonalHint("year");
     });
-    el("tip-song").addEventListener("click", () => {
+    el("fact-song").addEventListener("click", () => {
       if (this.active) this._requestPersonalHint("song");
     });
-    el("tip-artist").addEventListener("click", () => {
+    el("fact-artist").addEventListener("click", () => {
       if (this.active) this._requestPersonalHint("artist");
     });
 
@@ -202,24 +204,18 @@ class MultiEngine {
       el("mp-timer-fill").style.width = "100%";
       el("mp-timer-fill").classList.remove("urgent");
 
-      // Question info & hint controls
+      // Question info & big spotlight hint cards
       resetCoverPlaceholder(false);
       el("qtype").textContent = msg.mode === "video"
         ? "🎬 觀看 OP/ED 猜動畫"
         : (msg.mode === "vocaloid" ? "🎤 聽 VOCALOID 猜曲名" : "🎵 聽歌猜動畫");
       el("qtitle").textContent = "???";
-      el("fact-year").classList.toggle("hidden", !msg.hasYear);
-      el("f-year").textContent = "????";
-      el("f-song").textContent = "????";
-      el("f-artist").textContent = "????";
 
-      const isPenalty = msg.hintsMode === "penalty" && !this._amSpectator();
-      ["tip-year", "tip-song", "tip-artist"].forEach(id => {
-        const t = el(id);
-        t.classList.toggle("hidden", !isPenalty);
-        t.classList.remove("spent");
-        t.textContent = "提示 (-20%)";
-        t.disabled = true; // enabled once PLAYING starts
+      resetHintCards({
+        isMultiplayer: true,
+        hintsMode: msg.hintsMode,
+        canClick: false, // enabled once PLAYING starts
+        hasYear: Boolean(msg.hasYear),
       });
 
       // Buzzer UI setup
@@ -289,9 +285,17 @@ class MultiEngine {
       }
 
       if (this.currentRound.hintsMode === "penalty" && !amSpec) {
-        ["tip-year", "tip-song", "tip-artist"].forEach(id => {
-          const t = el(id);
-          if (!t.classList.contains("spent")) t.disabled = false;
+        [
+          ["fact-year", "tip-year"],
+          ["fact-song", "tip-song"],
+          ["fact-artist", "tip-artist"],
+        ].forEach(([cardId, tipId]) => {
+          const t = el(tipId);
+          const c = el(cardId);
+          if (t && !t.classList.contains("spent")) {
+            t.disabled = false;
+            if (c) c.classList.add("can-click");
+          }
         });
       }
 
@@ -551,28 +555,23 @@ class MultiEngine {
   _requestPersonalHint(hintType) {
     if (!this.active || !this.currentRound) return;
     if (this.currentRound.hintsMode !== "penalty") return;
+    const phase = roomStore.room && roomStore.room.phase;
+    if (phase !== "PLAYING" && phase !== "BUZZING") return;
     if (roomStore.mySelectedChoiceId || this._amSpectator()) return;
     roomClient.requestHint(this.currentRound.roundIndex, hintType);
   }
 
   _applyHintValue(hintType, value, sourceLabel) {
-    const map = {
-      year: ["f-year", "tip-year", "年份"],
-      song: ["f-song", "tip-song", this.currentRound && this.currentRound.mode === "vocaloid" ? "P主" : "歌名"],
-      artist: ["f-artist", "tip-artist", this.currentRound && this.currentRound.mode === "vocaloid" ? "歌手" : "演唱"],
+    const labelMap = {
+      year: "播出年份",
+      song: this.currentRound && this.currentRound.mode === "vocaloid" ? "P主名稱" : "歌曲名稱",
+      artist: this.currentRound && this.currentRound.mode === "vocaloid" ? "VOCALOID 歌手" : "演唱歌手",
     };
-    const spec = map[hintType];
-    if (!spec) return;
-    const [valId, btnId, label] = spec;
-    el(valId).textContent = value || "（無資料）";
-    const btn = el(btnId);
-    if (btn) {
-      btn.classList.add("spent");
-      btn.textContent = "已顯示";
-      btn.disabled = true;
-    }
+    const label = labelMap[hintType];
+    if (!label) return;
+    revealHintCard(hintType, value, sourceLabel === "全場自動提示" ? "✨ 自動公開" : "💡 已揭示");
     soundFx.click();
-    showToast(`💡 ${sourceLabel}：${label}「${value}」`, "info", 2400);
+    showToast(`💡 ${sourceLabel}：${label}「${value}」`, "warn", 2800);
   }
 
   _startTimer(serverEndsAt, totalMs, { silent = false } = {}) {
