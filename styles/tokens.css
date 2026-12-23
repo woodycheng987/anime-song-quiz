@@ -1,0 +1,141 @@
+/* =========================================================================
+ * tanime · Design Tokens
+ * Default: Midnight Live Stage (dark) + Optional: Warm Sakura Daylight (light)
+ * Mode-aware ambient spotlights: audio | video | vocaloid | mix
+ * ========================================================================= */
+
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Core Canvas & Surfaces */
+  --bg-deep: #0b0e18;
+  --bg-base: #111524;
+  --surface-1: rgba(23, 28, 46, 0.9);
+  --surface-2: rgba(31, 38, 62, 0.92);
+  --surface-solid: #171c2e;
+  --surface-elevated: #202740;
+  --surface-input: #14192b;
+
+  /* Borders & Lines */
+  --border: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --border-accent: rgba(255, 107, 107, 0.42);
+
+  /* Typography */
+  --ink: #f4f6fc;
+  --ink-soft: #a4aecb;
+  --ink-muted: #6c7696;
+
+  /* Mode Accent (defaults to Audio — Electric Coral) */
+  --accent: #ff6b6b;
+  --accent-strong: #ff4f5a;
+  --accent-2: #ff9f68;
+  --accent-soft: rgba(255, 107, 107, 0.16);
+  --accent-glow: rgba(255, 107, 107, 0.34);
+  --spot-1: rgba(255, 107, 107, 0.16);
+  --spot-2: rgba(124, 92, 255, 0.13);
+
+  /* Semantic Status */
+  --good: #22c55e;
+  --good-bg: rgba(34, 197, 94, 0.15);
+  --good-ink: #86efac;
+  --bad: #f43f5e;
+  --bad-bg: rgba(244, 63, 94, 0.16);
+  --bad-ink: #fda4af;
+  --warn: #f59e0b;
+  --warn-bg: rgba(245, 158, 11, 0.16);
+  --warn-ink: #fcd34d;
+
+  /* Shadows & Radii */
+  --shadow-card: 0 20px 50px rgba(4, 6, 15, 0.48);
+  --shadow-sm: 0 8px 22px rgba(4, 6, 15, 0.34);
+  --shadow-glow: 0 10px 28px var(--accent-glow);
+  --radius-xl: 24px;
+  --radius-lg: 18px;
+  --radius-md: 14px;
+  --radius-sm: 10px;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+
+  --bg-deep: #f4eae4;
+  --bg-base: #fbf6f3;
+  --surface-1: rgba(255, 255, 255, 0.94);
+  --surface-2: #fff6f2;
+  --surface-solid: #ffffff;
+  --surface-elevated: #fff2ec;
+  --surface-input: #ffffff;
+
+  --border: rgba(94, 64, 56, 0.11);
+  --border-strong: rgba(94, 64, 56, 0.2);
+  --border-accent: rgba(232, 88, 74, 0.38);
+
+  --ink: #27202b;
+  --ink-soft: #6f6270;
+  --ink-muted: #9e919e;
+
+  --accent: #ef6356;
+  --accent-strong: #dd483b;
+  --accent-2: #ff9466;
+  --accent-soft: rgba(239, 99, 86, 0.12);
+  --accent-glow: rgba(239, 99, 86, 0.28);
+  --spot-1: rgba(255, 154, 130, 0.26);
+  --spot-2: rgba(167, 139, 250, 0.14);
+
+  --good: #16a34a;
+  --good-bg: rgba(22, 163, 74, 0.12);
+  --good-ink: #15803d;
+  --bad: #e11d48;
+  --bad-bg: rgba(225, 29, 72, 0.12);
+  --bad-ink: #be123c;
+  --warn: #d97706;
+  --warn-bg: rgba(217, 119, 6, 0.13);
+  --warn-ink: #b45309;
+
+  --shadow-card: 0 16px 38px rgba(120, 72, 60, 0.12);
+  --shadow-sm: 0 6px 16px rgba(120, 72, 60, 0.1);
+  --shadow-glow: 0 10px 26px var(--accent-glow);
+}
+
+/* ---- Mode Accent Overrides ---- */
+body[data-mode="video"] {
+  --accent: #f59e0b;
+  --accent-strong: #d97706;
+  --accent-2: #fb7185;
+  --accent-soft: rgba(245, 158, 11, 0.16);
+  --accent-glow: rgba(245, 158, 11, 0.32);
+  --border-accent: rgba(245, 158, 11, 0.44);
+  --spot-1: rgba(245, 158, 11, 0.16);
+  --spot-2: rgba(244, 63, 94, 0.12);
+}
+
+body[data-mode="vocaloid"] {
+  --accent: #2dd4bf;
+  --accent-strong: #14b8a6;
+  --accent-2: #818cf8;
+  --accent-soft: rgba(45, 212, 191, 0.16);
+  --accent-glow: rgba(45, 212, 191, 0.32);
+  --border-accent: rgba(45, 212, 191, 0.44);
+  --spot-1: rgba(45, 212, 191, 0.17);
+  --spot-2: rgba(129, 140, 248, 0.16);
+}
+
+[data-theme="light"] body[data-mode="vocaloid"],
+[data-theme="light"] [data-mode="vocaloid"] {
+  --accent: #0d9488;
+  --accent-strong: #0f766e;
+  --accent-2: #6366f1;
+}
+
+body[data-mode="mix"] {
+  --accent: #f472b6;
+  --accent-strong: #ec4899;
+  --accent-2: #fb923c;
+  --accent-soft: rgba(244, 114, 182, 0.17);
+  --accent-glow: rgba(244, 114, 182, 0.34);
+  --border-accent: rgba(244, 114, 182, 0.45);
+  --spot-1: rgba(244, 114, 182, 0.18);
+  --spot-2: rgba(251, 146, 60, 0.15);
+}

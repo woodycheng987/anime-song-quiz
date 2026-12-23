@@ -1,0 +1,505 @@
+/* =========================================================================
+ * tanime · Multiplayer Lobby, Live Leaderboard, Chat & Post-Game Podium
+ * ========================================================================= */
+
+/* ---- Lobby Header ---- */
+.lobby-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px 18px;
+  border-radius: 20px;
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
+  margin-bottom: 18px;
+}
+
+.room-code-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 14px;
+  border-radius: 13px;
+  background: var(--surface-input);
+  border: 1.5px dashed var(--border-accent);
+  cursor: pointer;
+}
+
+.room-code-badge .rc-val {
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: 3px;
+  color: var(--accent);
+}
+
+.lobby-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+  gap: 18px;
+  align-items: start;
+}
+
+@media (max-width: 960px) {
+  .lobby-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---- Player Roster ---- */
+.roster-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.player-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: 15px;
+  background: var(--surface-2);
+  border: 1.5px solid var(--border);
+  transition: border-color 0.15s ease, opacity 0.15s ease;
+}
+
+.player-card.is-me {
+  border-color: var(--border-accent);
+}
+
+.player-card.is-ready {
+  border-color: rgba(34, 197, 94, 0.5);
+  background: linear-gradient(145deg, var(--good-bg) 0%, var(--surface-2) 70%);
+}
+
+.player-card.disconnected {
+  opacity: 0.52;
+}
+
+.player-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.player-name {
+  font-size: 14px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.player-sub {
+  font-size: 11.5px;
+  color: var(--ink-soft);
+  margin-top: 2px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.player-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.mini-icon-btn {
+  border: 1px solid var(--border-strong);
+  background: var(--surface-input);
+  color: var(--ink-soft);
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.mini-icon-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.mini-icon-btn.danger:hover {
+  border-color: var(--bad);
+  color: var(--bad-ink);
+}
+
+/* ---- Lobby Rules Panel ---- */
+.rules-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.mix-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin-top: 6px;
+}
+
+.lobby-actionbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+/* ---- Live Match Sidebar (Leaderboard + Chat) ---- */
+.mp-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.leaderboard-card {
+  padding: 16px;
+}
+
+.leaderboard-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.lb-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 11px;
+  border-radius: 13px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  transition: transform 0.25s ease, border-color 0.2s ease;
+}
+
+.lb-row.is-me {
+  border-color: var(--border-accent);
+  background: linear-gradient(135deg, var(--accent-soft) 0%, var(--surface-2) 95%);
+}
+
+.lb-row.rank-1 {
+  border-color: rgba(245, 158, 11, 0.52);
+}
+
+.lb-row.disconnected {
+  opacity: 0.48;
+}
+
+.lb-rank {
+  width: 24px;
+  text-align: center;
+  font-size: 13.5px;
+  font-weight: 900;
+  color: var(--ink-soft);
+  flex-shrink: 0;
+}
+
+.lb-row.rank-1 .lb-rank { color: #fbbf24; }
+.lb-row.rank-2 .lb-rank { color: #cbd5e1; }
+.lb-row.rank-3 .lb-rank { color: #fb923c; }
+
+.lb-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.lb-name {
+  font-size: 13.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lb-sub {
+  font-size: 11px;
+  color: var(--ink-soft);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lb-score-col {
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.lb-score {
+  font-size: 16px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  line-height: 1.1;
+}
+
+.lb-delta {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--good-ink);
+}
+
+.lb-delta.neg {
+  color: var(--bad-ink);
+}
+
+.lb-state {
+  font-size: 15px;
+  width: 22px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+/* ---- Chat Box (Shared by Lobby & Match) ---- */
+.chat-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.chat-feed {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  height: 195px;
+  overflow-y: auto;
+  padding: 10px 11px;
+  border-radius: 13px;
+  background: var(--surface-input);
+  border: 1px solid var(--border);
+  font-size: 12.5px;
+}
+
+.chat-msg {
+  line-height: 1.45;
+  word-break: break-word;
+}
+
+.chat-msg .cm-author {
+  font-weight: 800;
+  color: var(--accent);
+  margin-right: 6px;
+}
+
+.chat-msg.system {
+  color: var(--ink-muted);
+  font-style: italic;
+  font-size: 12px;
+}
+
+.chat-form {
+  display: flex;
+  gap: 8px;
+}
+
+.chat-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 11px;
+  font-size: 13px;
+}
+
+/* ---- Post-Game Podium View ---- */
+.podium-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-width: 1140px;
+  margin: 0 auto;
+}
+
+.podium-hero {
+  text-align: center;
+  position: relative;
+  overflow: hidden;
+  padding: 30px 20px 26px;
+}
+
+.podium-hero h1 {
+  margin: 0;
+  font-size: clamp(24px, 2.8vw, 34px);
+  font-weight: 900;
+}
+
+.podium-hero p {
+  margin: 6px 0 0;
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+
+.podium-stage {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: clamp(10px, 2vw, 24px);
+  margin-top: 28px;
+  padding: 0 10px;
+}
+
+.podium-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(200px, 30%);
+  animation: podiumRise 0.55s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.podium-slot.place-2 { animation-delay: 0.1s; }
+.podium-slot.place-1 { animation-delay: 0.22s; }
+.podium-slot.place-3 { animation-delay: 0.04s; }
+
+@keyframes podiumRise {
+  from { opacity: 0; transform: translateY(28px); }
+  to { opacity: 1; transform: none; }
+}
+
+.podium-crown {
+  font-size: 28px;
+  margin-bottom: 4px;
+}
+
+.podium-pname {
+  font-weight: 900;
+  font-size: 15px;
+  margin-top: 8px;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.podium-pscore {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--accent);
+  margin-top: 2px;
+}
+
+.podium-pedestal {
+  width: 100%;
+  margin-top: 10px;
+  border-radius: 16px 16px 6px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-weight: 900;
+  font-size: 26px;
+  color: #fff;
+  box-shadow: var(--shadow-sm);
+}
+
+.podium-slot.place-1 .podium-pedestal {
+  height: 126px;
+  background: linear-gradient(180deg, #f59e0b 0%, #b45309 100%);
+}
+
+.podium-slot.place-2 .podium-pedestal {
+  height: 92px;
+  background: linear-gradient(180deg, #94a3b8 0%, #475569 100%);
+}
+
+.podium-slot.place-3 .podium-pedestal {
+  height: 70px;
+  background: linear-gradient(180deg, #ea580c 0%, #9a3412 100%);
+}
+
+.podium-pedestal span {
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 0.9;
+  margin-top: 2px;
+}
+
+/* ---- Fun Awards Grid ---- */
+.awards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.award-card {
+  padding: 15px 16px;
+  border-radius: 18px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.award-ico {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: var(--accent-soft);
+  display: grid;
+  place-items: center;
+  font-size: 22px;
+  flex-shrink: 0;
+}
+
+.award-title {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--accent);
+}
+
+.award-winner {
+  font-size: 15px;
+  font-weight: 900;
+  margin-top: 1px;
+}
+
+.award-detail {
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+/* ---- Playlist Recap ---- */
+.recap-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 420px;
+  overflow-y: auto;
+}
+
+.recap-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 14px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+
+.recap-num {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 900;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}

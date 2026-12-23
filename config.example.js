@@ -7,5 +7,8 @@ window.APP_CONFIG = {
   apiBase: "",
   // Optional Cloudflare Worker or local media proxy prefix
   // e.g. "https://anime-song-quiz-proxy.<your-subdomain>.workers.dev/?u=" or "/media?u="
-  mediaProxyUrl: ""
+  mediaProxyUrl: "",
+  // Optional Multiplayer Room Worker base URL (auto-derived from mediaProxyUrl when omitted)
+  // e.g. "https://anime-song-quiz-proxy.<your-subdomain>.workers.dev" or "http://localhost:8787"
+  multiplayerUrl: ""
 };

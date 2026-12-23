@@ -5,6 +5,7 @@ config.js
 
 # Build / CI staging
 _site/
+.wrangler/
 
 # Python / OS artifacts
 __pycache__/

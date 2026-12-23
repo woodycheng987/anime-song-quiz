@@ -1,9 +1,23 @@
 name = "anime-song-quiz-proxy"
 main = "src/index.js"
-compatibility_date = "2026-11-01"
+compatibility_date = "2026-12-23"
+
+[observability]
+enabled = true
+
+[observability.traces]
+enabled = true
 
 [cache]
 enabled = true
+
+[[durable_objects.bindings]]
+name = "QUIZ_ROOMS"
+class_name = "QuizRoomDO"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["QuizRoomDO"]
 
 [vars]
 ALLOWED_ORIGINS = "https://woodycheng987.github.io"

@@ -1,0 +1,368 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import { QuizRoomCore } from "../worker/src/room-core.js";
+import { HOST_DISCONNECT_GRACE_MS, BUZZ_LOCK_MS } from "../worker/src/protocol.js";
+
+function createMockHarness(deckFactory) {
+  let fakeNow = 1_700_000_000_000;
+  let alarmAt = null;
+  const kv = new Map();
+  const tokens = new Map();
+  const sockets = new Set();
+
+  const ctx = {
+    storage: {
+      sql: {
+        exec(sql, ...params) {
+          const s = sql.trim();
+          if (s.startsWith("CREATE TABLE")) return { toArray: () => [] };
+          if (s.startsWith("SELECT value FROM room_kv")) {
+            const v = kv.get(params[0]);
+            return { toArray: () => (v !== undefined ? [{ value: v }] : []) };
+          }
+          if (s.startsWith("INSERT OR REPLACE INTO room_kv")) {
+            kv.set(params[0], params[1]);
+            return { toArray: () => [] };
+          }
+          if (s.startsWith("DELETE FROM room_kv")) {
+            kv.clear();
+            return { toArray: () => [] };
+          }
+          if (s.startsWith("INSERT OR REPLACE INTO media_tokens")) {
+            tokens.set(params[0], { url: params[1], expires_at: params[2] });
+            return { toArray: () => [] };
+          }
+          if (s.startsWith("SELECT url, expires_at FROM media_tokens")) {
+            const row = tokens.get(params[0]);
+            return { toArray: () => (row ? [row] : []) };
+          }
+          if (s.startsWith("DELETE FROM media_tokens")) {
+            tokens.clear();
+            return { toArray: () => [] };
+          }
+          return { toArray: () => [] };
+        },
+      },
+      setAlarm(ts) {
+        alarmAt = ts;
+      },
+    },
+    acceptWebSocket(ws, tags = []) {
+      ws._tags = tags;
+      sockets.add(ws);
+    },
+    getWebSockets(tag) {
+      return [...sockets].filter(ws => !ws._closed && (!tag || (ws._tags || []).includes(tag)));
+    },
+  };
+
+  function createPair() {
+    const inbox = [];
+    let attachment = null;
+    const server = {
+      _closed: false,
+      _tags: [],
+      send(raw) {
+        if (!this._closed) inbox.push(JSON.parse(raw));
+      },
+      close(code, reason) {
+        this._closed = true;
+        sockets.delete(this);
+        this._closeInfo = { code, reason };
+      },
+      serializeAttachment(data) {
+        attachment = JSON.parse(JSON.stringify(data));
+      },
+      deserializeAttachment() {
+        return attachment ? JSON.parse(JSON.stringify(attachment)) : null;
+      },
+      _inbox: inbox,
+    };
+    const client = { server, inbox };
+    return { 0: client, 1: server };
+  }
+
+  const core = new QuizRoomCore(ctx, {}, {
+    now: () => fakeNow,
+    fetchDeck: deckFactory,
+    createWebSocketPair: createPair,
+  });
+  core.initSchema();
+
+  async function join(name, extraQuery = "") {
+    const req = new Request(`https://example.test/ws/room/TEST01?name=${encodeURIComponent(name)}&avatar=fox${extraQuery}`, {
+      headers: { Upgrade: "websocket" },
+    });
+    // Node's global Response does not accept status 101; inspect directly via pair capture
+    let capturedServer = null;
+    const origCreate = core.createWebSocketPair;
+    core.createWebSocketPair = () => {
+      const p = origCreate();
+      capturedServer = p[1];
+      return p;
+    };
+    try {
+      await core.handleWebSocketUpgrade(req);
+    } catch (err) {
+      // Expected in Node because `new Response(null, { status: 101 })` throws RangeError in undici
+      if (!(err instanceof RangeError)) throw err;
+    } finally {
+      core.createWebSocketPair = origCreate;
+    }
+    const welcome = capturedServer._inbox.find(m => m.type === "welcome");
+    return {
+      ws: capturedServer,
+      inbox: capturedServer._inbox,
+      playerId: welcome.playerId,
+      reconnectToken: welcome.reconnectToken,
+      send: (obj) => core.onMessage(capturedServer, JSON.stringify(obj)),
+      clearInbox: () => { capturedServer._inbox.length = 0; },
+      disconnect: () => {
+        capturedServer._closed = true;
+        sockets.delete(capturedServer);
+        core.onClose(capturedServer);
+      },
+    };
+  }
+
+  return {
+    core,
+    join,
+    advanceTime: async (ms) => {
+      fakeNow += ms;
+      if (alarmAt != null && fakeNow >= alarmAt) {
+        alarmAt = null;
+        await core.onAlarm();
+      }
+    },
+    getAlarmAt: () => alarmAt,
+    getNow: () => fakeNow,
+  };
+}
+
+function sampleDeck() {
+  return {
+    deck: [
+      {
+        id: "th1",
+        mode: "audio",
+        correctId: "100",
+        animeDisplay: "進撃の巨人",
+        animeRomaji: "Shingeki no Kyojin",
+        year: 2013,
+        type: "OP 1",
+        songTitle: "紅蓮の弓矢",
+        artists: "Linked Horizon",
+        cover: "https://example.test/c1.jpg",
+        mediaUrl: "https://a.animethemes.moe/Shingeki-OP1.ogg",
+        mediaToken: "tok_audio_1",
+        videoNc: false,
+        startRatio: 0.35,
+        choices: [
+          { id: "100", label: "進撃の巨人" },
+          { id: "101", label: "鬼滅の刃" },
+          { id: "102", label: "呪術廻戦" },
+        ],
+      },
+      {
+        id: "vdb2",
+        mode: "vocaloid",
+        correctId: "vdb2",
+        animeDisplay: "千本桜",
+        animeRomaji: "Senbonzakura",
+        year: 2011,
+        type: "VOCALOID",
+        songTitle: "黒うさP",
+        artists: "初音ミク",
+        cover: null,
+        ytIds: ["aaaaaaaaaaa", "bbbbbbbbbbb"],
+        ytIdx: 0,
+        vocadbUrl: "https://vocadb.net/S/2",
+        mediaUrl: null,
+        mediaToken: null,
+        videoNc: false,
+        startRatio: 0,
+        choices: [
+          { id: "vdb2", label: "千本桜" },
+          { id: "vdb3", label: "メルト" },
+          { id: "vdb4", label: "ワールドイズマイン" },
+        ],
+      },
+    ],
+    vocaSpares: [
+      {
+        id: "vdb99",
+        mode: "vocaloid",
+        correctId: "vdb99",
+        animeDisplay: "メルト",
+        animeRomaji: "Melt",
+        year: 2007,
+        type: "VOCALOID",
+        songTitle: "ryo",
+        artists: "初音ミク",
+        cover: null,
+        ytIds: ["ccccccccccc"],
+        ytIdx: 0,
+        vocadbUrl: "https://vocadb.net/S/99",
+        choices: [
+          { id: "vdb99", label: "メルト" },
+          { id: "vdb3", label: "千本桜" },
+        ],
+      },
+    ],
+  };
+}
+
+test("Speed Race full match lifecycle, anti-cheat payload, hints, podium, and rematch", async () => {
+  const h = createMockHarness(async () => sampleDeck());
+  h.core.initRoom("TEST01", { mode: "mix", rounds: 2, answerSeconds: 20, revealSeconds: 5, hintsMode: "auto" });
+
+  const alice = await h.join("Alice");
+  const bob = await h.join("Bob");
+
+  assert.equal(h.core.state.hostId, alice.playerId);
+
+  // Non-host cannot modify settings
+  await bob.send({ type: "update_settings", settings: { rounds: 30 } });
+  assert.equal(h.core.state.settings.rounds, 10); // initRoom clamped 2 -> default 10, bob ignored
+
+  // Host starts match
+  alice.clearInbox();
+  bob.clearInbox();
+  await alice.send({ type: "start_match" });
+
+  assert.equal(h.core.state.phase, "PREPARING");
+  const prep = alice.inbox.find(m => m.type === "round_prepare");
+  assert.ok(prep);
+  // Anti-cheat: correct answer and raw AnimeThemes URL must NOT leak!
+  assert.equal(prep.correctId, undefined);
+  assert.equal(prep.animeDisplay, undefined);
+  assert.equal(prep.mediaUrl, undefined);
+  assert.equal(prep.mediaToken, "tok_audio_1");
+  assert.equal(h.core.resolveMediaToken("tok_audio_1"), "https://a.animethemes.moe/Shingeki-OP1.ogg");
+
+  // Ready Barrier: stays PREPARING until both Alice and Bob report ready
+  await alice.send({ type: "client_ready", roundIndex: 0 });
+  assert.equal(h.core.state.phase, "PREPARING");
+  await bob.send({ type: "client_ready", roundIndex: 0 });
+  assert.equal(h.core.state.phase, "PLAYING");
+
+  // Advance 10s -> auto hint #1 fires
+  alice.clearInbox();
+  await h.advanceTime(10000);
+  const autoHint = alice.inbox.find(m => m.type === "auto_hint");
+  assert.ok(autoHint);
+  assert.equal(autoHint.hintType, "year");
+  assert.equal(autoHint.value, "2013");
+
+  // Alice answers right, Bob answers wrong -> immediate reveal
+  await alice.send({ type: "submit_answer", roundIndex: 0, choiceId: "100" });
+  assert.equal(h.core.state.phase, "PLAYING");
+  await bob.send({ type: "submit_answer", roundIndex: 0, choiceId: "101" });
+  assert.equal(h.core.state.phase, "REVEAL");
+
+  const rev = alice.inbox.find(m => m.type === "round_reveal");
+  assert.equal(rev.correctId, "100");
+  assert.equal(rev.roundResults[alice.playerId].correct, true);
+  assert.ok(rev.roundResults[alice.playerId].delta > 100);
+  assert.equal(rev.roundResults[bob.playerId].correct, false);
+  assert.deepEqual(rev.voteMap["100"], [alice.playerId]);
+  assert.deepEqual(rev.voteMap["101"], [bob.playerId]);
+
+  // Auto-advance after reveal timer to Round 2 (VOCALOID)
+  await h.advanceTime(6000);
+  assert.equal(h.core.state.phase, "PREPARING");
+  assert.equal(h.core.state.roundIndex, 1);
+
+  await alice.send({ type: "client_ready", roundIndex: 1 });
+  await bob.send({ type: "client_ready", roundIndex: 1 });
+  assert.equal(h.core.state.phase, "PLAYING");
+
+  // VOCALOID error voting: majority reports ytIdx=0 broken -> switches to fallback ytIdx=1
+  alice.clearInbox();
+  await alice.send({ type: "yt_error", roundIndex: 1, ytIdx: 0, code: 150 });
+  const sw = alice.inbox.find(m => m.type === "yt_switch_fallback");
+  assert.ok(sw);
+  assert.equal(sw.ytIdx, 1);
+
+  // Both answer Round 2 -> REVEAL -> PODIUM
+  await alice.send({ type: "submit_answer", roundIndex: 1, choiceId: "vdb2" });
+  await bob.send({ type: "submit_answer", roundIndex: 1, choiceId: "vdb2" });
+  assert.equal(h.core.state.phase, "REVEAL");
+
+  await h.advanceTime(6000);
+  assert.equal(h.core.state.phase, "PODIUM");
+  const finished = alice.inbox.find(m => m.type === "match_finished");
+  assert.ok(finished);
+  assert.equal(finished.standings[0].id, alice.playerId);
+  assert.equal(finished.playlist.length, 2);
+  assert.ok(finished.awards.length > 0);
+
+  // Rematch returns cleanly to LOBBY keeping both players
+  await alice.send({ type: "return_to_lobby" });
+  assert.equal(h.core.state.phase, "LOBBY");
+  assert.equal(h.core.state.players.length, 2);
+});
+
+test("First Buzzer rule: wrong buzz locks out & deducts -50, second player steals", async () => {
+  const h = createMockHarness(async () => ({ deck: [sampleDeck().deck[0]], vocaSpares: [] }));
+  h.core.initRoom("TEST02", { rulePreset: "buzzer", answerSeconds: 20, revealSeconds: 5 });
+
+  const alice = await h.join("Alice");
+  const bob = await h.join("Bob");
+  await alice.send({ type: "start_match" });
+  await alice.send({ type: "client_ready", roundIndex: 0 });
+  await bob.send({ type: "client_ready", roundIndex: 0 });
+  assert.equal(h.core.state.phase, "PLAYING");
+
+  // Alice buzzes
+  await alice.send({ type: "buzz", roundIndex: 0 });
+  assert.equal(h.core.state.phase, "BUZZING");
+
+  // Bob cannot submit while Alice holds buzzer
+  await bob.send({ type: "submit_answer", roundIndex: 0, choiceId: "100" });
+  assert.equal(h.core.state.phase, "BUZZING");
+
+  // Alice answers wrong -> locked out, returns to PLAYING
+  await alice.send({ type: "submit_answer", roundIndex: 0, choiceId: "101" });
+  assert.equal(h.core.state.phase, "PLAYING");
+  assert.equal(h.core.state.players.find(p => p.id === alice.playerId).score, 0); // floored at 0
+
+  // Alice cannot buzz again this round
+  await alice.send({ type: "buzz", roundIndex: 0 });
+  assert.equal(h.core.state.phase, "PLAYING");
+
+  // Bob buzzes and steals!
+  await bob.send({ type: "buzz", roundIndex: 0 });
+  assert.equal(h.core.state.phase, "BUZZING");
+  await bob.send({ type: "submit_answer", roundIndex: 0, choiceId: "100" });
+  assert.equal(h.core.state.phase, "REVEAL");
+  assert.equal(h.core.state.players.find(p => p.id === bob.playerId).score, 200);
+});
+
+test("Host disconnect grace period transfers host & mid-match reconnect restores session", async () => {
+  const h = createMockHarness(async () => ({ deck: [sampleDeck().deck[0]], vocaSpares: [] }));
+  h.core.initRoom("TEST03", { rulePreset: "speed", answerSeconds: 30 });
+
+  const alice = await h.join("Alice");
+  const bob = await h.join("Bob");
+  await alice.send({ type: "start_match" });
+  await alice.send({ type: "client_ready", roundIndex: 0 });
+  await bob.send({ type: "client_ready", roundIndex: 0 });
+  assert.equal(h.core.state.phase, "PLAYING");
+
+  // Alice disconnects
+  alice.disconnect();
+  assert.equal(h.core.state.hostId, alice.playerId);
+
+  // After grace period -> Bob becomes host
+  await h.advanceTime(HOST_DISCONNECT_GRACE_MS + 100);
+  assert.equal(h.core.state.hostId, bob.playerId);
+
+  // Alice reconnects with saved pid & reconnectToken -> gets mid-game sync!
+  const aliceRe = await h.join("Alice", `&pid=${alice.playerId}&token=${alice.reconnectToken}`);
+  assert.equal(aliceRe.playerId, alice.playerId);
+  assert.ok(aliceRe.inbox.some(m => m.type === "round_prepare"));
+  assert.ok(aliceRe.inbox.some(m => m.type === "round_start"));
+});

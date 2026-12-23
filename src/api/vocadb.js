@@ -1,0 +1,117 @@
+/* =========================================================================
+ * VocaDB API Client for VOCALOID Quiz Mode
+ * ========================================================================= */
+
+import { enqueueCandidates } from "./animethemes.js";
+
+const VOCADB_SONGS_API = "https://vocadb.net/api/songs";
+export const VOCA_MIN_YEAR = 2004;
+export const VOCA_POOL_WINDOW = { hot: 500, wide: 3000, deep: 15000 };
+export const YT_ID_RE = /^[A-Za-z0-9_-]{11}$/;
+
+const VOCA_BATCH = 50;
+const VOCA_PER_FILL = 12;
+const VOCA_NON_VOCAL_RE = /instrumental|off\s*-?\s*vocal|karaoke|カラオケ|オフボーカル|インスト/i;
+const vocaTotalCache = new Map();
+
+export function vocaYearRange(cfg) {
+  const from = Math.max(VOCA_MIN_YEAR, cfg.from);
+  const to = cfg.to;
+  return { from, to, valid: to >= from };
+}
+
+function buildVocaParams(cfg, extra) {
+  const { from, to } = vocaYearRange(cfg);
+  const p = new URLSearchParams({
+    songTypes: "Original",
+    onlyWithPvs: "true",
+    pvServices: "Youtube",
+    sort: "RatingScore",
+    lang: "Japanese",
+    afterDate: `${from}-01-01`,
+    beforeDate: `${to + 1}-01-01`,
+  });
+  for (const [k, v] of Object.entries(extra || {})) p.set(k, String(v));
+  return p;
+}
+
+async function fetchVocaJson(params, signal) {
+  const res = await fetch(`${VOCADB_SONGS_API}?${params.toString()}`, {
+    signal,
+    headers: { Accept: "application/json" },
+  });
+  if (!res.ok) throw new Error("VocaDB HTTP " + res.status);
+  return res.json();
+}
+
+export function pickVocaYoutubeIds(song) {
+  const rank = { Original: 0, Reprint: 1, Other: 2 };
+  const ids = (Array.isArray(song && song.pvs) ? song.pvs : [])
+    .filter(pv => pv && pv.service === "Youtube" && !pv.disabled && typeof pv.pvId === "string" && YT_ID_RE.test(pv.pvId)
+      && !VOCA_NON_VOCAL_RE.test(String(pv.name || "")))
+    .sort((a, b) => (rank[a.pvType] ?? 3) - (rank[b.pvType] ?? 3))
+    .map(pv => pv.pvId);
+  return ids.filter((id, i) => ids.indexOf(id) === i).slice(0, 3);
+}
+
+function vocaArtistNames(song, category) {
+  const names = [];
+  for (const a of (Array.isArray(song && song.artists) ? song.artists : [])) {
+    if (!a || !String(a.categories || "").split(/,\s*/).includes(category)) continue;
+    const n = String(a.name || (a.artist && a.artist.name) || "").trim();
+    if (n && !names.includes(n)) names.push(n);
+  }
+  return names;
+}
+
+export function extractVocaSong(song) {
+  if (!song || song.id == null || typeof song.name !== "string" || !song.name.trim()) return null;
+  const ytIds = pickVocaYoutubeIds(song);
+  if (!ytIds.length) return null;
+  const name = song.name.trim();
+  const defName = typeof song.defaultName === "string" ? song.defaultName.trim() : "";
+  const [pPart, vPart] = String(song.artistString || "").split(/\s+feat\.\s+/i);
+  const producers = vocaArtistNames(song, "Producer");
+  const vocalists = vocaArtistNames(song, "Vocalist");
+  const year = parseInt(String(song.publishDate || "").slice(0, 4), 10);
+  return {
+    id: "vdb" + song.id,
+    source: "vocadb",
+    mode: "vocaloid",
+    animeId: "vdb" + song.id,
+    animeDisplay: name,
+    animeRomaji: defName && defName !== name ? defName : null,
+    year: Number.isFinite(year) ? year : null,
+    type: "VOCALOID",
+    songTitle: producers.slice(0, 3).join(" × ") || (pPart || "").trim() || "（無資料）",
+    artists: vocalists.slice(0, 3).join(" × ") || (vPart || "").trim() || "（無資料）",
+    ytIds,
+    vocadbUrl: `https://vocadb.net/S/${encodeURIComponent(song.id)}`,
+  };
+}
+
+export async function fillPoolVocaloid(state, pinnedIds, signal, allowRecentFallback = false) {
+  const range = vocaYearRange(state.cfg);
+  if (!range.valid) return 0;
+  const key = `${range.from}-${range.to}`;
+  let total = vocaTotalCache.get(key);
+  if (total == null) {
+    const head = await fetchVocaJson(buildVocaParams(state.cfg, { maxResults: 1, getTotalCount: "true" }), signal);
+    total = Math.max(0, Number(head && head.totalCount) || 0);
+    vocaTotalCache.set(key, total);
+  }
+  if (total === 0) return 0;
+
+  const windowSize = Math.min(total, VOCA_POOL_WINDOW[state.cfg.vocaPool] || VOCA_POOL_WINDOW.hot);
+  const start = Math.floor(Math.random() * Math.max(1, windowSize - VOCA_BATCH + 1));
+  const data = await fetchVocaJson(buildVocaParams(state.cfg, { start, maxResults: VOCA_BATCH, fields: "PVs,Artists" }), signal);
+
+  const candidates = [];
+  for (const song of (Array.isArray(data && data.items) ? data.items : [])) {
+    const item = extractVocaSong(song);
+    if (!item) continue;
+    state.nameMap.set(item.animeId, item.animeDisplay);
+    candidates.push(item);
+  }
+  return enqueueCandidates(state, candidates, pinnedIds, allowRecentFallback, VOCA_PER_FILL);
+}

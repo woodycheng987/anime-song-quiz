@@ -1,4042 +1,737 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="zh-Hant" data-theme="dark">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="referrer" content="no-referrer">
-<title>猜動漫歌 ♪</title>
-<style>
-  :root{
-    --peach-1:#FFE9DC;
-    --peach-2:#FFD7C0;
-    --card:#FFFFFF;
-    --card-soft:#FFF6F1;
-    --coral:#F2776B;
-    --coral-deep:#E8584A;
-    --coral-soft:#FBC9C0;
-    --coral-ghost:#FDE5E0;
-    --ink:#4A3C36;
-    --ink-soft:#8C766C;
-    --muted:#C7AEA4;
-    --good:#3FB984;
-    --bad:#E8584A;
-    --ring:0 12px 30px rgba(226,108,94,.18);
-    --ring-sm:0 6px 16px rgba(226,108,94,.14);
-  }
-  *{box-sizing:border-box}
-  html,body{margin:0;padding:0}
-  body{
-    font-family:"Segoe UI Rounded","Hiragino Maru Gothic ProN","Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
-    color:var(--ink);
-    min-height:100vh;
-    background:
-      radial-gradient(1200px 600px at 12% -10%, #FFF3EA 0%, transparent 60%),
-      linear-gradient(160deg,var(--peach-1) 0%,var(--peach-2) 100%);
-    -webkit-font-smoothing:antialiased;
-  }
-  .wrap{
-    width:100%;
-    max-width:min(1440px, 95vw);
-    margin:0 auto;
-    padding:clamp(14px, 1.6vw, 22px) clamp(14px, 2vw, 28px) 48px;
-    transition:max-width .2s ease;
-  }
-  body.mode-video .wrap{
-    max-width:min(1800px, 96vw);
-  }
-
-  header.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
-  .logo{display:flex;align-items:center;gap:10px;background:#fff;padding:8px 16px;border-radius:14px;box-shadow:var(--ring-sm);font-weight:800;color:var(--coral);letter-spacing:.3px}
-  .logo .dot{width:22px;height:22px;border-radius:8px;background:var(--coral);display:grid;place-items:center;color:#fff;font-size:13px}
-  .scoreboard{display:flex;gap:8px;flex-wrap:wrap}
-  .pill{background:#fff;border-radius:14px;padding:8px 13px;box-shadow:var(--ring-sm);text-align:center;min-width:72px}
-  .pill .n{font-size:19px;font-weight:800;color:var(--coral);line-height:1}
-  .pill.best .n{color:var(--coral-deep)}
-  .pill .l{font-size:11px;color:var(--ink-soft);margin-top:3px}
-
-  .grid{
-    display:grid;
-    grid-template-columns:minmax(0, 1fr) clamp(310px, 23vw, 370px);
-    gap:clamp(16px, 1.6vw, 24px);
-    align-items:start;
-  }
-  body.mode-video .grid{
-    grid-template-columns:minmax(0, 1fr) clamp(300px, 21vw, 360px);
-  }
-  @media(max-width:920px){
-    .grid, body.mode-video .grid{grid-template-columns:1fr}
-  }
-
-  .card{background:var(--card);border-radius:26px;box-shadow:var(--ring);padding:clamp(18px, 1.8vw, 26px)}
-  @media(max-width:520px){.card{padding:18px 14px}}
-  .hero{background:linear-gradient(135deg,#fff 0%,var(--card-soft) 100%);position:relative;overflow:hidden}
-  .hero h1{margin:0;color:var(--coral);font-size:clamp(26px, 2.4vw, 36px);font-weight:800}
-  .hero p{margin:8px 0 0;color:var(--ink-soft);font-size:14.5px;line-height:1.7}
-  .hero .note{position:absolute;right:-10px;top:-18px;font-size:120px;color:var(--coral-ghost);font-weight:800;transform:rotate(12deg);user-select:none;pointer-events:none}
-
-  /* ---- settings panel ---- */
-  .panel{display:flex;flex-direction:column;gap:14px}
-  .seg{display:flex;background:var(--coral-ghost);border-radius:16px;padding:5px;gap:4px}
-  .seg button{flex:1;border:0;background:transparent;padding:10px 8px;border-radius:12px;font-weight:700;color:var(--coral-deep);cursor:pointer;font-size:13.5px;font-family:inherit;transition:background-color .15s,color .15s}
-  .seg button.on{background:var(--coral);color:#fff;box-shadow:var(--ring-sm)}
-  .block{border:2px solid var(--coral-ghost);border-radius:18px;padding:14px 16px}
-  .block.muted-block{opacity:.55}
-  .block h4{margin:0 0 10px;font-size:14px;color:var(--coral-deep);font-weight:800}
-  .block.video-opts{background:var(--card-soft);border-color:var(--coral-soft);display:flex;flex-direction:column;gap:11px}
-  .field-label{font-size:12px;font-weight:700;color:var(--ink-soft);margin-bottom:5px;display:block}
-  .field-hint{font-size:11.5px;color:var(--ink-soft);line-height:1.5;margin-top:4px}
-  .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-  select,input[type=number]{font-family:inherit;font-size:14.5px;color:var(--ink);background:#fff;border:2px solid var(--coral-ghost);border-radius:12px;padding:8px 11px;font-weight:600;cursor:pointer;outline:none}
-  select:focus-visible,input:focus-visible,button:focus-visible{outline:2px solid var(--coral-deep);outline-offset:2px}
-  .arrowsep{color:var(--ink-soft);font-weight:700}
-  .presets{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-  .chip{border:1.5px solid var(--coral-ghost);background:var(--card-soft);color:var(--coral-deep);border-radius:10px;padding:5px 10px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;transition:background-color .12s,color .12s,border-color .12s}
-  .chip:hover{border-color:var(--coral-soft);background:#fff}
-  .chip.active{background:var(--coral);color:#fff;border-color:var(--coral)}
-  .check{display:flex;align-items:center;gap:10px;cursor:pointer;font-weight:600;color:var(--ink);font-size:14px}
-  .check input{width:18px;height:18px;accent-color:var(--coral);cursor:pointer}
-  .btn{border:0;border-radius:18px;padding:15px;font-size:16.5px;font-weight:800;cursor:pointer;font-family:inherit;transition:background-color .15s,transform .15s;width:100%}
-  .btn-primary{background:var(--coral);color:#fff;box-shadow:var(--ring)}
-  .btn-primary:hover:not(:disabled){background:var(--coral-deep);transform:translateY(-1px)}
-  .btn-primary:disabled{background:var(--coral-soft);cursor:not-allowed;transform:none}
-  .btn-share{border:1.5px solid var(--coral-ghost);background:var(--card-soft);color:var(--coral-deep);border-radius:14px;padding:10px 14px;font-size:13px;font-weight:800;cursor:pointer;font-family:inherit;width:100%;transition:background-color .15s,border-color .15s}
-  .btn-share:hover{background:#fff;border-color:var(--coral-soft)}
-  .hint-link{border:0;background:transparent;align-self:center;color:var(--coral-deep);font-weight:700;font-size:13px;text-decoration:underline;cursor:pointer;font-family:inherit;padding:4px 8px}
-  .rangelabel{font-size:13px;color:var(--ink-soft);margin-bottom:10px}
-  .rangelabel b{color:var(--coral-deep)}
-
-  /* ---- video stage (Auto-responsive Cinema Frame + 4-Slot Preload Buffer) ---- */
-  .video-stage{margin-bottom:14px}
-  .video-frame{
-    position:relative;
-    width:100%;
-    aspect-ratio:16 / 9;
-    max-height:clamp(240px, 62vh, 760px);
-    background:#140F0E;
-    border-radius:20px;
-    overflow:hidden;
-    box-shadow:var(--ring);
-  }
-  @media(max-width:620px){
-    .video-frame{max-height:none}
-  }
-  /* 不使用 visibility:hidden，避免瀏覽器節流背景槽位解碼；改以 z-index 與 opacity 隱藏 */
-  .video-frame video{
-    position:absolute;
-    inset:0;
-    width:100%;
-    height:100%;
-    object-fit:contain;
-    display:block;
-    cursor:pointer;
-    opacity:0;
-    pointer-events:none;
-    z-index:0;
-    transition:opacity .18s ease;
-  }
-  .video-frame video.active{
-    opacity:1;
-    pointer-events:auto;
-    z-index:1;
-  }
-  .video-frame.seeking video.active{
-    opacity:0;
-  }
-  .video-mask{
-    position:absolute;
-    inset:0;
-    display:flex;
-    flex-direction:column;
-    align-items:center;
-    justify-content:center;
-    gap:10px;
-    background:#140F0E;
-    color:#FFE9DC;
-    font-weight:700;
-    font-size:14px;
-    pointer-events:none;
-    opacity:0;
-    z-index:2;
-    transition:opacity .15s ease;
-  }
-  .video-frame.seeking .video-mask{opacity:1}
-  .video-mask .spinner{margin:0;border-color:rgba(255,233,220,.25);border-top-color:var(--coral)}
-  /* ---- VOCALOID stage：YouTube 播放器在答題前被遮住，只聽聲音；作答後揭曉 PV ---- */
-  .yt-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0;z-index:1;pointer-events:none}
-  .yt-frame.revealed iframe{pointer-events:auto}
-  .yt-frame .yt-mask{opacity:1;pointer-events:auto;cursor:pointer;background:radial-gradient(circle at 30% 20%,#3a2347 0%,#140F0E 72%)}
-  .yt-frame.revealed .yt-mask{opacity:0;pointer-events:none}
-  .yt-frame:not(.loading) .yt-mask .spinner{display:none}
-  .yt-mask .yt-note{font-size:56px;line-height:1}
-  .yt-mask #yt-mask-msg{max-width:86%;text-align:center;line-height:1.5}
-  .video-hud{
-    position:absolute;
-    top:12px;
-    left:12px;
-    right:12px;
-    display:flex;
-    align-items:center;
-    justify-content:space-between;
-    gap:8px;
-    pointer-events:none;
-    flex-wrap:wrap;
-    z-index:3;
-  }
-  .video-hud-right{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-  .vbadge{
-    background:rgba(20,15,14,.76);
-    backdrop-filter:blur(6px);
-    color:#fff;
-    font-size:12px;
-    font-weight:700;
-    padding:5px 11px;
-    border-radius:999px;
-    border:1px solid rgba(255,255,255,.15);
-  }
-  .vbadge.preload-ok{
-    background:rgba(30,126,88,.84);
-    border-color:rgba(143,240,196,.4);
-  }
-  .vbadge.cooldown{
-    background:rgba(180,98,24,.86);
-    border-color:rgba(255,216,158,.45);
-  }
-  .vbadge.action{
-    pointer-events:auto;
-    cursor:pointer;
-    border-color:rgba(255,200,190,.45);
-    font-family:inherit;
-  }
-  .vbadge.action:hover{background:rgba(232,88,74,.92)}
-
-  /* ---- player / question ---- */
-  .play-area{display:grid;grid-template-columns:200px 1fr;gap:24px;align-items:center}
-  .play-area.compact{grid-template-columns:1fr;gap:6px}
-  @media(max-width:620px){
-    .play-area{grid-template-columns:1fr;gap:16px}
-  }
-  .cover{width:100%;max-width:200px;margin:0 auto;aspect-ratio:1;border-radius:22px;border:0;padding:0;font-family:inherit;background:linear-gradient(135deg,var(--coral) 0%,var(--coral-deep) 100%);display:grid;place-items:center;color:#fff;box-shadow:var(--ring);overflow:hidden;position:relative;cursor:pointer}
-  .cover.revealed{cursor:default}
-  .cover img{width:100%;height:100%;object-fit:cover;display:block}
-  .cover .q{font-size:60px;font-weight:800;opacity:.92}
-  .cover .cap{position:absolute;bottom:16px;font-size:13px;font-weight:700;opacity:.9}
-
-  .qinfo h2{margin:0 0 6px;font-size:26px;color:var(--coral);font-weight:800;letter-spacing:.5px;line-height:1.35;word-break:break-word}
-  .play-area.compact .qinfo{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 18px}
-  .play-area.compact .qinfo-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
-  .play-area.compact .qinfo h2{font-size:20px;margin:0}
-  .qinfo .sub{font-size:12.5px;color:var(--ink-soft);margin-bottom:10px;font-weight:700}
-  .play-area.compact .qinfo .sub{margin-bottom:0}
-  .facts{display:flex;flex-direction:column;gap:9px;margin-top:4px}
-  .play-area.compact .facts{flex-direction:row;flex-wrap:wrap;gap:8px 16px;margin-top:0}
-  .fact{font-size:14.5px;font-weight:700;color:var(--coral-deep);display:flex;align-items:baseline;flex-wrap:wrap;gap:4px}
-  .fact .v{color:var(--ink);word-break:break-word}
-  .fact .tip{border:0;background:transparent;padding:2px 6px;font-family:inherit;font-size:12px;color:var(--coral);text-decoration:underline;cursor:pointer;font-weight:700}
-  .fact .tip.spent{color:var(--muted);text-decoration:none;cursor:default}
-
-  /* audio / media bar */
-  .audiobar{margin-top:16px}
-  .seekrow{display:flex;align-items:center;gap:12px;font-size:13px;color:var(--ink-soft);font-weight:600}
-  input[type=range]{-webkit-appearance:none;appearance:none;height:6px;border-radius:6px;background:var(--coral-ghost);cursor:pointer;flex:1}
-  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--coral);box-shadow:0 2px 6px rgba(0,0,0,.2)}
-  input[type=range]::-moz-range-thumb{width:16px;height:16px;border:0;border-radius:50%;background:var(--coral)}
-  .controls{display:grid;grid-template-columns:150px 1fr 150px;align-items:center;margin-top:12px;gap:12px}
-  @media(max-width:560px){
-    .controls{grid-template-columns:1fr;justify-items:center}
-  }
-  .transport{display:flex;align-items:center;justify-content:center;gap:12px}
-  .iconbtn{border:0;background:transparent;cursor:pointer;color:var(--coral);font-size:22px;line-height:1;padding:6px;border-radius:8px}
-  .chorusbtn{border:1.5px solid var(--coral-ghost);background:var(--card-soft);color:var(--coral-deep);border-radius:12px;padding:7px 11px;font-size:12.5px;font-weight:800;cursor:pointer;font-family:inherit;justify-self:end;transition:background-color .15s,border-color .15s}
-  .chorusbtn:hover:not(:disabled){background:#fff;border-color:var(--coral-soft)}
-  .chorusbtn:disabled{opacity:.55;cursor:wait}
-  @media(max-width:560px){.chorusbtn{justify-self:center}}
-  .playbtn{width:54px;height:54px;border-radius:50%;background:var(--coral);color:#fff;border:0;cursor:pointer;font-size:22px;display:grid;place-items:center;box-shadow:var(--ring);transition:background-color .15s,transform .15s}
-  .playbtn:hover:not(:disabled){background:var(--coral-deep);transform:scale(1.05)}
-  .playbtn:disabled{background:var(--coral-soft);cursor:wait;transform:none}
-  .vol{display:flex;align-items:center;gap:8px;width:150px}
-  .vol input{flex:1}
-  .mutebtn{border:0;background:transparent;cursor:pointer;font-size:18px;padding:2px 4px;line-height:1}
-  .bufmsg{text-align:center;color:var(--coral-deep);font-weight:700;font-size:13px;min-height:18px;margin-top:8px}
-
-  /* answer choices */
-  .choices{display:grid;grid-template-columns:1fr 1fr;gap:11px;margin-top:16px}
-  @media(max-width:620px){.choices{grid-template-columns:1fr}}
-  .choice{display:flex;align-items:flex-start;gap:10px;border:2px solid var(--coral-ghost);background:#fff;border-radius:16px;padding:13px 15px;font-size:15px;font-weight:700;color:var(--ink);cursor:pointer;text-align:left;font-family:inherit;transition:border-color .12s,background-color .12s;line-height:1.4;word-break:break-word}
-  .choice:hover:not(:disabled){border-color:var(--coral-soft);background:var(--card-soft)}
-  .choice:disabled{cursor:default}
-  .choice .kbd{flex-shrink:0;min-width:22px;height:22px;border-radius:7px;background:var(--coral-ghost);color:var(--coral-deep);font-size:12px;font-weight:800;display:inline-grid;place-items:center;margin-top:1px}
-  .choice.correct{border-color:var(--good);background:#E9FAF2;color:#1E7E58}
-  .choice.correct .kbd{background:#3FB984;color:#fff}
-  .choice.wrong{border-color:var(--bad);background:#FDEBE9;color:var(--bad)}
-  .choice.wrong .kbd{background:#E8584A;color:#fff}
-  .choice.dim{opacity:.55}
-
-  .kbd-bar{margin-top:12px;font-size:12px;color:var(--ink-soft);text-align:center;line-height:1.6}
-  .kbd-bar kbd{background:var(--card-soft);border:1px solid var(--coral-ghost);border-radius:5px;padding:1px 6px;font-family:inherit;font-weight:700;color:var(--coral-deep)}
-
-  .actionrow{display:flex;gap:12px;margin-top:14px;align-items:center;flex-wrap:wrap}
-  .btn-next{background:var(--coral);color:#fff;border:0;border-radius:16px;padding:13px 26px;font-weight:800;font-size:15px;cursor:pointer;box-shadow:var(--ring-sm);font-family:inherit}
-  .btn-next:hover:not(:disabled){background:var(--coral-deep)}
-  .btn-next:disabled{background:var(--coral-soft);cursor:wait}
-  .btn-ghost{background:var(--coral-ghost);color:var(--coral-deep);border:0;border-radius:16px;padding:13px 22px;font-weight:800;font-size:14px;cursor:pointer;font-family:inherit}
-  .verdict{font-weight:800;font-size:16px}
-  .verdict.good{color:var(--good)}
-  .verdict.bad{color:var(--bad)}
-
-  .reveal{margin-top:16px;padding:15px 18px;border-radius:16px;background:var(--card-soft);border:2px solid var(--coral-ghost);display:none}
-  .reveal.show{display:block;animation:pop .25s ease backwards}
-  @keyframes pop{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-  .reveal .rtitle{font-size:19px;font-weight:800;color:var(--coral-deep);margin-bottom:6px;word-break:break-word}
-  .reveal .rmeta{font-size:14px;color:var(--ink);line-height:1.8;word-break:break-word}
-  .reveal .rmeta b{color:var(--coral-deep)}
-
-  /* ---- session history ---- */
-  .history-card{margin-top:20px}
-  .history-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
-  .history-head h3{margin:0;font-size:16px;color:var(--coral-deep);font-weight:800}
-  .history-list{display:flex;flex-direction:column;gap:8px;max-height:280px;overflow-y:auto;padding-right:4px}
-  .h-item{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:10px 14px;border-radius:14px;background:var(--card-soft);border:1.5px solid var(--coral-ghost);font-size:13.5px;flex-wrap:wrap}
-  .h-item .h-main{font-weight:800;color:var(--ink);word-break:break-word}
-  .h-item .h-tag{font-size:11.5px;font-weight:800;color:var(--coral-deep);margin-left:6px}
-  .h-item .h-song{font-size:12.5px;color:var(--ink-soft);word-break:break-word}
-
-  .hidden{display:none!important}
-  .status{text-align:center;color:var(--ink-soft);padding:50px 20px;font-weight:600}
-  .spinner{width:40px;height:40px;border:4px solid var(--coral-ghost);border-top-color:var(--coral);border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 16px}
-  @keyframes spin{to{transform:rotate(360deg)}}
-  .errbox{background:#FDEBE9;border:2px solid var(--bad);color:#9c2d22;border-radius:16px;padding:18px;font-size:14px;line-height:1.7;font-weight:600}
-  .errbox b{display:block;margin-bottom:6px;font-size:15px}
-  footer{text-align:center;color:var(--ink-soft);font-size:12px;margin-top:26px;line-height:1.7}
-  footer a{color:var(--coral-deep)}
-
-  @media(prefers-reduced-motion:reduce){
-    *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
-  }
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="no-referrer">
+  <title>tanime · 動漫猜歌派對 ♪</title>
+  <link rel="stylesheet" href="styles/tokens.css">
+  <link rel="stylesheet" href="styles/base.css">
+  <link rel="stylesheet" href="styles/layout.css">
+  <link rel="stylesheet" href="styles/stage.css">
+  <link rel="stylesheet" href="styles/multiplayer.css">
 </head>
-<body>
-<div class="wrap">
+<body data-mode="audio">
+  <div class="app-shell">
+    <!-- ==================== TOP BAR ==================== -->
+    <header class="topbar">
+      <button type="button" class="brand-btn" id="brand-home-btn" title="回到首頁">
+        <span class="brand-mark">▶</span>
+        <span>tanime</span>
+        <span class="brand-sub">猜歌派對 ♪</span>
+      </button>
 
-  <header class="top">
-    <div class="logo"><span class="dot">▶</span> tanime · 猜動漫</div>
-    <div class="scoreboard" aria-live="polite">
-      <div class="pill"><div class="n" id="sb-score">0</div><div class="l">分數</div></div>
-      <div class="pill"><div class="n" id="sb-streak">0</div><div class="l">連對</div></div>
-      <div class="pill"><div class="n" id="sb-total">0</div><div class="l">題數</div></div>
-      <div class="pill best" title="個人歷史最高分與最高連對"><div class="n" id="sb-best">0 / 0</div><div class="l">最高分/連對</div></div>
-    </div>
-  </header>
+      <nav class="nav-center" aria-label="主導覽">
+        <div class="nav-tabs" id="main-nav-tabs">
+          <button type="button" class="nav-tab active" id="nav-solo">👤 單人練習</button>
+          <button type="button" class="nav-tab" id="nav-party">👥 好友派對</button>
+        </div>
+        <button type="button" class="badge hidden" id="topbar-room-pill" title="點擊複製房間代碼">
+          🚪 房間 <span id="topbar-room-code">------</span>
+        </button>
+      </nav>
 
-  <div class="grid">
-    <!-- LEFT: hero (setup), game, and session history -->
-    <div>
-      <!-- SETUP HERO -->
-      <section class="card hero" id="hero">
-        <div class="note" id="hero-note" aria-hidden="true">♪</div>
-        <h1 id="hero-title">我要猜動漫歌！</h1>
-        <p id="hero-desc">從 AnimeThemes 資料庫即時抽題，聽片頭/片尾曲猜是哪部動畫。<br>挑選右側的模式、年份與難度，按「開始聽歌猜題！」開始。</p>
+      <div class="topbar-right">
+        <div class="scoreboard hidden" id="solo-scoreboard" aria-live="polite">
+          <div class="stat-pill"><div class="n" id="sb-score">0</div><div class="l">分數</div></div>
+          <div class="stat-pill"><div class="n" id="sb-streak">0</div><div class="l">連對</div></div>
+          <div class="stat-pill"><div class="n" id="sb-total">0</div><div class="l">題數</div></div>
+          <div class="stat-pill" title="個人歷史最高分與最高連對"><div class="n" id="sb-best">0 / 0</div><div class="l">最高/連對</div></div>
+        </div>
+        <button type="button" class="icon-pill hidden" id="btn-open-drawer" title="開啟題庫與模式設定">⚙️ 題庫設定</button>
+        <button type="button" class="icon-pill" id="btn-sfx-toggle" title="切換遊戲音效" aria-label="切換遊戲音效">🔔</button>
+        <button type="button" class="icon-pill" id="btn-theme-toggle" title="切換深色／淺色主題" aria-label="切換主題">🌙</button>
+      </div>
+    </header>
+
+    <!-- ==================== VIEW 1: HOME HUB ==================== -->
+    <main id="view-home">
+      <section class="home-hero">
+        <div class="deco-note" id="hero-note" aria-hidden="true">♪</div>
+        <div class="home-hero-badge">
+          <span class="badge">✨ 全模式支援單人練習 ＆ 好友線上開房對戰</span>
+        </div>
+        <h1 id="hero-title">動漫 OP/ED &amp; VOCALOID <span class="hl">即時猜歌舞台</span></h1>
+        <p id="hero-desc">
+          從 AnimeThemes 與 VocaDB 即時真隨機抽題：支援「聽歌猜動畫」、「看影片猜動畫」、「VOCALOID 猜歌」與多人限定「派對混搭」；無論獨自刷榜或揪朋友開房競速搶答，即點即玩！
+        </p>
       </section>
 
-      <!-- GAME CARD -->
-      <section class="card hidden" id="game" style="margin-top:0">
-        <!-- loading / error -->
-        <div id="loading" class="status"><div class="spinner"></div><div id="loadmsg">正在抽題…</div></div>
-        <div id="error" class="hidden" role="alert"></div>
+      <div class="home-grid">
+        <!-- LEFT: SOLO STUDIO CARD -->
+        <section class="card hub-card" id="home-solo-card">
+          <div class="hub-card-head">
+            <div>
+              <h2>👤 單人無限練習</h2>
+              <p>自由挑選模式與年份區間，內建跨局 200 題去重與影片波次預下載</p>
+            </div>
+            <span class="badge neutral" id="home-best-badge">最高 0 分</span>
+          </div>
 
-        <!-- question -->
-        <div id="question" class="hidden">
-          <!-- VIDEO STAGE (4-slot switcher: 1 active + up to 3 sequential preloaded standbys) -->
-          <div class="video-stage hidden" id="video-stage">
-            <div class="video-frame" id="video-frame">
-              <video id="video-a" class="active" playsinline preload="auto" referrerpolicy="no-referrer"></video>
-              <video id="video-b" playsinline preload="auto" referrerpolicy="no-referrer"></video>
-              <video id="video-c" playsinline preload="auto" referrerpolicy="no-referrer"></video>
-              <video id="video-d" playsinline preload="auto" referrerpolicy="no-referrer"></video>
-              <div class="video-mask" id="video-mask">
-                <div class="spinner"></div>
-                <div id="video-mask-msg">🎲 正在隨機抽取片段…</div>
+          <div class="mode-cards-row" role="tablist" aria-label="單人遊戲模式">
+            <button type="button" class="mode-tile on" id="mode-audio" role="tab" aria-selected="true">
+              <span class="mt-ico">🎵</span>
+              <span class="mt-name">聽歌猜動畫</span>
+              <span class="mt-sub">純音訊串流 · 支援跳副歌</span>
+            </button>
+            <button type="button" class="mode-tile" id="mode-video" role="tab" aria-selected="false">
+              <span class="mt-ico">🎬</span>
+              <span class="mt-name">看影片猜動畫</span>
+              <span class="mt-sub">OP/ED 隨機片段 · 劇院視野</span>
+            </button>
+            <button type="button" class="mode-tile" id="mode-vocaloid" role="tab" aria-selected="false">
+              <span class="mt-ico">🎤</span>
+              <span class="mt-name">VOCALOID</span>
+              <span class="mt-sub">VocaDB 原創曲 · 揭曉 PV</span>
+            </button>
+          </div>
+
+          <!-- Video Options -->
+          <div class="sub-block accent-block hidden" id="video-settings-block">
+            <h4>🎬 影片猜題設定</h4>
+            <div class="two-col">
+              <div>
+                <label class="field-label" for="videoPlayMode">隨機播放方式</label>
+                <select id="videoPlayMode" class="full">
+                  <option value="random_seek" selected>🎲 隨機空降順播（避開標題卡）</option>
+                  <option value="clip10">⏱️ 隨機 10 秒短片段（自動循環）</option>
+                </select>
               </div>
-              <div class="video-hud">
-                <span class="vbadge" id="video-badge">🎬 隨機片段</span>
-                <div class="video-hud-right">
-                  <span class="vbadge preload-ok hidden" id="video-preload-pill">⚡ 已預載 0/3 題</span>
-                  <button type="button" class="vbadge action hidden" id="video-unmute-pill">🔇 靜音盲猜中 · 點此開聲</button>
-                  <button type="button" class="vbadge action" id="video-fs-btn" title="切換全螢幕 (F)" aria-label="切換全螢幕">⛶ 全螢幕</button>
+              <div>
+                <label class="field-label" for="videoAudioMode">開局預設聲音</label>
+                <select id="videoAudioMode" class="full">
+                  <option value="unmuted" selected>🔊 影音同步（預設有聲）</option>
+                  <option value="muted">🔇 純看畫面（靜音盲猜）</option>
+                </select>
+              </div>
+            </div>
+            <div style="margin-top:10px">
+              <label class="field-label" for="videoPreloadCount">波次預下載緩衝（每波 3 題 / CD 15 秒）</label>
+              <select id="videoPreloadCount" class="full">
+                <option value="6" selected>📦 預載 6 題（2 波補滿，流暢防 503 推薦）</option>
+                <option value="8">📦📦 預載 8 題（大緩衝，適合快速連刷）</option>
+                <option value="3">⚡ 預載 3 題（1 波即滿，較省記憶體）</option>
+                <option value="1">⚡ 預載 1 題（最省流量）</option>
+                <option value="0">🛡️ 關閉預載（只載入目前題目）</option>
+              </select>
+            </div>
+            <div style="margin-top:10px">
+              <label class="check"><input type="checkbox" id="ncOnly"> 僅限官方無字幕 (NC)</label>
+              <div class="field-hint">未勾選時仍自動優先挑選無字幕版；勾選可完全避免片頭人員字幕。</div>
+            </div>
+          </div>
+
+          <!-- VOCALOID Options -->
+          <div class="sub-block accent-block hidden" id="voca-settings-block">
+            <h4>🎤 VOCALOID 猜歌設定</h4>
+            <label class="field-label" for="vocaPool">曲庫範圍（依 VocaDB 評分排行）</label>
+            <select id="vocaPool" class="full">
+              <option value="hot" selected>🔥 熱門名曲（前 500 名，推薦）</option>
+              <option value="wide">🎶 進階曲庫（前 3000 名）</option>
+              <option value="deep">🕵️ 深度挖掘（前 15000 名，冷門挑戰）</option>
+            </select>
+            <div class="field-hint">只抽原創曲且有 YouTube PV（最早 2004 年），答題前只聽聲音，作答後揭曉 PV。</div>
+          </div>
+
+          <!-- Year Range -->
+          <div class="sub-block">
+            <h4>📅 所選年份範圍</h4>
+            <div class="rangelabel">目前區間：<b><span id="lbl-from">2010</span> ～ <span id="lbl-to">2026</span></b></div>
+            <div class="row">
+              <select id="yearFrom" aria-label="起始年份"></select>
+              <span class="arrowsep">至</span>
+              <select id="yearTo" aria-label="結束年份"></select>
+            </div>
+            <div class="presets" id="year-presets">
+              <button type="button" class="chip" data-from="1963" data-to="1999">經典 ~90s</button>
+              <button type="button" class="chip" data-from="2000" data-to="2009">2000s</button>
+              <button type="button" class="chip" data-from="2010" data-to="2019">2010s</button>
+              <button type="button" class="chip" data-preset="recent5">近五年新番</button>
+              <button type="button" class="chip" data-preset="all">全部年份</button>
+            </div>
+          </div>
+
+          <div class="two-col">
+            <div class="sub-block">
+              <h4>🎯 難易度</h4>
+              <select id="difficulty" class="full" aria-label="難易度">
+                <option value="easy">簡單（3 選 1）</option>
+                <option value="normal" selected>普通（4 選 1）</option>
+                <option value="hard">困難（6 選 1）</option>
+              </select>
+            </div>
+            <div class="sub-block" id="op-block">
+              <h4>🎬 片頭 / 片尾</h4>
+              <label class="check" style="margin-top:6px"><input type="checkbox" id="opOnly"> 僅限片頭 (OP)</label>
+            </div>
+          </div>
+
+          <button type="button" class="btn btn-primary full" id="startbtn">🎵 開始聽歌猜題！</button>
+          <div class="row-between">
+            <button type="button" class="btn btn-ghost sm grow" id="sharebtn">🔗 複製題庫挑戰連結</button>
+            <button type="button" class="hint-link" id="howto">出題與快捷鍵說明</button>
+          </div>
+          <div id="howbox" class="hidden field-hint">
+            系統內建跨局防重複記憶（最近 200 題）與真隨機抽樣。進場後設定面板自動收合至右上角「⚙️ 題庫設定」，讓音樂與劇院影片享有滿版大空間！
+          </div>
+        </section>
+
+        <!-- RIGHT: MULTIPLAYER PARTY CARD -->
+        <section class="card hub-card" id="home-party-card">
+          <div class="hub-card-head">
+            <div>
+              <h2>👥 好友多人派對</h2>
+              <p>最多 12 人同房！支援聽歌、看影片、VOCALOID 與派對混搭，免註冊 3 秒開局</p>
+            </div>
+            <span class="badge">LIVE</span>
+          </div>
+
+          <div class="sub-block">
+            <h4>🎭 設定你的派對名片</h4>
+            <label class="field-label" for="mp-nickname">暱稱（1～16 字）</label>
+            <input type="text" id="mp-nickname" class="full" maxlength="16" placeholder="輸入你的暱稱（例如：動漫博士）">
+            <label class="field-label" style="margin-top:11px">選擇頭像</label>
+            <div class="avatar-grid" id="mp-avatar-grid"></div>
+          </div>
+
+          <div class="sub-block accent-block hidden" id="mp-invite-banner">
+            <h4>💌 收到好友房間邀請！</h4>
+            <div class="field-hint" id="mp-invite-banner-text" style="margin-top:0">確認暱稱後，點擊下方「加入」即可立即進房！</div>
+          </div>
+
+          <div class="sub-block accent-block" id="mp-create-block">
+            <h4>✨ 建立新派對房間</h4>
+            <label class="field-label" for="mp-quick-mode">起始模式（進房後房主隨時可換）</label>
+            <select id="mp-quick-mode" class="full">
+              <option value="audio">🎵 聽歌猜動畫</option>
+              <option value="video">🎬 看影片猜動畫</option>
+              <option value="vocaloid">🎤 VOCALOID 猜歌</option>
+              <option value="mix">🎲 派對混搭（全模式隨機輪番！）</option>
+            </select>
+            <button type="button" class="btn btn-primary full" id="btn-create-room" style="margin-top:12px">
+              🚀 建立好友房間
+            </button>
+          </div>
+
+          <div class="divider-or">或加入朋友的房間</div>
+
+          <div class="sub-block" id="mp-join-block">
+            <h4>🔑 輸入 6 碼房間代碼</h4>
+            <div class="join-row">
+              <input type="text" id="mp-join-code" class="room-code-input" maxlength="8" placeholder="例如 K7M9P2" autocomplete="off">
+              <button type="button" class="btn btn-secondary" id="btn-join-room">加入</button>
+            </div>
+            <label class="check" style="margin-top:10px">
+              <input type="checkbox" id="mp-join-spectator"> 以觀戰席身份加入（不計分，可看題＆發彈幕）
+            </label>
+          </div>
+
+          <div class="server-status-bar">
+            <div class="row" style="gap:8px">
+              <span class="status-dot" id="mp-server-dot"></span>
+              <span id="mp-server-text">檢查對戰伺服器連線中…</span>
+            </div>
+            <button type="button" class="btn btn-ghost sm" id="btn-server-config">⚙️ 伺服器</button>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- ==================== VIEW 2: MULTIPLAYER LOBBY ==================== -->
+    <section id="view-lobby" class="hidden">
+      <div class="lobby-topbar">
+        <div class="row">
+          <button type="button" class="btn btn-ghost sm" id="btn-lobby-leave">← 離開房間</button>
+          <button type="button" class="room-code-badge" id="btn-copy-room-code" title="點擊複製房間代碼">
+            <span style="font-size:12px;color:var(--ink-soft);font-weight:700">房號</span>
+            <span class="rc-val" id="lobby-room-code">------</span>
+            <span style="font-size:13px">📋</span>
+          </button>
+          <button type="button" class="btn btn-secondary sm" id="btn-copy-invite">🔗 複製邀請連結</button>
+        </div>
+        <div class="row">
+          <span class="badge neutral" id="lobby-latency-pill">● 連線中</span>
+        </div>
+      </div>
+
+      <div class="lobby-grid">
+        <!-- LEFT: ROSTER + CHAT -->
+        <div style="display:flex;flex-direction:column;gap:16px">
+          <section class="card">
+            <div class="row-between">
+              <h3 style="margin:0;font-size:17px;font-weight:900">
+                👥 房內玩家（<span id="lobby-player-count">0</span> / 12）
+              </h3>
+              <label class="check">
+                <input type="checkbox" id="lobby-spectator-toggle"> 切換觀戰席
+              </label>
+            </div>
+            <div class="roster-grid" id="lobby-roster"></div>
+            <div class="lobby-actionbar">
+              <div id="lobby-ready-hint" class="field-hint" style="margin:0"></div>
+              <div class="row">
+                <button type="button" class="btn btn-ghost" id="btn-lobby-ready">✅ 準備就緒</button>
+                <button type="button" class="btn btn-primary hidden" id="btn-lobby-start">🚀 開始對戰！</button>
+              </div>
+            </div>
+          </section>
+
+          <section class="card chat-box">
+            <div class="row-between">
+              <h4 style="margin:0;font-size:14.5px;font-weight:900">💬 等候室聊天</h4>
+              <span class="field-hint" style="margin:0">等朋友進房先打個招呼</span>
+            </div>
+            <div class="chat-feed" id="lobby-chat-feed"></div>
+            <form class="chat-form" id="lobby-chat-form">
+              <input type="text" id="lobby-chat-input" maxlength="160" placeholder="輸入聊天訊息…" autocomplete="off">
+              <button type="submit" class="btn btn-secondary sm">送出</button>
+            </form>
+          </section>
+        </div>
+
+        <!-- RIGHT: ROOM RULES CONSOLE -->
+        <aside class="card rules-panel">
+          <div class="row-between">
+            <h3 style="margin:0;font-size:17px;font-weight:900">🎛️ 房間規則設定</h3>
+            <span class="badge neutral" id="lobby-role-badge">房主控制中</span>
+          </div>
+
+          <div class="sub-block">
+            <h4>🎮 遊戲模式</h4>
+            <div class="seg" id="lobby-mode-seg">
+              <button type="button" data-mode="audio" class="on">🎵 聽歌</button>
+              <button type="button" data-mode="video">🎬 看影片</button>
+              <button type="button" data-mode="vocaloid">🎤 V家</button>
+              <button type="button" data-mode="mix">🎲 混搭</button>
+            </div>
+            <div id="lobby-mix-wrap" class="hidden" style="margin-top:10px">
+              <div class="field-label">混搭包含模式（至少勾選 2 種）</div>
+              <div class="mix-checks">
+                <label class="check"><input type="checkbox" class="lobby-mix-cb" value="audio" checked> 🎵 聽歌</label>
+                <label class="check"><input type="checkbox" class="lobby-mix-cb" value="video" checked> 🎬 看影片</label>
+                <label class="check"><input type="checkbox" class="lobby-mix-cb" value="vocaloid" checked> 🎤 VOCALOID</label>
+              </div>
+            </div>
+          </div>
+
+          <div class="sub-block accent-block">
+            <h4>⚔️ 對戰玩法</h4>
+            <div class="seg" id="lobby-rule-seg">
+              <button type="button" data-rule="speed" class="on">⚡ 競速積分</button>
+              <button type="button" data-rule="buzzer">🔔 極速搶答</button>
+            </div>
+            <div class="field-hint" id="lobby-rule-desc">
+              全體獨立作答，越快答對分數越高（基礎 100＋速度最高 +100＋連對加成）；全員作答完畢立即提前揭曉！
+            </div>
+          </div>
+
+          <div class="two-col">
+            <div class="sub-block">
+              <label class="field-label" for="lobby-rounds">總回合數</label>
+              <select id="lobby-rounds" class="full">
+                <option value="5">5 題（快速局）</option>
+                <option value="10" selected>10 題（標準局）</option>
+                <option value="15">15 題（熱戰局）</option>
+                <option value="20">20 題（長局）</option>
+                <option value="30">30 題（馬拉松）</option>
+              </select>
+            </div>
+            <div class="sub-block">
+              <label class="field-label" for="lobby-answer-sec">每題作答秒數</label>
+              <select id="lobby-answer-sec" class="full">
+                <option value="15">15 秒（極限）</option>
+                <option value="20" selected>20 秒（標準）</option>
+                <option value="30">30 秒（充裕）</option>
+                <option value="45">45 秒（悠閒）</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="two-col">
+            <div class="sub-block">
+              <label class="field-label" for="lobby-reveal-sec">揭曉停留時間</label>
+              <select id="lobby-reveal-sec" class="full">
+                <option value="5">5 秒自動下題</option>
+                <option value="8" selected>8 秒自動下題</option>
+                <option value="12">12 秒自動下題</option>
+                <option value="0">手動（房主按下一題）</option>
+              </select>
+            </div>
+            <div class="sub-block">
+              <label class="field-label" for="lobby-hints-mode">提示規則</label>
+              <select id="lobby-hints-mode" class="full">
+                <option value="auto" selected>⏱️ 全場自動漸進提示</option>
+                <option value="penalty">💡 個人提示（-20% 得分）</option>
+                <option value="none">🚫 純實力無提示</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="sub-block">
+            <h4>📅 曲庫年份與難度</h4>
+            <div class="row" style="margin-bottom:8px">
+              <select id="lobby-year-from" aria-label="房間起始年份"></select>
+              <span class="arrowsep">至</span>
+              <select id="lobby-year-to" aria-label="房間結束年份"></select>
+              <select id="lobby-difficulty" style="flex:1;min-width:120px" aria-label="房間難度">
+                <option value="easy">簡單（3 選 1）</option>
+                <option value="normal" selected>普通（4 選 1）</option>
+                <option value="hard">困難（6 選 1）</option>
+              </select>
+            </div>
+            <div class="presets" id="lobby-year-presets">
+              <button type="button" class="chip" data-from="1963" data-to="1999">~90s</button>
+              <button type="button" class="chip" data-from="2000" data-to="2009">2000s</button>
+              <button type="button" class="chip" data-from="2010" data-to="2019">2010s</button>
+              <button type="button" class="chip" data-preset="recent5">近五年</button>
+              <button type="button" class="chip" data-preset="all">全部年份</button>
+            </div>
+          </div>
+
+          <!-- Dynamic Mode-Specific Lobby Options -->
+          <div class="sub-block" id="lobby-audio-opts">
+            <h4>🎵 聽歌選項</h4>
+            <div class="two-col">
+              <div>
+                <label class="field-label" for="lobby-audio-start">開局起播點</label>
+                <select id="lobby-audio-start" class="full">
+                  <option value="start" selected>▶ 從頭開始（猜前奏）</option>
+                  <option value="chorus">🔥 副歌空降（0:45）</option>
+                </select>
+              </div>
+              <div style="display:flex;align-items:flex-end;padding-bottom:6px">
+                <label class="check"><input type="checkbox" id="lobby-op-only"> 僅限片頭 (OP)</label>
+              </div>
+            </div>
+          </div>
+
+          <div class="sub-block hidden" id="lobby-video-opts">
+            <h4>🎬 影片選項（全體同步同一片段）</h4>
+            <div class="two-col">
+              <div>
+                <label class="field-label" for="lobby-video-play">片段播放方式</label>
+                <select id="lobby-video-play" class="full">
+                  <option value="random_seek" selected>🎲 隨機空降順播</option>
+                  <option value="clip10">⏱️ 隨機 10 秒循環</option>
+                </select>
+              </div>
+              <div>
+                <label class="field-label" for="lobby-video-audio">開局聲音</label>
+                <select id="lobby-video-audio" class="full">
+                  <option value="unmuted" selected>🔊 影音同步（有聲）</option>
+                  <option value="muted">🔇 靜音盲猜（純畫面）</option>
+                </select>
+              </div>
+            </div>
+            <label class="check" style="margin-top:10px"><input type="checkbox" id="lobby-nc-only"> 僅限官方無字幕 (NC)</label>
+          </div>
+
+          <div class="sub-block hidden" id="lobby-voca-opts">
+            <h4>🎤 VOCALOID 選項</h4>
+            <div class="two-col">
+              <div>
+                <label class="field-label" for="lobby-voca-pool">曲庫範圍</label>
+                <select id="lobby-voca-pool" class="full">
+                  <option value="hot" selected>🔥 熱門名曲（前 500）</option>
+                  <option value="wide">🎶 進階曲庫（前 3000）</option>
+                  <option value="deep">🕵️ 深度挖掘（前 15000）</option>
+                </select>
+              </div>
+              <div>
+                <label class="field-label" for="lobby-voca-start">開局起播點</label>
+                <select id="lobby-voca-start" class="full">
+                  <option value="start" selected>▶ 從頭開始</option>
+                  <option value="chorus">🔥 副歌空降（1:00）</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: UNIFIED GAME STAGE ==================== -->
+    <section id="view-stage" class="hidden">
+      <!-- Multiplayer Match Top HUD -->
+      <div class="match-hud hidden" id="match-hud">
+        <div class="match-hud-top">
+          <div class="match-hud-left">
+            <span class="round-counter" id="mp-round-counter">第 1 / 10 題</span>
+            <span class="badge" id="mp-mode-badge">🎵 聽歌猜動畫</span>
+            <span class="badge neutral" id="mp-rule-badge">⚡ 競速積分</span>
+            <span class="badge neutral" id="mp-progress-badge">等待開始</span>
+          </div>
+          <div class="row" style="gap:10px">
+            <span class="timer-readout" id="mp-timer-text">20.0s</span>
+          </div>
+        </div>
+        <div class="timer-track">
+          <div class="timer-fill" id="mp-timer-fill"></div>
+        </div>
+      </div>
+
+      <div class="stage-layout is-solo" id="stage-layout">
+        <!-- LEFT / MAIN STAGE COLUMN -->
+        <div>
+          <section class="card stage-card" id="game">
+            <!-- Sync Ready Barrier Overlay (Multiplayer) -->
+            <div class="sync-overlay hidden" id="sync-overlay">
+              <div class="spinner" style="margin:0"></div>
+              <h3 id="sync-overlay-title">正在與所有人同步載入題目…</h3>
+              <p id="sync-overlay-sub">全員緩衝完成後即同時起播倒數</p>
+              <div class="sync-ready-chips" id="sync-ready-chips"></div>
+            </div>
+
+            <!-- Autoplay Unblock Overlay -->
+            <div class="sync-overlay hidden" id="autoplay-overlay">
+              <div style="font-size:44px">🔊</div>
+              <h3>瀏覽器暫停了自動播放</h3>
+              <p>點擊下方按鈕立即同步播放本題音訊／影片！</p>
+              <button type="button" class="btn btn-primary" id="btn-unlock-autoplay">▶ 立即同步播放</button>
+            </div>
+
+            <!-- Floating Reactions Layer (Multiplayer) -->
+            <div class="reaction-layer" id="reaction-layer" aria-hidden="true"></div>
+
+            <!-- Loading / Error -->
+            <div id="loading" class="status-box">
+              <div class="spinner"></div>
+              <div id="loadmsg">正在抽題…</div>
+            </div>
+            <div id="error" class="hidden" role="alert"></div>
+
+            <!-- Active Question -->
+            <div id="question" class="hidden">
+              <!-- VIDEO STAGE -->
+              <div class="video-stage hidden" id="video-stage">
+                <div class="video-frame" id="video-frame">
+                  <video id="video-a" class="active" playsinline preload="auto" referrerpolicy="no-referrer"></video>
+                  <video id="video-b" playsinline preload="auto" referrerpolicy="no-referrer"></video>
+                  <video id="video-c" playsinline preload="auto" referrerpolicy="no-referrer"></video>
+                  <video id="video-d" playsinline preload="auto" referrerpolicy="no-referrer"></video>
+                  <div class="video-mask" id="video-mask">
+                    <div class="spinner"></div>
+                    <div id="video-mask-msg">🎲 正在隨機抽取片段…</div>
+                  </div>
+                  <div class="video-hud">
+                    <span class="vbadge" id="video-badge">🎬 隨機片段</span>
+                    <div class="video-hud-right">
+                      <span class="vbadge preload-ok hidden" id="video-preload-pill">⚡ 已預載 0/3 題</span>
+                      <button type="button" class="vbadge action hidden" id="video-unmute-pill">🔇 靜音盲猜中 · 點此開聲</button>
+                      <button type="button" class="vbadge action" id="video-fs-btn" title="切換全螢幕 (F)" aria-label="切換全螢幕">⛶ 全螢幕</button>
+                    </div>
+                  </div>
                 </div>
               </div>
+
+              <!-- VOCALOID STAGE -->
+              <div class="video-stage hidden" id="yt-stage">
+                <div class="video-frame yt-frame loading" id="yt-frame">
+                  <div id="yt-holder"></div>
+                  <div class="video-mask yt-mask" id="yt-mask" title="播放/暫停 (Space)">
+                    <div class="spinner"></div>
+                    <div class="yt-note" aria-hidden="true">🎤</div>
+                    <div id="yt-mask-msg">正在載入 VOCALOID 曲目…</div>
+                  </div>
+                  <div class="video-hud">
+                    <span class="vbadge" id="yt-badge">🎤 VOCALOID · 只聽聲音猜曲名</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- AUDIO STUDIO COVER + INFO / HINTS -->
+              <div class="play-area" id="play-area">
+                <button type="button" class="cover" id="cover" aria-label="點擊顯示封面提示">
+                  <div class="eq-bars" id="cover-eq" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+                  <div class="q">?</div>
+                  <div class="cap">封面（提示）</div>
+                </button>
+                <div class="qinfo">
+                  <div class="qinfo-head">
+                    <div class="sub" id="qtype">???</div>
+                    <h2 id="qtitle">???</h2>
+                  </div>
+                  <div class="facts">
+                    <div class="fact" id="fact-year">年份：<span class="v" id="f-year">????</span><button type="button" class="tip" id="tip-year">點我提示</button></div>
+                    <div class="fact"><span id="fl-song">歌名</span>：<span class="v" id="f-song">????</span><button type="button" class="tip" id="tip-song">點我提示</button></div>
+                    <div class="fact"><span id="fl-artist">演唱</span>：<span class="v" id="f-artist">????</span><button type="button" class="tip" id="tip-artist">點我提示</button></div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- UNIFIED MEDIA BAR -->
+              <div class="audiobar">
+                <audio id="audio" preload="auto"></audio>
+                <audio id="preload-audio" preload="auto" muted class="hidden"></audio>
+                <div class="seekrow">
+                  <span id="cur">00:00</span>
+                  <input type="range" id="seek" min="0" max="100" value="0" step="0.1" aria-label="播放進度">
+                  <span id="dur">00:00</span>
+                </div>
+                <div class="controls">
+                  <div class="vol">
+                    <button type="button" class="mutebtn" id="mutebtn" title="靜音切換 (M)" aria-label="靜音切換">🔊</button>
+                    <input type="range" id="vol" min="0" max="1" value="0.8" step="0.01" aria-label="音量">
+                  </div>
+                  <div class="transport">
+                    <button type="button" class="iconbtn" id="back10" title="倒退10秒 (←)" aria-label="倒退10秒">⏪</button>
+                    <button type="button" class="playbtn" id="playbtn" title="播放/暫停 (Space)" aria-label="播放或暫停">▶</button>
+                    <button type="button" class="iconbtn" id="fwd10" title="快轉10秒 (→)" aria-label="快轉10秒">⏩</button>
+                  </div>
+                  <button type="button" class="chorusbtn" id="chorusbtn" title="跳至副歌精華 0:45 (C)">🔥 跳至副歌</button>
+                </div>
+                <div id="bufmsg" class="bufmsg" aria-live="polite"></div>
+              </div>
+
+              <!-- MULTIPLAYER BUZZER BAR (shown only in Buzzer rule) -->
+              <div class="buzzer-panel hidden" id="buzzer-panel">
+                <button type="button" class="buzzer-btn" id="buzzer-btn">🔔 按下搶答！(Space)</button>
+                <div class="buzzer-status hidden" id="buzzer-status"></div>
+              </div>
+
+              <!-- CHOICES -->
+              <div class="choices" id="choices"></div>
+
+              <div class="kbd-bar" id="kbd-bar"></div>
+
+              <!-- REVEAL BOX -->
+              <div class="reveal" id="reveal">
+                <div class="rtitle" id="r-title"></div>
+                <div class="rmeta" id="r-meta"></div>
+              </div>
+
+              <!-- ACTION ROW -->
+              <div class="actionrow">
+                <span class="verdict" id="verdict" aria-live="polite"></span>
+                <div style="flex:1"></div>
+                <button type="button" class="btn btn-ghost sm hidden" id="retrybtn">🔄 重新載入影片</button>
+                <button type="button" class="btn btn-ghost sm" id="skipbtn">略過</button>
+                <button type="button" class="btn btn-primary sm hidden" id="nextbtn">下一題 ▸</button>
+                <button type="button" class="btn btn-primary sm hidden" id="mp-host-next-btn">下一題 ▸</button>
+                <button type="button" class="btn btn-ghost sm hidden" id="mp-host-lobby-btn">回到等候室</button>
+              </div>
+
+              <!-- MULTIPLAYER QUICK REACTIONS DOCK -->
+              <div class="reaction-dock hidden" id="reaction-dock">
+                <span style="font-size:12px;color:var(--ink-muted);font-weight:700">表情：</span>
+              </div>
             </div>
-          </div>
+          </section>
 
-          <!-- VOCALOID STAGE (YouTube PV hidden behind a mask until the answer is revealed) -->
-          <div class="video-stage hidden" id="yt-stage">
-            <div class="video-frame yt-frame loading" id="yt-frame">
-              <div id="yt-holder"></div>
-              <div class="video-mask yt-mask" id="yt-mask" title="播放/暫停 (Space)">
-                <div class="spinner"></div>
-                <div class="yt-note" aria-hidden="true">🎤</div>
-                <div id="yt-mask-msg">正在載入 VOCALOID 曲目…</div>
-              </div>
-              <div class="video-hud">
-                <span class="vbadge" id="yt-badge">🎤 VOCALOID · 只聽聲音猜曲名</span>
-              </div>
+          <!-- SOLO SESSION HISTORY -->
+          <section class="card history-card hidden" id="history-card">
+            <div class="row-between" style="margin-bottom:10px">
+              <h3 style="margin:0;font-size:15.5px;font-weight:900">📜 本局答題歷程</h3>
+              <span style="font-size:12px;color:var(--ink-soft)" id="history-count">0 題</span>
             </div>
-          </div>
+            <div class="history-list" id="history-list"></div>
+          </section>
+        </div>
 
-          <div class="play-area" id="play-area">
-            <button type="button" class="cover" id="cover" aria-label="點擊顯示封面提示">
-              <div class="q">?</div>
-              <div class="cap">封面（提示）</div>
-            </button>
-            <div class="qinfo">
-              <div class="qinfo-head">
-                <div class="sub" id="qtype">???</div>
-                <h2 id="qtitle">???</h2>
-              </div>
-              <div class="facts">
-                <div class="fact" id="fact-year">年份：<span class="v" id="f-year">????</span><button type="button" class="tip" id="tip-year">點我提示</button></div>
-                <div class="fact"><span id="fl-song">歌名</span>：<span class="v" id="f-song">????</span><button type="button" class="tip" id="tip-song">點我提示</button></div>
-                <div class="fact"><span id="fl-artist">演唱</span>：<span class="v" id="f-artist">????</span><button type="button" class="tip" id="tip-artist">點我提示</button></div>
-              </div>
+        <!-- RIGHT SIDEBAR (MULTIPLAYER ONLY) -->
+        <aside class="mp-sidebar hidden" id="mp-sidebar">
+          <section class="card leaderboard-card">
+            <div class="row-between">
+              <h3 style="margin:0;font-size:15.5px;font-weight:900">🏆 即時積分榜</h3>
+              <button type="button" class="btn btn-ghost sm" id="btn-match-leave" title="離開對戰房間">離開</button>
             </div>
+            <div class="leaderboard-list" id="mp-leaderboard"></div>
+          </section>
+
+          <section class="card leaderboard-card chat-box">
+            <h4 style="margin:0;font-size:14px;font-weight:900">💬 房間動態與聊天</h4>
+            <div class="chat-feed" id="mp-match-chat-feed"></div>
+            <form class="chat-form" id="mp-match-chat-form">
+              <input type="text" id="mp-match-chat-input" maxlength="160" placeholder="邊猜邊聊…" autocomplete="off">
+              <button type="submit" class="btn btn-secondary sm">送</button>
+            </form>
+          </section>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 4: POST-GAME PODIUM ==================== -->
+    <section id="view-podium" class="hidden">
+      <div class="podium-wrap">
+        <section class="card podium-hero">
+          <span class="badge">🎉 對戰結束</span>
+          <h1 style="margin-top:8px">最終榮耀頒獎台</h1>
+          <p id="podium-subtitle">感謝大家參與本場猜歌派對！</p>
+          <div class="podium-stage" id="podium-stage"></div>
+          <div class="row" style="justify-content:center;margin-top:26px">
+            <button type="button" class="btn btn-primary hidden" id="btn-podium-lobby">🔄 回到等候室再戰一局（保留所有人）</button>
+            <button type="button" class="btn btn-ghost" id="btn-podium-leave">離開房間回首頁</button>
           </div>
+          <p class="field-hint hidden" id="podium-wait-host" style="margin-top:10px">等待房主開啟下一局…</p>
+        </section>
 
-          <!-- unified media controls bar (audio in audio mode, active video in video mode) -->
-          <div class="audiobar">
-            <audio id="audio" preload="auto"></audio>
-            <audio id="preload-audio" preload="auto" muted class="hidden"></audio>
-            <div class="seekrow">
-              <span id="cur">00:00</span>
-              <input type="range" id="seek" min="0" max="100" value="0" step="0.1" aria-label="播放進度">
-              <span id="dur">00:00</span>
-            </div>
-            <div class="controls">
-              <div class="vol">
-                <button type="button" class="mutebtn" id="mutebtn" title="靜音切換 (M)" aria-label="靜音切換">🔊</button>
-                <input type="range" id="vol" min="0" max="1" value="0.8" step="0.01" aria-label="音量">
-              </div>
-              <div class="transport">
-                <button type="button" class="iconbtn" id="back10" title="倒退10秒 (←)" aria-label="倒退10秒">⏪</button>
-                <button type="button" class="playbtn" id="playbtn" title="播放/暫停 (Space)" aria-label="播放或暫停">▶</button>
-                <button type="button" class="iconbtn" id="fwd10" title="快轉10秒 (→)" aria-label="快轉10秒">⏩</button>
-              </div>
-              <button type="button" class="chorusbtn" id="chorusbtn" title="跳至副歌精華 0:45 (C)">🔥 跳至副歌</button>
-            </div>
-            <div id="bufmsg" class="bufmsg" aria-live="polite"></div>
+        <section class="card" id="podium-awards-section">
+          <h3 style="margin:0 0 12px;font-size:16.5px;font-weight:900">🏅 本局趣味稱號</h3>
+          <div class="awards-grid" id="podium-awards"></div>
+        </section>
+
+        <section class="card">
+          <h3 style="margin:0 0 12px;font-size:16.5px;font-weight:900">📊 完整排名</h3>
+          <div class="leaderboard-list" id="podium-standings"></div>
+        </section>
+
+        <section class="card">
+          <div class="row-between" style="margin-bottom:12px">
+            <h3 style="margin:0;font-size:16.5px;font-weight:900">🎵 本局完整歌單回顧</h3>
+            <button type="button" class="btn btn-secondary sm" id="btn-copy-playlist">📋 複製本局歌單</button>
           </div>
-
-          <!-- choices -->
-          <div class="choices" id="choices"></div>
-
-          <div class="kbd-bar" id="kbd-bar">
-            快捷鍵：<kbd>1</kbd>~<kbd>6</kbd> 選答案 · <kbd>Space</kbd> 播放/暫停 · <kbd>←</kbd><kbd>→</kbd> ±10秒 · <kbd>C</kbd> 跳副歌 · <kbd>H</kbd> 提示 · <kbd>N</kbd> 下一題/略過
-          </div>
-
-          <!-- reveal -->
-          <div class="reveal" id="reveal">
-            <div class="rtitle" id="r-title"></div>
-            <div class="rmeta" id="r-meta"></div>
-          </div>
-
-          <!-- actions -->
-          <div class="actionrow">
-            <span class="verdict" id="verdict" aria-live="polite"></span>
-            <div style="flex:1"></div>
-            <button type="button" class="btn-ghost hidden" id="retrybtn">🔄 重新載入影片</button>
-            <button type="button" class="btn-ghost" id="skipbtn">略過</button>
-            <button type="button" class="btn-next hidden" id="nextbtn">下一題 ▸</button>
-          </div>
-        </div>
-      </section>
-
-      <!-- SESSION HISTORY CARD -->
-      <section class="card history-card hidden" id="history-card">
-        <div class="history-head">
-          <h3>📜 本局答題歷程</h3>
-          <span style="font-size:12px;color:var(--ink-soft)" id="history-count">0 題</span>
-        </div>
-        <div class="history-list" id="history-list"></div>
-      </section>
-    </div>
-
-    <!-- RIGHT: settings -->
-    <aside class="card panel">
-      <div class="seg" role="tablist" aria-label="遊戲模式">
-        <button type="button" class="on" id="mode-audio" role="tab" aria-selected="true">🎵 聽歌猜動畫</button>
-        <button type="button" id="mode-video" role="tab" aria-selected="false">🎬 看影片猜動畫</button>
-        <button type="button" id="mode-vocaloid" role="tab" aria-selected="false">🎤 VOCALOID</button>
+          <div class="recap-list" id="podium-recap"></div>
+        </section>
       </div>
+    </section>
 
-      <!-- VIDEO MODE OPTIONS (shown only when Video Quiz Mode is active) -->
-      <div class="block video-opts hidden" id="video-settings-block">
-        <h4>🎬 影片猜題設定</h4>
-        <div>
-          <label class="field-label" for="videoPlayMode">隨機播放方式</label>
-          <select id="videoPlayMode" style="width:100%" aria-label="隨機播放方式">
-            <option value="random_seek" selected>🎲 隨機空降順播（避開頭尾標題卡）</option>
-            <option value="clip10">⏱️ 隨機 10 秒短片段（自動循環）</option>
-          </select>
-        </div>
-        <div>
-          <label class="field-label" for="videoAudioMode">開局預設聲音</label>
-          <select id="videoAudioMode" style="width:100%" aria-label="開局預設聲音">
-            <option value="unmuted" selected>🔊 影音同步（預設有聲）</option>
-            <option value="muted">🔇 純看畫面（預設靜音盲猜）</option>
-          </select>
-        </div>
-        <div>
-          <label class="field-label" for="videoPreloadCount">波次預下載緩衝（每波 3 題 / CD 15 秒）</label>
-          <select id="videoPreloadCount" style="width:100%" aria-label="波次預下載緩衝上限">
-            <option value="6" selected>📦 預載 6 題（2 波補滿，流暢防 503 推薦）</option>
-            <option value="8">📦📦 預載 8 題（大緩衝，適合快速連刷）</option>
-            <option value="3">⚡ 預載 3 題（1 波即滿，較省記憶體）</option>
-            <option value="1">⚡ 預載 1 題（最省流量）</option>
-            <option value="0">🛡️ 關閉預載（只載入目前題目）</option>
-          </select>
-          <div class="field-hint">全域硬限制同時最多 1 個請求：每抓滿 3 支未快取影片自動冷卻 15 秒，CD 結束立即補下一波；命中邊緣快取不扣波次額度。</div>
-        </div>
-        <div id="nc-only-wrap">
-          <label class="check"><input type="checkbox" id="ncOnly"> 僅限官方無字幕 (NC)</label>
-          <div class="field-hint">未勾選時仍會自動優先挑選無字幕版；勾選後可完全避免片頭人員字幕，較適合 2023 年以前番劇。</div>
-        </div>
-      </div>
-
-      <!-- VOCALOID MODE OPTIONS -->
-      <div class="block video-opts hidden" id="voca-settings-block">
-        <h4>🎤 VOCALOID 猜歌設定</h4>
-        <div>
-          <label class="field-label" for="vocaPool">曲庫範圍（依 VocaDB 評分排行）</label>
-          <select id="vocaPool" style="width:100%" aria-label="VOCALOID 曲庫範圍">
-            <option value="hot" selected>🔥 熱門名曲（前 500 名，推薦）</option>
-            <option value="wide">🎶 進階曲庫（前 3000 名）</option>
-            <option value="deep">🕵️ 深度挖掘（前 15000 名，冷門挑戰）</option>
-          </select>
-          <div class="field-hint">只抽 VocaDB 標記為「原創曲」且有 YouTube PV 的歌曲，依發表年份篩選（最早 2004 年）。答題前只聽聲音，作答後揭曉 PV；若影片不允許嵌入會自動換下一首、不計分。</div>
-        </div>
-      </div>
-
-      <div class="block" id="year-block">
-        <h4>所選年份範圍</h4>
-        <div class="rangelabel">目前：<b><span id="lbl-from">2010</span> ～ <span id="lbl-to">2026</span></b></div>
-        <div class="row">
-          <select id="yearFrom" aria-label="起始年份"></select>
-          <span class="arrowsep">至</span>
-          <select id="yearTo" aria-label="結束年份"></select>
-        </div>
-        <div class="presets" id="year-presets">
-          <button type="button" class="chip" data-from="1963" data-to="1999">經典 ~90s</button>
-          <button type="button" class="chip" data-from="2000" data-to="2009">2000s</button>
-          <button type="button" class="chip" data-from="2010" data-to="2019">2010s</button>
-          <button type="button" class="chip" data-preset="recent5">近五年新番</button>
-          <button type="button" class="chip" data-preset="all">全部年份</button>
-        </div>
-      </div>
-
-      <div class="block">
-        <h4>難易度</h4>
-        <select id="difficulty" style="width:100%" aria-label="難易度">
-          <option value="easy">簡單（3 選 1）</option>
-          <option value="normal" selected>普通（4 選 1）</option>
-          <option value="hard">困難（6 選 1）</option>
-        </select>
-      </div>
-
-      <div class="block" id="op-block">
-        <h4>片頭 / 片尾</h4>
-        <div class="row" style="justify-content:space-between">
-          <label class="check"><input type="checkbox" id="opOnly"> 僅限片頭 (OP)</label>
-        </div>
-      </div>
-
-      <button type="button" class="btn btn-primary" id="startbtn">🎵 開始聽歌猜題！</button>
-      <button type="button" class="btn-share" id="sharebtn">🔗 複製目前題庫挑戰連結</button>
-      <button type="button" class="hint-link" id="howto">點我看出題技巧</button>
-      <div id="howbox" class="hidden" style="font-size:12.5px;color:var(--ink-soft);line-height:1.8">
-        年份越大、範圍越窄，題目越集中近年熱門番。系統內建跨局防重複記憶（最近 200 題）與真隨機抽樣。<br>
-        <b>🎵 聽歌模式</b>：可按「🔥 跳至副歌」直奔 0:45 精華段落。<br>
-        <b>🎬 影片模式</b>：支援全年份與 2026 新番，採全域單請求波次預下載（每波 3 支未快取影片、冷卻 15 秒後自動補滿緩衝池），兼顧 0 秒切題與防 503 限流。<br>
-        <b>🎤 VOCALOID 模式</b>：從 VocaDB 依年份與熱門程度隨機抽原創曲，聽 YouTube 音訊猜曲名，提示可看年份、P主與歌手。<br>
-        動漫資料與媒體來自 <b>AnimeThemes.moe</b>，VOCALOID 資料來自 <b>VocaDB</b>、音源為 YouTube，需要連網。
-      </div>
-    </aside>
+    <footer class="app-footer">
+      資料來源：<a href="https://animethemes.moe" target="_blank" rel="noopener noreferrer">AnimeThemes.moe</a> ＆
+      <a href="https://vocadb.net" target="_blank" rel="noopener noreferrer">VocaDB</a>（YouTube 嵌入播放）·
+      多人即時房間由 Cloudflare Workers + Durable Objects 驅動。僅供個人娛樂與朋友同樂。
+    </footer>
   </div>
 
-  <footer>
-    資料來源：<a href="https://animethemes.moe" target="_blank" rel="noopener noreferrer">AnimeThemes.moe</a>（社群維護的開放資料庫）、<a href="https://vocadb.net" target="_blank" rel="noopener noreferrer">VocaDB</a>（VOCALOID 曲目資料，音源為 YouTube 嵌入播放）。本工具僅供個人娛樂使用。
-  </footer>
-</div>
-
-<script src="config.js" onerror="window.APP_CONFIG=window.APP_CONFIG||{}"></script>
-<script type="module">
-/* ------------------------------------------------------------------ *
- *  端點設定：
- *  1) AnimeThemes GraphQL (https://graphql.animethemes.moe/) — 原生 CORS
- *  2) openings.moe API (https://openings.moe/api/) — 原生 CORS，免 503 限流
- * ------------------------------------------------------------------ */
-const CFG = window.APP_CONFIG || {};
-const GQL_ENDPOINT = CFG.graphqlUrl || "https://graphql.animethemes.moe/";
-const MEDIA_PROXY_PREFIX = CFG.mediaProxyUrl || "";
-
-// 主力 AnimeThemes 抽題端點：伺服器端全區間真隨機抽樣
-const GQL_SHUFFLE_QUERY = `
-query ($gte: Int!, $lte: Int!, $first: Int!, $types: [ThemeType!]) {
-  animethemeShuffle(year_gte: $gte, year_lte: $lte, type: $types, first: $first) {
-    id
-    type
-    sequence
-    anime {
-      id
-      year
-      title { romaji native english }
-      synonyms { text language }
-      images { nodes { facet link } }
-    }
-    song {
-      title { romaji native }
-      performances {
-        alias
-        as
-        artist { name { main native } }
-      }
-    }
-    animethemeentries {
-      nsfw
-      spoiler
-      videos {
-        nodes {
-          link
-          nc
-          lyrics
-          subbed
-          resolution
-          audio { link }
-        }
-      }
-    }
-  }
-}
-`;
-
-// 備用分頁端點（極窄範圍或嚴格無字幕篩選需額外補充時使用）
-const GQL_PAGINATION_QUERY = `
-query ($year: Int!, $page: Int!, $first: Int!) {
-  animePagination(year: $year, first: $first, page: $page) {
-    paginatorInfo { lastPage total }
-    data {
-      id
-      year
-      title { romaji native english }
-      synonyms { text language }
-      images { nodes { facet link } }
-      animethemes {
-        id
-        type
-        sequence
-        song {
-          title { romaji native }
-          performances {
-            alias
-            as
-            artist { name { main native } }
-          }
-        }
-        animethemeentries {
-          nsfw
-          spoiler
-          videos {
-            nodes {
-              link
-              nc
-              lyrics
-              subbed
-              resolution
-              audio { link }
-            }
-          }
-        }
-      }
-    }
-  }
-}
-`;
-
-const CJK = /[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff\uff66-\uff9d]/;
-
-function safeHttpUrl(raw) {
-  if (!raw || typeof raw !== "string") return null;
-  try {
-    const u = new URL(raw, location.href);
-    return (u.protocol === "https:" || u.protocol === "http:") ? u.href : null;
-  } catch (_) {
-    return null;
-  }
-}
-
-function buildMediaSrcWithFragment(rawUrl, startSec = null, bypassProxy = false) {
-  const safeOrig = safeHttpUrl(rawUrl);
-  if (!safeOrig) return null;
-  const base = (MEDIA_PROXY_PREFIX && !bypassProxy)
-    ? (MEDIA_PROXY_PREFIX + encodeURIComponent(safeOrig))
-    : safeOrig;
-  if (Number.isFinite(startSec) && startSec > 0) {
-    return `${base}#t=${Math.floor(startSec)}`;
-  }
-  return base;
-}
-
-function pickAnimeJa(anime) {
-  if (!anime) return null;
-  if (anime.title && typeof anime.title === "object") {
-    if (anime.title.native && CJK.test(anime.title.native)) return anime.title.native;
-  }
-  const syns = anime.synonyms || anime.animesynonyms || [];
-  let s = syns.find(x => x && (x.type || x.language || "").toLowerCase() === "native" && x.text && CJK.test(x.text));
-  if (s) return s.text;
-  s = syns.find(x => x && x.text && CJK.test(x.text));
-  if (s) return s.text;
-  const baseName = (anime.title && anime.title.romaji) || anime.name || "";
-  if (CJK.test(baseName)) return baseName;
-  return null;
-}
-
-function getAnimeRomaji(anime) {
-  if (!anime) return "（無標題）";
-  if (anime.title && typeof anime.title === "object") {
-    return anime.title.romaji || anime.title.english || anime.title.native || "（無標題）";
-  }
-  return anime.name || "（無標題）";
-}
-
-function rankVideos(entries, ncOnly = false) {
-  const seen = new Set();
-  const candidates = [];
-
-  for (const en of (entries || [])) {
-    if (!en) continue;
-    const vids = (en.videos && en.videos.nodes) || en.videos || [];
-    for (const vid of vids) {
-      if (!vid) continue;
-      const safeLink = safeHttpUrl(vid.link);
-      if (!safeLink || seen.has(safeLink)) continue;
-      if (ncOnly && !vid.nc) continue;
-      seen.add(safeLink);
-
-      let score = 0;
-      if (vid.nc) score += 100;
-      if (!vid.subbed && !vid.lyrics) score += 40;
-      if (!en.nsfw) score += 30;
-      if (!en.spoiler) score += 15;
-      if (vid.resolution === 720) score += 12;
-      else if (vid.resolution === 480) score += 8;
-      else if (vid.resolution === 1080) score += 6;
-      else score += 2;
-
-      candidates.push({
-        url: safeLink,
-        nc: Boolean(vid.nc),
-        resolution: vid.resolution || null,
-        score,
-      });
-    }
-  }
-
-  candidates.sort((a, b) => b.score - a.score);
-  return candidates;
-}
-
-function pickBestVideo(entries, ncOnly = false) {
-  const ranked = rankVideos(entries, ncOnly);
-  return ranked.length ? ranked[0] : null;
-}
-
-/* 預估安全中段起播秒數（用於 #t= Media Fragment，直接起播省下 1～2 次 Range 請求） */
-function estimateInitialStart(playMode, randFn = Math.random) {
-  if (playMode === "clip10") {
-    return Math.floor(18 + randFn() * 32); // 18s ~ 50s（90秒 OP 的安全中段）
-  }
-  return Math.floor(16 + randFn() * 38);   // 16s ~ 54s
-}
-
-/* 影片載入 metadata 後確認預估秒數是否落在安全區間內，避免短影片超界 */
-function resolveInitialWindow(duration, playMode, estStart, randFn = Math.random) {
-  if (!Number.isFinite(duration) || duration <= 0) {
-    return { start: 0, end: null, needsSeek: false };
-  }
-  const safeMin = Math.min(duration * 0.12, 12);
-  const clipLen = playMode === "clip10" ? Math.min(10, Math.max(3, duration * 0.45)) : 0;
-  const safeMax = playMode === "clip10"
-    ? Math.max(safeMin, duration - clipLen - Math.min(duration * 0.1, 8))
-    : Math.max(safeMin, duration - Math.min(duration * 0.18, 16));
-
-  if (Number.isFinite(estStart) && estStart >= safeMin && estStart <= safeMax) {
-    return {
-      start: estStart,
-      end: playMode === "clip10" ? Math.min(duration, Math.round((estStart + clipLen) * 10) / 10) : null,
-      needsSeek: false,
-    };
-  }
-  const fallback = computeRandomWindow(duration, playMode, null, randFn);
-  return { ...fallback, needsSeek: true };
-}
-
-/* 計算影片隨機播放起點（手動重抽或短片修正時使用） */
-function computeRandomWindow(duration, playMode, prevStart = null, randFn = Math.random) {
-  if (!Number.isFinite(duration) || duration <= 0) {
-    return { start: 0, end: null };
-  }
-
-  if (playMode === "clip10") {
-    const clipLen = Math.min(10, Math.max(3, duration * 0.45));
-    const headMargin = Math.min(duration * 0.12, 12);
-    const tailMargin = Math.min(duration * 0.12, 10);
-    const minStart = Math.max(0, Math.min(headMargin, Math.max(0, duration - clipLen)));
-    const maxStart = Math.max(minStart, duration - clipLen - tailMargin);
-    const span = maxStart - minStart;
-
-    let start = minStart + randFn() * span;
-    if (prevStart != null && span > 8) {
-      const minGap = Math.min(12, span * 0.4);
-      for (let i = 0; i < 8; i++) {
-        const cand = minStart + randFn() * span;
-        if (Math.abs(cand - prevStart) >= minGap) {
-          start = cand;
-          break;
-        }
-      }
-    }
-    const cleanStart = Math.floor(start * 10) / 10;
-    return {
-      start: cleanStart,
-      end: Math.min(duration, Math.round((cleanStart + clipLen) * 10) / 10),
-    };
-  }
-
-  const minStart = Math.min(duration * 0.15, 15);
-  const maxStart = Math.max(minStart, duration - Math.min(duration * 0.22, 20));
-  const span = maxStart - minStart;
-
-  let start = minStart + randFn() * span;
-  if (prevStart != null && span > 10) {
-    const minGap = Math.min(14, span * 0.35);
-    for (let i = 0; i < 8; i++) {
-      const cand = minStart + randFn() * span;
-      if (Math.abs(cand - prevStart) >= minGap) {
-        start = cand;
-        break;
-      }
-    }
-  }
-  return {
-    start: Math.floor(start * 10) / 10,
-    end: null,
-  };
-}
-
-function shuffle(a) {
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
-
-/* 洗牌題庫並：1) 保留已預載的最多 3 題於池頂原本順序；2) 盡量打散相鄰同動畫題目 */
-function shufflePreservingPinned(pool, pinnedIds) {
-  if (!Array.isArray(pool) || pool.length <= 1) return pool;
-
-  const pinOrder = Array.isArray(pinnedIds)
-    ? pinnedIds.filter(Boolean)
-    : (pinnedIds ? [pinnedIds] : []);
-
-  const pinSet = new Set(pinOrder);
-  const pinnedItems = [];
-  const rest = [];
-  for (const item of pool) {
-    if (item && pinSet.has(item.id)) pinnedItems.push(item);
-    else rest.push(item);
-  }
-
-  shuffle(rest);
-
-  for (let i = 1; i < rest.length; i++) {
-    if (rest[i].animeId != null && rest[i].animeId === rest[i - 1].animeId) {
-      const swapIdx = rest.findIndex((x, k) => k > i && x.animeId !== rest[i - 1].animeId);
-      if (swapIdx !== -1) {
-        [rest[i], rest[swapIdx]] = [rest[swapIdx], rest[i]];
-      }
-    }
-  }
-
-  pool.length = 0;
-  pool.push(...rest, ...pinnedItems);
-  return pool;
-}
-
-/* ---------- state & persistent cross-session recent memory ---------- */
-const NOW_YEAR = new Date().getFullYear();
-const BEST_KEY = "tanime_quiz_best_v1";
-const RECENT_KEY = "tanime_quiz_recent_v1";
-const RECENT_MAX = 200;
-
-function loadBest() {
-  try {
-    const raw = JSON.parse(localStorage.getItem(BEST_KEY) || "{}");
-    return {
-      bestScore: Number.isFinite(raw.bestScore) ? raw.bestScore : 0,
-      bestStreak: Number.isFinite(raw.bestStreak) ? raw.bestStreak : 0,
-    };
-  } catch (_) {
-    return { bestScore: 0, bestStreak: 0 };
-  }
-}
-
-function saveBest(bestScore, bestStreak) {
-  try {
-    localStorage.setItem(BEST_KEY, JSON.stringify({ bestScore, bestStreak }));
-  } catch (_) {}
-}
-
-function loadRecentIds() {
-  try {
-    const arr = JSON.parse(localStorage.getItem(RECENT_KEY) || "[]");
-    if (Array.isArray(arr)) return arr.filter(x => typeof x === "string").slice(-RECENT_MAX);
-  } catch (_) {}
-  return [];
-}
-
-function rememberRecentId(themeId) {
-  if (!themeId) return;
-  const idx = recentIdsList.indexOf(themeId);
-  if (idx !== -1) recentIdsList.splice(idx, 1);
-  recentIdsList.push(themeId);
-  if (recentIdsList.length > RECENT_MAX) recentIdsList.shift();
-  recentIdsSet.add(themeId);
-  if (recentIdsSet.size > RECENT_MAX + 20) {
-    recentIdsSet.clear();
-    for (const id of recentIdsList) recentIdsSet.add(id);
-  }
-  try {
-    localStorage.setItem(RECENT_KEY, JSON.stringify(recentIdsList));
-  } catch (_) {}
-}
-
-const initialBest = loadBest();
-const recentIdsList = loadRecentIds();
-const recentIdsSet = new Set(recentIdsList);
-
-const S = {
-  uiMode: "audio",
-  pool: [],
-  queued: new Set(),
-  seen: new Set(),
-  nameMap: new Map(),
-  history: [],
-  cur: null,
-  score: 0,
-  streak: 0,
-  total: 0,
-  bestScore: initialBest.bestScore,
-  bestStreak: initialBest.bestStreak,
-  answered: false,
-  coverRevealed: false,
-  reqGen: 0,
-  clipRange: null,
-  cfg: {
-    mode: "audio",
-    videoSource: "animethemes",   // 停用 openings.moe，固定使用 AnimeThemes 確保年份篩選正常
-    from: 2010,
-    to: NOW_YEAR,
-    difficulty: "normal",
-    opOnly: false,
-    videoPlayMode: "random_seek", // "random_seek" | "clip10"
-    videoAudioMode: "unmuted",    // "unmuted" | "muted"
-    videoPreloadCount: 6,         // 0..8（預設波次預下載 6 題；無代理直連時自動限制最多 3 槽）
-    ncOnly: false,
-    vocaPool: "hot",             // VOCALOID 曲庫範圍：hot | wide | deep
-  },
-};
-
-const CHOICES_BY_DIFF = { easy: 3, normal: 4, hard: 6 };
-const pageCache = new Map();
-const yearLastPage = new Map();
-const visitedYearPages = new Set();
-
-/* ---------- DOM helpers ---------- */
-const el = id => document.getElementById(id);
-
-function syncBodyModeClass() {
-  const isVideo = el("game").classList.contains("hidden")
-    ? (S.uiMode === "video")
-    : (S.cfg.mode === "video");
-  if (document.body && document.body.classList) {
-    document.body.classList.toggle("mode-video", isVideo);
-  }
-}
-
-function setUiMode(mode) {
-  S.uiMode = (mode === "video" || mode === "vocaloid") ? mode : "audio";
-  const isVideo = S.uiMode === "video";
-  const isVoca = S.uiMode === "vocaloid";
-  const isAudio = S.uiMode === "audio";
-
-  el("mode-audio").classList.toggle("on", isAudio);
-  el("mode-audio").setAttribute("aria-selected", String(isAudio));
-  el("mode-video").classList.toggle("on", isVideo);
-  el("mode-video").setAttribute("aria-selected", String(isVideo));
-  el("mode-vocaloid").classList.toggle("on", isVoca);
-  el("mode-vocaloid").setAttribute("aria-selected", String(isVoca));
-
-  el("video-settings-block").classList.toggle("hidden", !isVideo);
-  el("voca-settings-block").classList.toggle("hidden", !isVoca);
-  el("op-block").classList.toggle("hidden", isVoca);
-  el("startbtn").textContent = isVideo
-    ? "🎬 開始看影片猜題！"
-    : (isVoca ? "🎤 開始 VOCALOID 猜歌！" : "🎵 開始聽歌猜題！");
-  syncBodyModeClass();
-
-  if (!el("hero").classList.contains("hidden")) {
-    el("hero-note").textContent = isVideo ? "🎬" : (isVoca ? "🎤" : "♪");
-    el("hero-title").textContent = isVideo ? "看 OP/ED 猜動畫！" : (isVoca ? "聽歌猜 VOCALOID！" : "我要猜動漫歌！");
-    el("hero-desc").textContent = isVideo
-      ? "從 AnimeThemes 資料庫依所選年份即時真隨機抽題，採 #t= 省請求載入與限流保護預載，大畫面流暢看 OP/ED 猜動畫！"
-      : (isVoca
-        ? "從 VocaDB 依發表年份與熱門程度隨機抽出 VOCALOID 原創曲，只聽聲音猜曲名，作答後揭曉 YouTube PV。挑選右側的曲庫範圍、年份與難度，按「開始 VOCALOID 猜歌！」開始。"
-        : "從 AnimeThemes 資料庫即時真隨機抽題，聽片頭/片尾曲猜是哪部動畫。挑選右側的模式、年份與難度，按「開始聽歌猜題！」開始。");
-  }
-}
-
-/* ---------- year selects & presets ---------- */
-function syncPresetHighlight() {
-  const f = +el("yearFrom").value;
-  const t = +el("yearTo").value;
-  for (const btn of document.querySelectorAll("#year-presets .chip")) {
-    let pf = +btn.dataset.from;
-    let pt = +btn.dataset.to;
-    if (btn.dataset.preset === "recent5") {
-      pf = NOW_YEAR - 4;
-      pt = NOW_YEAR;
-    } else if (btn.dataset.preset === "all") {
-      pf = 1963;
-      pt = NOW_YEAR;
-    }
-    btn.classList.toggle("active", f === pf && t === pt);
-  }
-}
-
-function syncYearLabels() {
-  el("lbl-from").textContent = el("yearFrom").value;
-  el("lbl-to").textContent = el("yearTo").value;
-  syncPresetHighlight();
-}
-
-function applyUrlQueryToSettings() {
-  try {
-    const sp = new URLSearchParams(location.search || "");
-    const qMode = sp.get("mode");
-    setUiMode(qMode === "video" || qMode === "vocaloid" ? qMode : "audio");
-
-    const qVpool = sp.get("vpool");
-    if (qVpool === "hot" || qVpool === "wide" || qVpool === "deep") {
-      el("vocaPool").value = qVpool;
-    }
-
-    const qVplay = sp.get("vplay");
-    if (qVplay === "random_seek" || qVplay === "clip10") {
-      el("videoPlayMode").value = qVplay;
-    }
-    const qVaudio = sp.get("vaudio");
-    if (qVaudio === "unmuted" || qVaudio === "muted") {
-      el("videoAudioMode").value = qVaudio;
-    }
-    const qVpre = sp.get("vpre");
-    if (qVpre !== null && /^(0|1|2|3|6|8)$/.test(qVpre)) {
-      const sel = el("videoPreloadCount");
-      if ([...sel.options].some(o => o.value === qVpre)) {
-        sel.value = qVpre;
-      } else if (qVpre === "2") {
-        sel.value = "3";
-      }
-    }
-    const qNc = sp.get("nc");
-    if (qNc === "1" || qNc === "true") {
-      el("ncOnly").checked = true;
-    } else if (qNc === "0" || qNc === "false") {
-      el("ncOnly").checked = false;
-    }
-
-    const qFrom = parseInt(sp.get("from"), 10);
-    const qTo = parseInt(sp.get("to"), 10);
-    if (Number.isFinite(qFrom) && qFrom >= 1963 && qFrom <= NOW_YEAR) {
-      el("yearFrom").value = String(qFrom);
-    }
-    if (Number.isFinite(qTo) && qTo >= 1963 && qTo <= NOW_YEAR) {
-      el("yearTo").value = String(qTo);
-    }
-    if (+el("yearFrom").value > +el("yearTo").value) {
-      const tmp = el("yearFrom").value;
-      el("yearFrom").value = el("yearTo").value;
-      el("yearTo").value = tmp;
-    }
-    const diff = sp.get("diff");
-    if (diff && Object.prototype.hasOwnProperty.call(CHOICES_BY_DIFF, diff)) {
-      el("difficulty").value = diff;
-    }
-    const op = sp.get("op");
-    if (op === "1" || op === "true") {
-      el("opOnly").checked = true;
-    } else if (op === "0" || op === "false") {
-      el("opOnly").checked = false;
-    }
-    syncYearLabels();
-  } catch (_) {}
-}
-
-function buildShareUrl() {
-  let f = +el("yearFrom").value;
-  let t = +el("yearTo").value;
-  if (f > t) [f, t] = [t, f];
-  const sp = new URLSearchParams();
-  if (S.uiMode === "video") {
-    sp.set("mode", "video");
-    sp.set("vplay", el("videoPlayMode").value);
-    sp.set("vaudio", el("videoAudioMode").value);
-    if (el("videoPreloadCount").value !== "6") sp.set("vpre", el("videoPreloadCount").value);
-    if (el("ncOnly").checked) sp.set("nc", "1");
-  } else if (S.uiMode === "vocaloid") {
-    sp.set("mode", "vocaloid");
-    if (el("vocaPool").value !== "hot") sp.set("vpool", el("vocaPool").value);
-  }
-  sp.set("from", String(f));
-  sp.set("to", String(t));
-  sp.set("diff", el("difficulty").value);
-  if (el("opOnly").checked && S.uiMode !== "vocaloid") sp.set("op", "1");
-  const base = location.href.split("?")[0].split("#")[0];
-  return `${base}?${sp.toString()}`;
-}
-
-(function initControls() {
-  const fromSel = el("yearFrom");
-  const toSel = el("yearTo");
-  for (let y = NOW_YEAR; y >= 1963; y--) {
-    fromSel.add(new Option(y, y));
-    toSel.add(new Option(y, y));
-  }
-  fromSel.value = String(Math.min(2010, NOW_YEAR));
-  toSel.value = String(NOW_YEAR);
-  fromSel.onchange = toSel.onchange = syncYearLabels;
-
-  for (const btn of document.querySelectorAll("#year-presets .chip")) {
-    btn.onclick = () => {
-      let pf = +btn.dataset.from;
-      let pt = +btn.dataset.to;
-      if (btn.dataset.preset === "recent5") {
-        pf = Math.max(1963, NOW_YEAR - 4);
-        pt = NOW_YEAR;
-      } else if (btn.dataset.preset === "all") {
-        pf = 1963;
-        pt = NOW_YEAR;
-      }
-      fromSel.value = String(pf);
-      toSel.value = String(pt);
-      syncYearLabels();
-    };
-  }
-
-  el("mode-audio").onclick = () => setUiMode("audio");
-  el("mode-video").onclick = () => setUiMode("video");
-  el("mode-vocaloid").onclick = () => setUiMode("vocaloid");
-
-  applyUrlQueryToSettings();
-})();
-
-el("sharebtn").onclick = async () => {
-  const url = buildShareUrl();
-  if (location.protocol !== "file:") {
-    try { history.replaceState(null, "", "?" + url.split("?")[1]); } catch (_) {}
-  }
-  const btn = el("sharebtn");
-  try {
-    await navigator.clipboard.writeText(url);
-    btn.textContent = "✅ 已複製挑戰連結！";
-  } catch (_) {
-    btn.textContent = "🔗 請複製網址列連結";
-  }
-  setTimeout(() => {
-    btn.textContent = "🔗 複製目前題庫挑戰連結";
-  }, 2200);
-};
-
-el("howto").onclick = () => {
-  el("howbox").classList.toggle("hidden");
-};
-
-/* ---------- helpers ---------- */
-function fmt(t) {
-  if (!Number.isFinite(t) || t < 0) return "00:00";
-  const m = Math.floor(t / 60);
-  const s = Math.floor(t % 60);
-  return String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
-}
-
-/* 將單一 AnimeThemes theme + anime 轉為標準化題目物件 */
-function extractSingleTheme(th, anime) {
-  if (!th || !anime) return null;
-  if (S.cfg.opOnly && th.type !== "OP") return null;
-
-  const isVideoMode = S.cfg.mode === "video";
-  let audioUrl = null;
-  for (const en of (th.animethemeentries || [])) {
-    const vids = (en && en.videos && en.videos.nodes) || (en && en.videos) || [];
-    for (const vid of vids) {
-      const safeLink = safeHttpUrl(vid && vid.audio && vid.audio.link);
-      if (safeLink) {
-        audioUrl = safeLink;
-        break;
-      }
-    }
-    if (audioUrl) break;
-  }
-
-  const rankedVideos = rankVideos(th.animethemeentries, isVideoMode && S.cfg.ncOnly);
-  const bestVid = rankedVideos.length ? rankedVideos[0] : null;
-
-  if (isVideoMode) {
-    if (!bestVid) return null;
-  } else {
-    if (!audioUrl) return null;
-  }
-
-  const imgNodes = (anime.images && anime.images.nodes) || anime.images || [];
-  const coverObj = imgNodes.find(im => im && /large_cover|cover/i.test(im.facet || "")) || imgNodes[0];
-  const coverUrl = coverObj ? safeHttpUrl(coverObj.link) : null;
-
-  const animeJa = pickAnimeJa(anime);
-  const animeRomaji = getAnimeRomaji(anime);
-  const animeDisplay = animeJa || animeRomaji;
-
-  const song = th.song || {};
-  let songTitle = "（無資料）";
-  if (song.title && typeof song.title === "object") {
-    songTitle = song.title.native || song.title.romaji || "（無資料）";
-  } else if (typeof song.title_native === "string" || typeof song.title === "string") {
-    songTitle = song.title_native || song.title || "（無資料）";
-  }
-
-  let artistList = [];
-  if (Array.isArray(song.performances)) {
-    artistList = song.performances.map(p => {
-      if (!p) return null;
-      const aName = p.artist && p.artist.name;
-      if (aName && typeof aName === "object") {
-        return aName.native || p.alias || aName.main || null;
-      }
-      return p.alias || (p.artist && p.artist.name) || null;
-    }).filter(Boolean);
-  } else if (Array.isArray(song.artists)) {
-    artistList = song.artists.map(a => a && a.name).filter(Boolean);
-  }
-
-  return {
-    id: "th" + th.id,
-    source: "animethemes",
-    animeId: anime.id,
-    animeDisplay,
-    animeRomaji,
-    year: anime.year,
-    type: th.type + (th.sequence ? (" " + th.sequence) : ""),
-    songTitle,
-    artists: artistList.length ? artistList.join(" × ") : "（無資料）",
-    cover: coverUrl,
-    audio: audioUrl,
-    video: bestVid ? bestVid.url : null,
-    videoUrls: rankedVideos.map(v => v.url),
-    videoNc: bestVid ? bestVid.nc : false,
-  };
-}
-
-function extractThemes(anime) {
-  const out = [];
-  if (!anime) return out;
-  for (const th of (anime.animethemes || [])) {
-    const item = extractSingleTheme(th, anime);
-    if (item) out.push(item);
-  }
-  return out;
-}
-
-/* ---- 高隨機抽題引擎（AnimeThemes GraphQL animethemeShuffle + 備援分頁） ---- */
-const SHUFFLE_BATCH = 25;
-const FETCH_SIZE = 15;
-const PER_FILL = 8;
-let recentYears = [];
-let activeAbort = null;
-
-async function postGraphQL(query, variables, signal) {
-  const payload = JSON.stringify({ query, variables });
-  const headers = { "Content-Type": "application/json", "Accept": "application/json" };
-
-  let res;
-  try {
-    res = await fetch(GQL_ENDPOINT, { method: "POST", headers, body: payload, signal });
-  } catch (err) {
-    if (signal && signal.aborted) throw err;
-    if (location.protocol !== "file:" && GQL_ENDPOINT !== "/graphql") {
-      res = await fetch("/graphql", { method: "POST", headers, body: payload, signal });
-    } else {
-      throw err;
-    }
-  }
-
-  if (!res.ok) throw new Error("HTTP " + res.status);
-  const json = await res.json();
-  if (json.errors && json.errors.length) {
-    throw new Error(json.errors[0].message || "GraphQL 查詢錯誤");
-  }
-  return json.data || {};
-}
-
-function getPinnedPoolIds() {
-  const pinned = [];
-  for (let i = 0; i < slotState.length; i++) {
-    if (i !== activeVideoIdx && slotState[i] && !slotState[i].failed && slotState[i].qId) {
-      pinned.push(slotState[i].qId);
-    }
-  }
-  return pinned;
-}
-
-function enqueueCandidates(candidates, allowRecentFallback = false, perFill = PER_FILL) {
-  const fresh = [];
-  const recents = [];
-  const usedAnimeInBatch = new Set();
-
-  shuffle(candidates);
-  for (const th of candidates) {
-    if (!th || S.seen.has(th.id) || S.queued.has(th.id)) continue;
-    if (th.animeId != null && usedAnimeInBatch.has(th.animeId)) continue;
-    usedAnimeInBatch.add(th.animeId);
-    if (recentIdsSet.has(th.id)) recents.push(th);
-    else fresh.push(th);
-  }
-
-  const chosen = fresh.slice(0, perFill);
-  if (allowRecentFallback && chosen.length < 3 && recents.length > 0) {
-    chosen.push(...recents.slice(0, perFill - chosen.length));
-  }
-
-  for (const th of chosen) {
-    S.queued.add(th.id);
-    S.pool.push(th);
-  }
-  shufflePreservingPinned(S.pool, getPinnedPoolIds());
-  return chosen.length;
-}
-
-/* AnimeThemes GraphQL animethemeShuffle + 分頁備援 */
-async function fillPoolShuffle(signal, allowRecentFallback = false) {
-  const vars = {
-    gte: S.cfg.from,
-    lte: S.cfg.to,
-    first: SHUFFLE_BATCH,
-    types: S.cfg.opOnly ? ["OP"] : null,
-  };
-  const data = await postGraphQL(GQL_SHUFFLE_QUERY, vars, signal);
-  const list = data.animethemeShuffle || [];
-  const candidates = [];
-
-  for (const th of list) {
-    const a = th && th.anime;
-    if (!a) continue;
-    if (a.id != null) {
-      S.nameMap.set(a.id, pickAnimeJa(a) || getAnimeRomaji(a));
-    }
-    const item = extractSingleTheme(th, a);
-    if (item) candidates.push(item);
-  }
-
-  return enqueueCandidates(candidates, allowRecentFallback);
-}
-
-function pickYear() {
-  const { from, to } = S.cfg;
-  const span = to - from + 1;
-  const avoid = Math.min(recentYears.length, Math.max(0, span - 1));
-  for (let i = 0; i < 10; i++) {
-    const y = from + Math.floor(Math.random() * span);
-    if (!recentYears.slice(-avoid).includes(y)) {
-      recentYears.push(y);
-      if (recentYears.length > 4) recentYears.shift();
-      return y;
-    }
-  }
-  return from + Math.floor(Math.random() * span);
-}
-
-async function fetchYearGraphQL(year, page, signal) {
-  const key = `${year}:${page}`;
-  if (pageCache.has(key)) return pageCache.get(key);
-
-  const data = await postGraphQL(GQL_PAGINATION_QUERY, { year, page, first: FETCH_SIZE }, signal);
-  const pageData = data.animePagination || {};
-  const lastPage = Math.max(1, (pageData.paginatorInfo && pageData.paginatorInfo.lastPage) || 1);
-  const list = pageData.data || [];
-
-  yearLastPage.set(year, lastPage);
-  const result = { lastPage, list };
-  if (pageCache.size > 60) pageCache.clear();
-  pageCache.set(key, result);
-  return result;
-}
-
-async function fillPoolPagination(signal, allowRecentFallback = false) {
-  const year = pickYear();
-  let knownLast = yearLastPage.get(year);
-
-  if (!knownLast) {
-    const firstRes = await fetchYearGraphQL(year, 1, signal);
-    knownLast = firstRes.lastPage;
-    if (knownLast === 1) {
-      visitedYearPages.add(`${year}:1`);
-      const bucket = [];
-      for (const a of firstRes.list) {
-        if (!a) continue;
-        if (a.id != null) S.nameMap.set(a.id, pickAnimeJa(a) || getAnimeRomaji(a));
-        bucket.push(...extractThemes(a));
-      }
-      return enqueueCandidates(bucket, allowRecentFallback);
-    }
-  }
-
-  const unvisited = [];
-  for (let p = 1; p <= knownLast; p++) {
-    if (!visitedYearPages.has(`${year}:${p}`)) unvisited.push(p);
-  }
-  const page = unvisited.length
-    ? unvisited[Math.floor(Math.random() * unvisited.length)]
-    : (1 + Math.floor(Math.random() * knownLast));
-  visitedYearPages.add(`${year}:${page}`);
-
-  const { list } = await fetchYearGraphQL(year, page, signal);
-  const bucket = [];
-  for (const a of list) {
-    if (!a) continue;
-    if (a.id != null) S.nameMap.set(a.id, pickAnimeJa(a) || getAnimeRomaji(a));
-    bucket.push(...extractThemes(a));
-  }
-  return enqueueCandidates(bucket, allowRecentFallback);
-}
-
-async function ensurePool(min, signal) {
-  if (S.cfg.mode === "vocaloid") {
-    let vocaErr = null;
-    for (let r = 0; r < 5 && S.pool.length < min; r++) {
-      try {
-        const added = await fillPoolVocaloid(signal, r >= 2);
-        if (added === 0 && !vocaYearRange().valid) break;
-      } catch (err) {
-        if (signal && signal.aborted) throw err;
-        vocaErr = err;
-      }
-    }
-    if (S.pool.length === 0 && vocaErr) throw vocaErr;
-    return;
-  }
-
-  const maxRounds = (S.cfg.mode === "video" && S.cfg.ncOnly) ? 6 : 4;
-  let lastErr = null;
-  let shuffleFailed = false;
-
-  for (let r = 0; r < maxRounds && S.pool.length < min; r++) {
-    const allowRecent = r >= 2;
-    try {
-      if (!shuffleFailed) {
-        const added = await fillPoolShuffle(signal, allowRecent);
-        if (added === 0 && r >= 1) {
-          await fillPoolPagination(signal, allowRecent);
-        }
-      } else {
-        await fillPoolPagination(signal, allowRecent);
-      }
-    } catch (err) {
-      if (signal && signal.aborted) throw err;
-      lastErr = err;
-      if (!shuffleFailed) {
-        shuffleFailed = true;
-        try {
-          await fillPoolPagination(signal, allowRecent);
-        } catch (err2) {
-          lastErr = err2;
-        }
-      }
-    }
-  }
-
-  if (S.pool.length === 0 && lastErr) {
-    throw lastErr;
-  }
-}
-
-/* ---------- UI flow ---------- */
-function showError(titleText, detailLines) {
-  el("loading").classList.add("hidden");
-  el("question").classList.add("hidden");
-  const e = el("error");
-  e.classList.remove("hidden");
-  e.textContent = "";
-
-  const box = document.createElement("div");
-  box.className = "errbox";
-  const b = document.createElement("b");
-  b.textContent = titleText;
-  box.appendChild(b);
-
-  for (const line of detailLines) {
-    const div = document.createElement("div");
-    div.textContent = line;
-    box.appendChild(div);
-  }
-  e.appendChild(box);
-}
-
-function updateScore() {
-  if (S.score > S.bestScore) S.bestScore = S.score;
-  if (S.streak > S.bestStreak) S.bestStreak = S.streak;
-  saveBest(S.bestScore, S.bestStreak);
-
-  el("sb-score").textContent = S.score;
-  el("sb-streak").textContent = S.streak;
-  el("sb-total").textContent = S.total;
-  el("sb-best").textContent = `${S.bestScore} / ${S.bestStreak}`;
-}
-updateScore();
-
-function recordHistory(q, statusIcon) {
-  S.history.unshift({
-    icon: statusIcon,
-    modeTag: S.cfg.mode === "video" ? "🎬" : (S.cfg.mode === "vocaloid" ? "🎤" : "♪"),
-    animeDisplay: q.animeDisplay,
-    type: q.type,
-    year: q.year,
-    songTitle: q.songTitle,
-    artists: q.artists,
-  });
-  const card = el("history-card");
-  card.classList.remove("hidden");
-  el("history-count").textContent = `${S.history.length} 題`;
-
-  const list = el("history-list");
-  list.textContent = "";
-  for (const item of S.history.slice(0, 30)) {
-    const row = document.createElement("div");
-    row.className = "h-item";
-
-    const left = document.createElement("div");
-    const main = document.createElement("span");
-    main.className = "h-main";
-    main.textContent = `${item.icon} ${item.animeDisplay}`;
-    const tag = document.createElement("span");
-    tag.className = "h-tag";
-    tag.textContent = item.year ? `${item.type} · ${item.year}` : item.type;
-    left.append(main, tag);
-
-    const right = document.createElement("div");
-    right.className = "h-song";
-    right.textContent = `${item.modeTag} ${item.songTitle} — ${item.artists}`;
-
-    row.append(left, right);
-    list.appendChild(row);
-  }
-}
-
-/* ---------- Single-Flight Wave Pre-Download Blob Pool + 4-Slot Video Manager ---------- */
-const audio = el("audio");
-const videoSlots = [el("video-a"), el("video-b"), el("video-c"), el("video-d")];
-const slotCleanups = [null, null, null, null];
-const slotState = [null, null, null, null];
-const slotAborts = [null, null, null, null];
-const slotBlobUrls = [null, null, null, null];
-let activeVideoIdx = 0;
-let activeVideoRetry = null;
-let activeProxyCacheStatus = ""; // "", "HIT", "MISS"
-let preloadScheduleTimer = null;
-let preloadHudTicker = null;
-let preloadCooldownUntil = 0;
-
-// 全域硬限制：同時最多 1 筆媒體請求，每波抓滿 3 次源站 MISS 後強制冷卻 15 秒再補下一波
-const WAVE_ORIGIN_LIMIT = 3;
-const WAVE_COOLDOWN_MS = 15000;
-const VIDEO_REQUEST_GAP_MS = 1200;
-const PROXY_FETCH_TIMEOUT_MS = 35000;
-const BLOB_POOL_MAX_BYTES = (typeof navigator !== "undefined" && /Mobi|Android/i.test(navigator.userAgent || ""))
-  ? 140 * 1024 * 1024
-  : 320 * 1024 * 1024;
-
-let nextVideoRequestAt = 0;
-let videoRetryAt = 0;
-let videoRetryStatus = 0;
-let waveOriginCount = 0;
-let waveFirstMissAt = 0;
-let waveCooldownUntil = 0;
-let inFlightMedia = null; // { kind, qId, url, ctrl, promise, poolReady, counted, startedAt }
-const videoBlobPool = new Map(); // qId -> { qId, url, objUrl, bytes, cacheStatus, createdAt }
-const prefetchPermanentFails = new Set();
-let poolRefillInFlight = false;
-
-function getEffectivePreloadLimit() {
-  const maxAllowed = MEDIA_PROXY_PREFIX ? 8 : 3;
-  return Math.min(maxAllowed, Math.max(0, S.cfg.videoPreloadCount || 0));
-}
-
-function getDesiredPoolSize() {
-  const diffNeed = (CHOICES_BY_DIFF[S.cfg.difficulty] || 4) + 5;
-  const preNeed = S.cfg.mode === "video" ? (getEffectivePreloadLimit() + 3) : 0;
-  return Math.max(diffNeed, preNeed);
-}
-
-function syncWaveWindow(now = Date.now()) {
-  if (waveCooldownUntil > 0 && now >= waveCooldownUntil) {
-    waveCooldownUntil = 0;
-    waveOriginCount = 0;
-    waveFirstMissAt = 0;
-  } else if (waveOriginCount > 0 && waveFirstMissAt > 0 && (now - waveFirstMissAt) >= WAVE_COOLDOWN_MS) {
-    waveOriginCount = 0;
-    waveFirstMissAt = 0;
-  }
-}
-
-function getWaveGateUntil(now = Date.now()) {
-  syncWaveWindow(now);
-  return Math.max(videoRetryAt, waveCooldownUntil, nextVideoRequestAt);
-}
-
-function recordWaveOriginResult(cacheStatus, now = Date.now()) {
-  syncWaveWindow(now);
-  if (/^HIT$/i.test(String(cacheStatus || "").trim())) {
-    // 邊緣快取命中未打源站：不扣本波 3 次額度
-    nextVideoRequestAt = Math.max(nextVideoRequestAt, now + 200);
-    return { hit: true, waveFull: false };
-  }
-  if (waveOriginCount === 0) waveFirstMissAt = now;
-  waveOriginCount++;
-  nextVideoRequestAt = Math.max(nextVideoRequestAt, now + VIDEO_REQUEST_GAP_MS);
-  if (waveOriginCount >= WAVE_ORIGIN_LIMIT) {
-    waveOriginCount = 0;
-    waveFirstMissAt = 0;
-    waveCooldownUntil = Math.max(waveCooldownUntil, now + WAVE_COOLDOWN_MS);
-    return { hit: false, waveFull: true };
-  }
-  return { hit: false, waveFull: false };
-}
-
-function recordVideoBackoff(response) {
-  if (response.status !== 429 && response.status !== 503) return;
-  const raw = (response.headers.get("Retry-After") || "").trim();
-  const now = Date.now();
-  const deadline = /^\d+$/.test(raw) ? now + Number(raw) * 1000 : (/[a-z]/i.test(raw) ? Date.parse(raw) : NaN);
-  const until = Number.isSafeInteger(deadline) ? Math.max(now + VIDEO_REQUEST_GAP_MS, deadline) : now + WAVE_COOLDOWN_MS;
-  if (until >= videoRetryAt) {
-    videoRetryAt = until;
-    videoRetryStatus = response.status;
-  }
-  waveOriginCount = 0;
-  waveFirstMissAt = 0;
-  waveCooldownUntil = Math.max(waveCooldownUntil, videoRetryAt);
-  triggerPreloadCooldown(videoRetryAt - now);
-}
-
-function getVideoBlobPoolBytes() {
-  let total = 0;
-  for (const item of videoBlobPool.values()) {
-    total += item && item.bytes ? item.bytes : 0;
-  }
-  return total;
-}
-
-function putVideoBlobPool(qId, url, blob, cacheStatus) {
-  if (!qId || !blob) return null;
-  const prev = videoBlobPool.get(qId);
-  if (prev && prev.objUrl) {
-    URL.revokeObjectURL(prev.objUrl);
-  }
-  const objUrl = URL.createObjectURL(blob);
-  const entry = {
-    qId,
-    url,
-    objUrl,
-    bytes: blob.size || 0,
-    cacheStatus: cacheStatus || "",
-    createdAt: Date.now(),
-  };
-  videoBlobPool.set(qId, entry);
-  updatePreloadPill();
-  return entry;
-}
-
-function takeVideoBlobPool(qId) {
-  const entry = videoBlobPool.get(qId);
-  if (!entry) return null;
-  videoBlobPool.delete(qId);
-  updatePreloadPill();
-  return entry;
-}
-
-function pruneVideoBlobPool(keepIds) {
-  let removed = false;
-  for (const [qId, entry] of videoBlobPool.entries()) {
-    if (!keepIds.has(qId)) {
-      if (entry && entry.objUrl) URL.revokeObjectURL(entry.objUrl);
-      videoBlobPool.delete(qId);
-      removed = true;
-    }
-  }
-  if (removed) updatePreloadPill();
-}
-
-function clearVideoBlobPool() {
-  for (const entry of videoBlobPool.values()) {
-    if (entry && entry.objUrl) URL.revokeObjectURL(entry.objUrl);
-  }
-  videoBlobPool.clear();
-  prefetchPermanentFails.clear();
-  updatePreloadPill();
-}
-
-function getPreloadDelays() {
-  if (MEDIA_PROXY_PREFIX) {
-    // 經由單請求波次管理器統一控管節流與 15 秒 CD，排程延遲只需短暫讓位給主播放器啟動
-    return { firstMs: 350, nextMs: 200, cooldownMs: WAVE_COOLDOWN_MS };
-  }
-  // 無代理直連 AnimeThemes 時維持保守節流避開 Nginx burst=5 503
-  return { firstMs: 5500, nextMs: 9000, cooldownMs: 28000 };
-}
-
-function runSingleFlightProxyFetch({ kind, qId, rawUrl, timeoutMs = PROXY_FETCH_TIMEOUT_MS }) {
-  const safeOrig = safeHttpUrl(rawUrl);
-  if (!safeOrig || !MEDIA_PROXY_PREFIX) return Promise.resolve(null);
-  if (inFlightMedia) {
-    const busyErr = new Error("Single-flight lock busy");
-    busyErr.code = "BUSY";
-    return Promise.reject(busyErr);
-  }
-
-  const ctrl = new AbortController();
-  const proxyUrl = MEDIA_PROXY_PREFIX + encodeURIComponent(safeOrig);
-  const job = {
-    kind,
-    qId: qId || null,
-    url: safeOrig,
-    ctrl,
-    promise: null,
-    poolReady: null,
-    counted: false,
-    startedAt: Date.now(),
-  };
-
-  let timeoutId = null;
-  const run = (async () => {
-    timeoutId = setTimeout(() => {
-      try { ctrl.abort(); } catch (_) {}
-    }, timeoutMs);
-    nextVideoRequestAt = Math.max(nextVideoRequestAt, Date.now() + VIDEO_REQUEST_GAP_MS);
-    try {
-      const res = await fetch(proxyUrl, { signal: ctrl.signal });
-      if (!res.ok) {
-        if (res.status === 429 || res.status === 503) {
-          job.counted = true;
-          recordVideoBackoff(res);
-        } else {
-          job.counted = true;
-          recordWaveOriginResult("MISS", Date.now());
-        }
-        const err = new Error("proxy HTTP " + res.status);
-        err.status = res.status;
-        throw err;
-      }
-      const cacheHeader = (res.headers && res.headers.get("X-Proxy-Cache")) || "";
-      const blob = await res.blob();
-      if (ctrl.signal.aborted) {
-        if (!job.counted) {
-          job.counted = true;
-          recordWaveOriginResult(cacheHeader || "MISS", Date.now());
-        }
-        const ab = new Error("Aborted");
-        ab.name = "AbortError";
-        throw ab;
-      }
-      job.counted = true;
-      recordWaveOriginResult(cacheHeader, Date.now());
-      return { blob, cacheStatus: cacheHeader, rawUrl: safeOrig };
-    } catch (err) {
-      // 若請求已送出才被取消或逾時，仍計入 1 次源站 MISS 以免連按重開刷爆配額
-      if (!job.counted && err && err.name === "AbortError") {
-        job.counted = true;
-        recordWaveOriginResult("MISS", Date.now());
-      }
-      throw err;
-    } finally {
-      if (timeoutId) clearTimeout(timeoutId);
-      if (inFlightMedia === job) inFlightMedia = null;
-      updatePreloadPill();
-    }
-  })();
-
-  job.promise = run;
-  inFlightMedia = job;
-  updatePreloadPill();
-  return run;
-}
-
-const preloadAudio = el("preload-audio");
-let curObjUrl = null;
-let mediaAbort = null;
-let mediaToken = null;
-
-function getActiveVideo() {
-  return videoSlots[activeVideoIdx];
-}
-
-function getActiveMedia() {
-  if (S.cfg.mode === "video") return getActiveVideo();
-  if (S.cfg.mode === "vocaloid") return ytMedia;
-  return audio;
-}
-
-function clearActiveRetry() {
-  if (activeVideoRetry) {
-    clearTimeout(activeVideoRetry.slowTimer);
-    if (activeVideoRetry.timer) clearTimeout(activeVideoRetry.timer);
-  }
-  activeVideoRetry = null;
-  const rb = el("retrybtn");
-  if (rb) rb.classList.add("hidden");
-}
-
-function triggerPreloadCooldown(ms) {
-  const wait = ms != null ? ms : getPreloadDelays().cooldownMs;
-  const until = Date.now() + wait;
-  if (until > preloadCooldownUntil) preloadCooldownUntil = until;
-  if (preloadScheduleTimer) {
-    clearTimeout(preloadScheduleTimer);
-    preloadScheduleTimer = null;
-  }
-  for (let i = 0; i < slotState.length; i++) {
-    if (i === activeVideoIdx) continue;
-    const st = slotState[i];
-    if (st && !st.ready) {
-      resetVideoSlot(i);
-    }
-  }
-  updatePreloadPill();
-}
-
-function resetVideoSlot(idx) {
-  if (slotCleanups[idx]) {
-    slotCleanups[idx]();
-    slotCleanups[idx] = null;
-  }
-  if (slotAborts[idx]) {
-    slotAborts[idx].abort();
-    slotAborts[idx] = null;
-  }
-  if (slotState[idx] && slotState[idx].retryTimer) {
-    clearTimeout(slotState[idx].retryTimer);
-  }
-  slotState[idx] = null;
-
-  const v = videoSlots[idx];
-  if (v) {
-    v.classList.remove("active");
-    try { v.pause(); } catch (_) {}
-    v.removeAttribute("src");
-    try { v.load(); } catch (_) {}
-    v.muted = true;
-  }
-  if (slotBlobUrls[idx]) {
-    URL.revokeObjectURL(slotBlobUrls[idx]);
-    slotBlobUrls[idx] = null;
-  }
-}
-
-function ensurePreloadHudTicker(needTick) {
-  if (needTick && !preloadHudTicker) {
-    preloadHudTicker = setInterval(() => updatePreloadPill(), 1000);
-  } else if (!needTick && preloadHudTicker) {
-    clearInterval(preloadHudTicker);
-    preloadHudTicker = null;
-  }
-}
-
-function updatePreloadPill() {
-  const pill = el("video-preload-pill");
-  if (!pill) return;
-  if (S.cfg.mode !== "video") {
-    pill.classList.add("hidden");
-    ensurePreloadHudTicker(false);
-    return;
-  }
-  const now = Date.now();
-  syncWaveWindow(now);
-  const maxPre = getEffectivePreloadLimit();
-  if (maxPre <= 0) {
-    pill.classList.add("hidden");
-    ensurePreloadHudTicker(false);
-    return;
-  }
-
-  let readyCount = 0;
-  if (MEDIA_PROXY_PREFIX) {
-    readyCount = videoBlobPool.size;
-  } else {
-    for (let i = 0; i < slotState.length; i++) {
-      if (i !== activeVideoIdx && slotState[i] && slotState[i].ready && !slotState[i].failed) {
-        readyCount++;
-      }
-    }
-  }
-
-  const retryRemainSec = videoRetryAt > now ? Math.ceil((videoRetryAt - now) / 1000) : 0;
-  const waveCdSec = waveCooldownUntil > now ? Math.ceil((waveCooldownUntil - now) / 1000) : 0;
-  const isPrefetching = !!(inFlightMedia && inFlightMedia.kind === "prefetch");
-  const memFull = MEDIA_PROXY_PREFIX && getVideoBlobPoolBytes() >= BLOB_POOL_MAX_BYTES;
-
-  pill.classList.remove("preload-ok", "cooldown");
-  let needTick = false;
-
-  if (retryRemainSec > 0) {
-    pill.textContent = readyCount > 0
-      ? `🛡️ 限流冷卻 ${retryRemainSec}s（已備 ${readyCount} 題）`
-      : `🛡️ 限流冷卻 ${retryRemainSec}s`;
-    pill.classList.add("cooldown");
-    pill.classList.remove("hidden");
-    needTick = true;
-  } else if (MEDIA_PROXY_PREFIX && isPrefetching) {
-    const waveStep = Math.min(WAVE_ORIGIN_LIMIT, waveOriginCount + 1);
-    pill.textContent = `⬇️ 預載中 ${readyCount}/${maxPre} 題（本波 ${waveStep}/${WAVE_ORIGIN_LIMIT}）`;
-    pill.classList.add("preload-ok");
-    pill.classList.remove("hidden");
-  } else if (MEDIA_PROXY_PREFIX && readyCount < maxPre && !memFull && waveCdSec > 0) {
-    pill.textContent = `📦 已預載 ${readyCount}/${maxPre} 題 · ⏳ 下波 ${waveCdSec}s`;
-    pill.classList.add("cooldown");
-    pill.classList.remove("hidden");
-    needTick = true;
-  } else if (readyCount > 0) {
-    if (MEDIA_PROXY_PREFIX && memFull && readyCount < maxPre) {
-      pill.textContent = `📦 已預載 ${readyCount} 題（記憶體上限）`;
-    } else if (readyCount >= maxPre) {
-      pill.textContent = `📦 已預載 ${maxPre}/${maxPre} 題（已滿）`;
-    } else {
-      pill.textContent = `📦 已預載 ${readyCount}/${maxPre} 題`;
-    }
-    pill.classList.add("preload-ok");
-    pill.classList.remove("hidden");
-  } else if (now < preloadCooldownUntil) {
-    const cdSec = Math.ceil((preloadCooldownUntil - now) / 1000);
-    pill.textContent = `🛡️ 限流保護冷卻 ${cdSec}s`;
-    pill.classList.add("cooldown");
-    pill.classList.remove("hidden");
-    needTick = true;
-  } else {
-    pill.classList.add("hidden");
-  }
-  ensurePreloadHudTicker(needTick);
-}
-
-function prewarmNextTrack() {
-  // 啟用代理時嚴格遵守單請求佇列，不讓背景 <audio> 繞過鎖發併發請求
-  if (MEDIA_PROXY_PREFIX) return;
-  if (S.cfg.mode !== "audio" || !preloadAudio || S.pool.length === 0) return;
-  const nextQ = S.pool[S.pool.length - 1];
-  const safeNext = nextQ && safeHttpUrl(nextQ.audio);
-  if (safeNext && preloadAudio.getAttribute("src") !== safeNext) {
-    preloadAudio.src = safeNext;
-  }
-}
-
-function schedulePreloadVideos(delayMs) {
-  if (S.cfg.mode !== "video") return;
-  const limit = getEffectivePreloadLimit();
-  if (limit <= 0) {
-    updatePreloadPill();
-    return;
-  }
-  const now = Date.now();
-  const baseDelay = delayMs != null ? delayMs : getPreloadDelays().firstMs;
-  const gateUntil = MEDIA_PROXY_PREFIX
-    ? Math.max(getWaveGateUntil(now), preloadCooldownUntil)
-    : Math.max(preloadCooldownUntil, nextVideoRequestAt);
-  const gateRemain = Math.max(0, gateUntil - now);
-  const waitMs = Math.max(baseDelay, gateRemain > 0 ? gateRemain + 150 : 0);
-  if (preloadScheduleTimer) clearTimeout(preloadScheduleTimer);
-  preloadScheduleTimer = setTimeout(() => {
-    preloadScheduleTimer = null;
-    pumpPreloadQueue();
-  }, waitMs);
-  updatePreloadPill();
-}
-
-function startWaveBlobPrefetch(q) {
-  const urls = (Array.isArray(q.videoUrls) && q.videoUrls.length)
-    ? q.videoUrls.filter(Boolean)
-    : (q.video ? [q.video] : []);
-  if (!urls.length) {
-    prefetchPermanentFails.add(q.id);
-    schedulePreloadVideos(200);
-    return;
-  }
-  const rawUrl = urls[0];
-  const fetchPromise = runSingleFlightProxyFetch({ kind: "prefetch", qId: q.id, rawUrl });
-  const job = inFlightMedia;
-  const poolReady = fetchPromise.then(res => {
-    if (!res || !res.blob) return null;
-    if (getEffectivePreloadLimit() <= 0 && (!S.cur || S.cur.id !== q.id)) return null;
-    const entry = putVideoBlobPool(q.id, res.rawUrl, res.blob, res.cacheStatus);
-    schedulePreloadVideos(getPreloadDelays().nextMs);
-    return entry;
-  }).catch(err => {
-    if (err && (err.name === "AbortError" || err.code === "BUSY")) {
-      schedulePreloadVideos(500);
-      return null;
-    }
-    const status = err && err.status;
-    if (status && status !== 429 && status !== 503 && status < 500) {
-      prefetchPermanentFails.add(q.id);
-    }
-    schedulePreloadVideos(getPreloadDelays().nextMs);
-    return null;
-  });
-  if (job) job.poolReady = poolReady;
-}
-
-function pumpPreloadQueue() {
-  if (S.cfg.mode !== "video") {
-    updatePreloadPill();
-    return;
-  }
-  const limit = getEffectivePreloadLimit();
-  if (limit <= 0) {
-    updatePreloadPill();
-    return;
-  }
-
-  // 若題庫存量不足以補滿預載目標，於背景向 GraphQL 補題（GraphQL 不受 v.animethemes.moe 503 限流）
-  if (S.pool.length < limit && !poolRefillInFlight && el("question") && !el("question").classList.contains("hidden")) {
-    poolRefillInFlight = true;
-    ensurePool(getDesiredPoolSize() + 2, activeAbort && activeAbort.signal)
-      .catch(() => {})
-      .finally(() => {
-        poolRefillInFlight = false;
-        schedulePreloadVideos(200);
-      });
-  }
-
-  if (S.pool.length === 0) {
-    updatePreloadPill();
-    return;
-  }
-
-  const targets = [];
-  for (let offset = 1; offset <= limit; offset++) {
-    if (S.pool.length >= offset) targets.push(S.pool[S.pool.length - offset]);
-  }
-  const targetIds = new Set(targets.map(t => t.id));
-
-  // === 代理模式：波次預下載進記憶體 Blob 池（硬限制全域同時最多 1 個請求） ===
-  if (MEDIA_PROXY_PREFIX) {
-    if (S.cur && S.cur.id) targetIds.add(S.cur.id);
-    pruneVideoBlobPool(targetIds);
-
-    // 目前這題還沒準備好、或已有請求正在傳輸時，不搶主影片資源
-    if (inFlightMedia || activeVideoRetry?.timer || getActiveVideo().readyState < 2) {
-      updatePreloadPill();
-      return;
-    }
-
-    if (videoBlobPool.size >= limit || getVideoBlobPoolBytes() >= BLOB_POOL_MAX_BYTES) {
-      updatePreloadPill();
-      return;
-    }
-
-    const now = Date.now();
-    const waitUntil = Math.max(getWaveGateUntil(now), preloadCooldownUntil);
-    if (now < waitUntil) {
-      schedulePreloadVideos(waitUntil - now + 150);
-      return;
-    }
-
-    for (const targetQ of targets) {
-      if (videoBlobPool.has(targetQ.id) || prefetchPermanentFails.has(targetQ.id)) continue;
-      startWaveBlobPrefetch(targetQ);
-      return;
-    }
-    updatePreloadPill();
-    return;
-  }
-
-  // === 無代理直連備援模式：維持最多 3 個備用 <video> DOM 槽位 ===
-  if (activeVideoRetry?.timer || getActiveVideo().readyState < 2) return;
-  const waitUntil = Math.max(preloadCooldownUntil, nextVideoRequestAt);
-  if (Date.now() < waitUntil) {
-    schedulePreloadVideos(waitUntil - Date.now() + 300);
-    return;
-  }
-
-  for (let i = 0; i < slotState.length; i++) {
-    if (i === activeVideoIdx) continue;
-    const st = slotState[i];
-    if (st && (!targetIds.has(st.qId) || st.playMode !== S.cfg.videoPlayMode || st.failed)) {
-      resetVideoSlot(i);
-    }
-  }
-
-  updatePreloadPill();
-
-  for (let i = 0; i < slotState.length; i++) {
-    if (i === activeVideoIdx) continue;
-    const st = slotState[i];
-    if (st && !st.ready && !st.failed) {
-      return;
-    }
-  }
-
-  for (const targetQ of targets) {
-    const alreadyInSlot = slotState.some((st, i) => i !== activeVideoIdx && st && st.qId === targetQ.id && !st.failed);
-    if (alreadyInSlot) continue;
-
-    const freeIdx = slotState.findIndex((st, i) => i !== activeVideoIdx && !st);
-    if (freeIdx === -1) return;
-
-    startStandbyPreload(freeIdx, targetQ);
-    return;
-  }
-}
-
-function startStandbyPreload(slotIdx, q) {
-  const urls = (Array.isArray(q.videoUrls) && q.videoUrls.length)
-    ? q.videoUrls.filter(Boolean)
-    : (q.video ? [q.video] : []);
-  if (!urls.length) return;
-
-  resetVideoSlot(slotIdx);
-  const v = videoSlots[slotIdx];
-  const estStart = estimateInitialStart(S.cfg.videoPlayMode);
-  const entry = {
-    token: Symbol("preload"),
-    qId: q.id,
-    urls,
-    urlIdx: 0,
-    slotIdx,
-    playMode: S.cfg.videoPlayMode,
-    estStart,
-    win: null,
-    ready: false,
-    failed: false,
-    retryTimer: null,
-  };
-  slotState[slotIdx] = entry;
-
-  let stallTimer = null;
-
-  const markReady = () => {
-    if (slotState[slotIdx] !== entry || entry.ready || entry.failed || !entry.win) return;
-    if (stallTimer) { clearTimeout(stallTimer); stallTimer = null; }
-    entry.ready = true;
-    try { v.pause(); } catch (_) {}
-    updatePreloadPill();
-    schedulePreloadVideos(getPreloadDelays().nextMs);
-  };
-
-  const loadCurrentUrl = () => {
-    if (slotState[slotIdx] !== entry || entry.failed) return;
-    if (stallTimer) clearTimeout(stallTimer);
-    stallTimer = setTimeout(() => {
-      if (slotState[slotIdx] === entry && !entry.ready && !entry.failed) {
-        onError();
-      }
-    }, 15000);
-
-    nextVideoRequestAt = Date.now() + VIDEO_REQUEST_GAP_MS;
-    const rawUrl = entry.urls[entry.urlIdx];
-    // 無代理時：使用 #t= Media Fragment + preload="auto"，省下先抓 metadata 再 seek 的額外請求
-    const src = buildMediaSrcWithFragment(rawUrl, entry.estStart);
-    if (!src) return;
-    v.muted = true;
-    v.preload = "auto";
-    v.src = src;
-  };
-
-  const onMeta = () => {
-    if (slotState[slotIdx] !== entry) return;
-    const resolved = resolveInitialWindow(v.duration, entry.playMode, entry.estStart);
-    entry.win = { start: resolved.start, end: resolved.end };
-    const needManualSeek = resolved.needsSeek || Math.abs((v.currentTime || 0) - resolved.start) > 3;
-    if (needManualSeek) {
-      try {
-        v.currentTime = resolved.start;
-      } catch (_) {
-        markReady();
-      }
-    } else if (v.readyState >= 2 && !v.seeking) {
-      markReady();
-    }
-  };
-
-  const onSeeked = () => {
-    if (slotState[slotIdx] !== entry || !entry.win) return;
-    if (v.readyState >= 2) markReady();
-  };
-
-  const onCanPlay = () => {
-    if (slotState[slotIdx] !== entry || !entry.win) return;
-    if (!v.seeking) markReady();
-  };
-
-  const onError = () => {
-    if (slotState[slotIdx] !== entry || entry.failed) return;
-    entry.failed = true;
-    resetVideoSlot(slotIdx);
-    triggerPreloadCooldown(getPreloadDelays().cooldownMs);
-  };
-
-  v.addEventListener("loadedmetadata", onMeta);
-  v.addEventListener("seeked", onSeeked);
-  v.addEventListener("canplay", onCanPlay);
-  v.addEventListener("error", onError);
-
-  slotCleanups[slotIdx] = () => {
-    if (stallTimer) { clearTimeout(stallTimer); stallTimer = null; }
-    v.removeEventListener("loadedmetadata", onMeta);
-    v.removeEventListener("seeked", onSeeked);
-    v.removeEventListener("canplay", onCanPlay);
-    v.removeEventListener("error", onError);
-  };
-
-  loadCurrentUrl();
-}
-
-function stopActiveMedia() {
-  mediaToken = Symbol("stopped");
-  S.clipRange = null;
-  clearActiveRetry();
-  if (mediaAbort) {
-    mediaAbort.abort();
-    mediaAbort = null;
-  }
-  try { audio.pause(); } catch (_) {}
-  audio.removeAttribute("src");
-  try { audio.load(); } catch (_) {}
-  stopVocaloidPlayback();
-
-  resetVideoSlot(activeVideoIdx);
-
-  if (curObjUrl) {
-    URL.revokeObjectURL(curObjUrl);
-    curObjUrl = null;
-  }
-  el("video-frame").classList.remove("seeking");
-  el("playbtn").textContent = "▶";
-  updatePreloadPill();
-}
-
-function stopAllMedia() {
-  if (preloadScheduleTimer) {
-    clearTimeout(preloadScheduleTimer);
-    preloadScheduleTimer = null;
-  }
-  ensurePreloadHudTicker(false);
-  if (inFlightMedia && inFlightMedia.ctrl) {
-    try { inFlightMedia.ctrl.abort(); } catch (_) {}
-  }
-  clearVideoBlobPool();
-  stopActiveMedia();
-  for (let i = 0; i < videoSlots.length; i++) {
-    if (i !== activeVideoIdx) resetVideoSlot(i);
-  }
-  updatePreloadPill();
-}
-
-function setBuffering(on, msg = "") {
-  const b = el("bufmsg");
-  if (on) {
-    b.textContent = msg || (S.cfg.mode === "video" ? "載入影片中…" : "載入歌曲中…");
-    el("playbtn").disabled = true;
-  } else {
-    b.textContent = msg;
-    el("playbtn").disabled = false;
-  }
-}
-
-function updateVideoHud() {
-  if (S.cfg.mode !== "video" || !S.cur) return;
-  const v = getActiveVideo();
-  const ncLabel = S.cur.videoNc ? "無字幕 (NC)" : "一般版";
-  const proxyTag = MEDIA_PROXY_PREFIX
-    ? (activeProxyCacheStatus === "HIT" ? " · ⚡ 邊緣快取命中" : " · ⚡ 代理快取")
-    : "";
-  let clipText = "準備中…";
-  if (S.clipRange) {
-    if (S.cfg.videoPlayMode === "clip10" && S.clipRange.end != null && !S.answered) {
-      clipText = `隨機 10 秒循環 ${fmt(S.clipRange.start)}–${fmt(S.clipRange.end)}`;
-    } else if (S.answered) {
-      clipText = "已解鎖完整影片";
-    } else {
-      clipText = `隨機空降 ${fmt(S.clipRange.start)}`;
-    }
-  }
-  el("video-badge").textContent = `🎬 ${ncLabel}${proxyTag} · ${clipText}`;
-
-  const pill = el("video-unmute-pill");
-  if (v.muted || v.volume === 0) {
-    pill.classList.remove("hidden");
-    pill.textContent = S.answered ? "🔇 點此開啟聲音" : "🔇 靜音盲猜中 · 點此開聲";
-  } else {
-    pill.classList.add("hidden");
-  }
-  updatePreloadPill();
-}
-
-function syncMuteIcon() {
-  const m = getActiveMedia();
-  el("mutebtn").textContent = (m.muted || m.volume === 0) ? "🔇" : "🔊";
-  if (S.cfg.mode === "video") updateVideoHud();
-}
-
-function applyModeLayout() {
-  const isVideo = S.cfg.mode === "video";
-  const isVoca = S.cfg.mode === "vocaloid";
-  el("video-stage").classList.toggle("hidden", !isVideo);
-  el("yt-stage").classList.toggle("hidden", !isVoca);
-  el("cover").classList.toggle("hidden", isVideo || isVoca);
-  el("play-area").classList.toggle("compact", isVideo || isVoca);
-  el("fl-song").textContent = isVoca ? "P主" : "歌名";
-  el("fl-artist").textContent = isVoca ? "歌手" : "演唱";
-  syncBodyModeClass();
-
-  const actionBtn = el("chorusbtn");
-  if (isVideo) {
-    actionBtn.textContent = "🎲 隨機換片段";
-    actionBtn.title = "重新隨機跳轉至影片其他片段 (R)";
-  } else if (isVoca) {
-    actionBtn.textContent = "🔥 跳至副歌";
-    actionBtn.title = "跳到副歌附近（完整版約 1:00）(C)";
-  } else {
-    actionBtn.textContent = "🔥 跳至副歌";
-    actionBtn.title = "跳至副歌精華 0:45 (C)";
-  }
-
-  const kbdBar = el("kbd-bar");
-  kbdBar.textContent = "";
-  const items = isVideo
-    ? [["1~6", " 選答案 · "], ["Space", " 播放/暫停 · "], ["R", " 隨機換片段 · "], ["F", " 全螢幕 · "], ["M", " 靜音 · "], ["←→", " ±10秒 · "], ["H", " 提示 · "], ["N", " 下一題/略過"]]
-    : [["1~6", " 選答案 · "], ["Space", " 播放/暫停 · "], ["←→", " ±10秒 · "], ["C", " 跳副歌 · "], ["H", " 提示 · "], ["N", " 下一題/略過"]];
-  kbdBar.appendChild(document.createTextNode("快捷鍵："));
-  for (const [k, desc] of items) {
-    const kbd = document.createElement("kbd");
-    kbd.textContent = k;
-    kbdBar.append(kbd, document.createTextNode(desc));
-  }
-}
-
-async function loadAudio(orig) {
-  stopActiveMedia();
-  const safeOrig = safeHttpUrl(orig);
-  if (!safeOrig) {
-    setBuffering(false, "音訊網址無效，請按「略過」換一首。");
-    return;
-  }
-
-  setBuffering(true, "載入歌曲中…");
-  syncMuteIcon();
-  const token = Symbol("audio");
-  mediaToken = token;
-
-  if (MEDIA_PROXY_PREFIX) {
-    let loadedViaProxy = false;
-    let fallbackDirect = false;
-    while (mediaToken === token) {
-      if (inFlightMedia) {
-        setBuffering(true, "⏳ 等待上一筆媒體下載完成…");
-        await inFlightMedia.promise.catch(() => {});
-        continue;
-      }
-      const now = Date.now();
-      const gateUntil = getWaveGateUntil(now);
-      if (gateUntil > now) {
-        const sec = Math.ceil((gateUntil - now) / 1000);
-        if (videoRetryAt > now) {
-          setBuffering(true, `音訊來源回應 HTTP ${videoRetryStatus}，${sec} 秒後載入…`);
-        } else if (waveCooldownUntil > now) {
-          setBuffering(true, `⏳ 本波額度冷卻中，${sec} 秒後載入歌曲…`);
-        }
-        await new Promise(r => setTimeout(r, Math.min(gateUntil - now, 500)));
-        continue;
-      }
-      try {
-        const res = await runSingleFlightProxyFetch({ kind: "audio", qId: S.cur && S.cur.id, rawUrl: safeOrig });
-        if (mediaToken !== token) return;
-        if (res && res.blob) {
-          curObjUrl = URL.createObjectURL(res.blob);
-          audio.src = curObjUrl;
-          loadedViaProxy = true;
-        }
-        break;
-      } catch (err) {
-        if (mediaToken !== token) return;
-        if (err && err.code === "BUSY") continue;
-        if (err && (err.status === 429 || err.status === 503)) {
-          continue; // recordVideoBackoff 已設定冷卻，下一輪迴圈會顯示倒數
-        }
-        if (err instanceof TypeError || (err && (err.status === 403 || err.status === 404))) {
-          fallbackDirect = true;
-          break;
-        }
-        setBuffering(false, "音訊載入失敗，請按「略過」換一首。");
-        return;
-      }
-    }
-    if (mediaToken !== token) return;
-    if (!loadedViaProxy && fallbackDirect) {
-      audio.src = safeOrig;
-    } else if (!loadedViaProxy) {
-      return;
-    }
-  } else {
-    audio.src = safeOrig;
-  }
-
-  if (mediaToken !== token) return;
-  audio.currentTime = 0;
-
-  try {
-    await audio.play();
-    if (mediaToken === token) setBuffering(false);
-  } catch (err) {
-    if (mediaToken !== token) return;
-    if (err && err.name === "NotAllowedError") {
-      setBuffering(false, "瀏覽器已阻擋自動播放，請按 ▶ 開始播放");
-    } else {
-      setBuffering(false);
-    }
-  }
-}
-
-function playRevealedActiveVideo(token) {
-  if (mediaToken !== token) return;
-  clearTimeout(activeVideoRetry?.slowTimer);
-  const v = getActiveVideo();
-  el("video-frame").classList.remove("seeking");
-  el("chorusbtn").disabled = false;
-  el("retrybtn").classList.add("hidden");
-  if (Number.isFinite(v.duration) && v.duration > 0) {
-    el("dur").textContent = fmt(v.duration);
-    el("seek").value = (v.currentTime / v.duration) * 100;
-  }
-  el("cur").textContent = fmt(v.currentTime);
-  updateVideoHud();
-
-  v.play().then(() => {
-    if (mediaToken === token) {
-      setBuffering(false);
-      schedulePreloadVideos(getPreloadDelays().firstMs);
-    }
-  }).catch(err => {
-    if (mediaToken !== token) return;
-    if (err && err.name === "NotAllowedError") {
-      setBuffering(false, "瀏覽器已阻擋自動播放，請按 ▶ 開始播放（或先點 🔇 靜音播放）");
-    } else {
-      setBuffering(false);
-    }
-    schedulePreloadVideos(getPreloadDelays().firstMs);
-  });
-}
-
-function seekActiveVideoToRandom(token, isReroll = false, forcedWin = null) {
-  const v = getActiveVideo();
-  if (mediaToken !== token || !v.src) return;
-  const dur = v.duration;
-  const prevStart = isReroll && S.clipRange ? S.clipRange.start : null;
-  const win = forcedWin || computeRandomWindow(dur, S.cfg.videoPlayMode, prevStart);
-  S.clipRange = win;
-  updateVideoHud();
-
-  const frame = el("video-frame");
-  frame.classList.add("seeking");
-  el("video-mask-msg").textContent = isReroll ? "🎲 正在切換隨機片段…" : "🎲 正在隨機空降片段…";
-  el("chorusbtn").disabled = true;
-
-  let finished = false;
-  const finishSeek = () => {
-    if (finished || mediaToken !== token) return;
-    finished = true;
-    playRevealedActiveVideo(token);
-  };
-
-  v.addEventListener("seeked", finishSeek, { once: true });
-  setTimeout(() => {
-    if (!finished && mediaToken === token && !v.error) finishSeek();
-  }, 5500);
-
-  v.preload = "auto";
-  try {
-    v.currentTime = win.start;
-  } catch (_) {
-    finishSeek();
-  }
-}
-
-function showRetryIfSlow(retry) {
-  clearTimeout(retry.slowTimer);
-  retry.slowTimer = setTimeout(() => {
-    if (activeVideoRetry !== retry || !el("playbtn").disabled || videoRetryAt > Date.now()) return;
-    el("retrybtn").classList.remove("hidden");
-    const msg = "影片仍在載入，可繼續等待、重新載入或略過這題。";
-    el("video-mask-msg").textContent = msg;
-    el("bufmsg").textContent = msg;
-  }, 15000);
-}
-
-function mountActiveVideoBlob(token, objUrl, cacheStatus = "") {
-  if (mediaToken !== token || !objUrl) {
-    if (objUrl) URL.revokeObjectURL(objUrl);
-    return;
-  }
-  const v = getActiveVideo();
-  if (slotCleanups[activeVideoIdx]) {
-    slotCleanups[activeVideoIdx]();
-    slotCleanups[activeVideoIdx] = null;
-  }
-  if (slotBlobUrls[activeVideoIdx] && slotBlobUrls[activeVideoIdx] !== objUrl) {
-    URL.revokeObjectURL(slotBlobUrls[activeVideoIdx]);
-  }
-  slotBlobUrls[activeVideoIdx] = objUrl;
-  activeProxyCacheStatus = cacheStatus || "";
-
-  el("video-frame").classList.add("seeking");
-  el("chorusbtn").disabled = true;
-
-  const onMeta = () => {
-    slotCleanups[activeVideoIdx] = null;
-    if (mediaToken !== token) return;
-    el("dur").textContent = fmt(v.duration);
-    const win = computeRandomWindow(v.duration, S.cfg.videoPlayMode);
-    S.clipRange = { start: win.start, end: win.end };
-    seekActiveVideoToRandom(token, false, S.clipRange);
-  };
-  v.addEventListener("loadedmetadata", onMeta, { once: true });
-  slotCleanups[activeVideoIdx] = () => v.removeEventListener("loadedmetadata", onMeta);
-  v.preload = "auto";
-  v.src = objUrl;
-}
-
-/* 載入主槽位影片：代理模式走全域單請求鎖＋波次 CD，無代理時退回 #t= Media Fragment */
-function startActiveVideoSrc(token, rawUrl, bypassProxy = false) {
-  if (mediaToken !== token) return;
-  const retry = activeVideoRetry;
-  if (!retry) return;
-  const activeQId = S.cur && S.cur.id;
-
-  // 若代理模式且全域單請求鎖正忙，等目前這筆完成後再輪到本題（不併發、不白費已送出的源站請求）
-  if (MEDIA_PROXY_PREFIX && !bypassProxy && inFlightMedia) {
-    // 若剛好正在背景預載同一題，直接承接結果
-    if (activeQId && inFlightMedia.qId === activeQId && inFlightMedia.poolReady) {
-      el("video-mask-msg").textContent = "⚡ 預載緩衝即將完成…";
-      setBuffering(true, "完成預載緩衝中…");
-      inFlightMedia.poolReady.then(() => {
-        if (mediaToken !== token) return;
-        const entry = takeVideoBlobPool(activeQId);
-        if (entry && entry.objUrl) {
-          mountActiveVideoBlob(token, entry.objUrl, entry.cacheStatus);
-        } else {
-          startActiveVideoSrc(token, rawUrl, bypassProxy);
-        }
-      }).catch(() => {
-        if (mediaToken === token) startActiveVideoSrc(token, rawUrl, bypassProxy);
-      });
-      return;
-    }
-    const waitMsg = "⏳ 等待上一筆下載完成（單請求保護中）…";
-    el("video-mask-msg").textContent = waitMsg;
-    setBuffering(true, waitMsg);
-    inFlightMedia.promise.finally(() => {
-      if (mediaToken === token) startActiveVideoSrc(token, rawUrl, bypassProxy);
-    });
-    return;
-  }
-
-  const now = Date.now();
-  const gateUntil = (MEDIA_PROXY_PREFIX && !bypassProxy)
-    ? getWaveGateUntil(now)
-    : Math.max(videoRetryAt, nextVideoRequestAt);
-  const waitMs = gateUntil - now;
-  if (waitMs > 0) {
-    if (videoRetryAt > now) {
-      const seconds = Math.ceil((videoRetryAt - now) / 1000);
-      const msg = `影片來源回應 HTTP ${videoRetryStatus}，${seconds} 秒後載入目前這題。`;
-      el("video-mask-msg").textContent = msg;
-      setBuffering(true, msg);
-    } else if (MEDIA_PROXY_PREFIX && !bypassProxy && waveCooldownUntil > now) {
-      const seconds = Math.ceil((waveCooldownUntil - now) / 1000);
-      const msg = `⏳ 本波 3 題額度冷卻中，${seconds} 秒後自動載入下一波…`;
-      el("video-mask-msg").textContent = msg;
-      setBuffering(true, msg);
-    }
-    retry.timer = setTimeout(() => startActiveVideoSrc(token, rawUrl, bypassProxy), Math.min(waitMs, 500));
-    return;
-  }
-  retry.timer = null;
-  showRetryIfSlow(retry);
-
-  const v = getActiveVideo();
-  const estStart = estimateInitialStart(S.cfg.videoPlayMode);
-
-  if (slotCleanups[activeVideoIdx]) {
-    slotCleanups[activeVideoIdx]();
-    slotCleanups[activeVideoIdx] = null;
-  }
-
-  el("video-frame").classList.add("seeking");
-  el("chorusbtn").disabled = true;
-
-  if (MEDIA_PROXY_PREFIX && !bypassProxy) {
-    activeProxyCacheStatus = "";
-    el("video-mask-msg").textContent = "⚡ 正在透過單通道邊緣快取載入影片…";
-    runSingleFlightProxyFetch({ kind: "active", qId: activeQId, rawUrl }).then(res => {
-      if (!res || !res.blob) return;
-      if (mediaToken !== token) {
-        // 使用者已切題但若是題庫接下來會用到的題目，保留進緩衝池不浪費配額
-        if (activeQId && S.pool.some(item => item.id === activeQId)) {
-          putVideoBlobPool(activeQId, res.rawUrl, res.blob, res.cacheStatus);
-        }
-        return;
-      }
-      const objUrl = URL.createObjectURL(res.blob);
-      mountActiveVideoBlob(token, objUrl, res.cacheStatus);
-    }).catch(err => {
-      if (err && err.code === "BUSY") {
-        if (mediaToken === token) startActiveVideoSrc(token, rawUrl, bypassProxy);
-        return;
-      }
-      handleProxyVideoError(err, token, rawUrl);
-    });
-    return;
-  }
-
-  nextVideoRequestAt = now + VIDEO_REQUEST_GAP_MS;
-  const attachMetadataHandler = () => {
-    const onMeta = () => {
-      slotCleanups[activeVideoIdx] = null;
-      if (mediaToken !== token) return;
-      el("dur").textContent = fmt(v.duration);
-      const resolved = resolveInitialWindow(v.duration, S.cfg.videoPlayMode, estStart);
-      S.clipRange = { start: resolved.start, end: resolved.end };
-      const needManualSeek = resolved.needsSeek || Math.abs((v.currentTime || 0) - resolved.start) > 3;
-
-      if (needManualSeek) {
-        seekActiveVideoToRandom(token, false, S.clipRange);
-      } else if (v.readyState >= 2 && !v.seeking) {
-        playRevealedActiveVideo(token);
-      } else {
-        let done = false;
-        const revealWhenReady = () => {
-          if (done || mediaToken !== token || v.error) return;
-          done = true;
-          playRevealedActiveVideo(token);
-        };
-        v.addEventListener("canplay", revealWhenReady, { once: true });
-        v.addEventListener("seeked", revealWhenReady, { once: true });
-        setTimeout(revealWhenReady, 4500);
-      }
-    };
-
-    v.addEventListener("loadedmetadata", onMeta, { once: true });
-    slotCleanups[activeVideoIdx] = () => v.removeEventListener("loadedmetadata", onMeta);
-  };
-
-  const src = buildMediaSrcWithFragment(rawUrl, estStart, bypassProxy);
-  if (!src) return;
-  attachMetadataHandler();
-  v.preload = "auto";
-  v.src = src;
-}
-
-function handleProxyVideoError(err, token, rawUrl) {
-  if (mediaToken !== token || err?.name === "AbortError") return;
-  // 保留代理網址失效或無法連線時的直連備援。
-  if (err instanceof TypeError || err?.status === 403 || err?.status === 404) {
-    startActiveVideoSrc(token, rawUrl, true);
-    return;
-  }
-  handleActiveVideoError(err);
-}
-
-function handleActiveVideoError(err) {
-  const retry = activeVideoRetry;
-  const v = getActiveVideo();
-  if (!retry || retry.token !== mediaToken || (!err && !v.getAttribute("src"))) return;
-  clearTimeout(retry.timer);
-  clearTimeout(retry.slowTimer);
-  el("retrybtn").classList.remove("hidden");
-
-  const throttled = err && (err.status === 429 || err.status === 503);
-  if (!throttled) triggerPreloadCooldown(getPreloadDelays().cooldownMs);
-  const detail = err && err.status ? `影片來源回應 HTTP ${err.status}` : "影片載入失敗";
-  if (retry.retries >= 2) {
-    el("video-frame").classList.remove("seeking");
-    el("chorusbtn").disabled = false;
-    setBuffering(false, `${detail}。可按「重新載入影片」或略過這題。`);
-    return;
-  }
-
-  retry.retries++;
-  if (!throttled && retry.urlIdx + 1 < retry.urls.length) retry.urlIdx++;
-  const resume = () => startActiveVideoSrc(retry.token, retry.urls[retry.urlIdx]);
-  if (throttled) {
-    resume(); // 共用來源的冷卻時間，換題或手動重試也會經過同一個檢查。
-  } else {
-    const seconds = retry.retries * 5;
-    const msg = `${detail}，${seconds} 秒後重試（${retry.retries}/2）。`;
-    el("video-mask-msg").textContent = msg;
-    setBuffering(true, msg);
-    retry.timer = setTimeout(resume, seconds * 1000);
-  }
-}
-
-function loadVideo(q) {
-  const urls = (Array.isArray(q && q.videoUrls) && q.videoUrls.length)
-    ? q.videoUrls.filter(Boolean)
-    : (q && q.video ? [q.video] : []);
-
-  if (!urls.length) {
-    stopActiveMedia();
-    setBuffering(false, "影片網址無效，請按「略過」換一題。");
-    return;
-  }
-
-  // 1. 優先檢查波次預下載記憶體 Blob 緩衝池（0ms 秒開、不佔額度、不中斷正在跑的背景波次）
-  const pooledBlob = takeVideoBlobPool(q.id);
-  if (pooledBlob && pooledBlob.objUrl) {
-    stopActiveMedia();
-    const v = getActiveVideo();
-    v.classList.add("active");
-
-    const token = Symbol("video");
-    mediaToken = token;
-    S.clipRange = null;
-    activeVideoRetry = { token, urls, urlIdx: 0, retries: 0, timer: null };
-
-    v.muted = S.cfg.videoAudioMode === "muted";
-    v.volume = savedVol;
-    syncMuteIcon();
-
-    el("video-mask-msg").textContent = "⚡ 命中預下載緩衝，正在空降片段…";
-    setBuffering(true, "載入預下載影片…");
-    mountActiveVideoBlob(token, pooledBlob.objUrl, pooledBlob.cacheStatus);
-    return;
-  }
-
-  // 2. 無代理直連模式：檢查備用 <video> DOM 槽位
-  let hitSlotIdx = -1;
-  for (let i = 0; i < slotState.length; i++) {
-    if (i === activeVideoIdx) continue;
-    const st = slotState[i];
-    if (st && st.qId === q.id && !st.failed && st.playMode === S.cfg.videoPlayMode) {
-      hitSlotIdx = i;
-      break;
-    }
-  }
-
-  if (hitSlotIdx !== -1) {
-    const hit = slotState[hitSlotIdx];
-    slotState[hitSlotIdx] = null;
-    if (hit.retryTimer) clearTimeout(hit.retryTimer);
-    if (slotCleanups[hitSlotIdx]) {
-      slotCleanups[hitSlotIdx]();
-      slotCleanups[hitSlotIdx] = null;
-    }
-
-    stopActiveMedia();
-
-    activeVideoIdx = hitSlotIdx;
-    const v = getActiveVideo();
-    v.classList.add("active");
-    v.muted = S.cfg.videoAudioMode === "muted";
-    v.volume = savedVol;
-
-    const token = Symbol("video");
-    mediaToken = token;
-    activeProxyCacheStatus = hit.cacheStatus || "";
-    activeVideoRetry = { token, urls: hit.urls, urlIdx: hit.urlIdx, retries: 0, timer: null };
-    syncMuteIcon();
-
-    if (hit.ready && hit.win && v.readyState >= 2) {
-      S.clipRange = hit.win;
-      setBuffering(false);
-      playRevealedActiveVideo(token);
-      return;
-    }
-
-    el("video-frame").classList.add("seeking");
-    el("video-mask-msg").textContent = "⚡ 預載緩衝即將完成…";
-    el("chorusbtn").disabled = true;
-    setBuffering(true, "完成預載緩衝中…");
-
-    showRetryIfSlow(activeVideoRetry);
-    // 若背景槽位仍在執行代理 Blob fetch（尚未掛上 v.src），直接承接進行中的 Promise！
-    if (!v.getAttribute("src") && hit.blobPromise) {
-      hit.blobPromise.then(res => {
-        if (mediaToken !== token || !res) return;
-        activeProxyCacheStatus = res.cacheStatus || "";
-        const onPromotedMeta = () => {
-          slotCleanups[activeVideoIdx] = null;
-          if (mediaToken !== token) return;
-          el("dur").textContent = fmt(v.duration);
-          const win = computeRandomWindow(v.duration, S.cfg.videoPlayMode);
-          seekActiveVideoToRandom(token, false, win);
-        };
-        v.addEventListener("loadedmetadata", onPromotedMeta, { once: true });
-        slotCleanups[activeVideoIdx] = () => v.removeEventListener("loadedmetadata", onPromotedMeta);
-        v.preload = "auto";
-        v.src = res.objUrl;
-      }).catch(err => handleProxyVideoError(err, token, hit.urls[hit.urlIdx]));
-      return;
-    }
-
-    let settled = false;
-    const onPromotedReady = () => {
-      if (settled || mediaToken !== token || v.error) return;
-      settled = true;
-      if (hit.win) {
-        S.clipRange = hit.win;
-        playRevealedActiveVideo(token);
-      } else if (Number.isFinite(v.duration) && v.duration > 0) {
-        const res = resolveInitialWindow(v.duration, S.cfg.videoPlayMode, hit.estStart);
-        S.clipRange = { start: res.start, end: res.end };
-        if (res.needsSeek || Math.abs((v.currentTime || 0) - res.start) > 3) {
-          seekActiveVideoToRandom(token, false, S.clipRange);
-        } else {
-          playRevealedActiveVideo(token);
-        }
-      }
-    };
-
-    if (hit.win) {
-      S.clipRange = hit.win;
-      if (!v.seeking && v.readyState >= 2) {
-        onPromotedReady();
-      } else {
-        v.addEventListener("seeked", onPromotedReady, { once: true });
-        v.addEventListener("canplay", onPromotedReady, { once: true });
-        setTimeout(onPromotedReady, 5500);
-      }
-    } else if (v.readyState >= 1 && Number.isFinite(v.duration) && v.duration > 0) {
-      onPromotedReady();
-    } else {
-      v.addEventListener("loadedmetadata", onPromotedReady, { once: true });
-    }
-    return;
-  }
-
-  stopActiveMedia();
-  const v = getActiveVideo();
-  v.classList.add("active");
-
-  const token = Symbol("video");
-  mediaToken = token;
-  S.clipRange = null;
-  activeVideoRetry = { token, urls, urlIdx: 0, retries: 0, timer: null };
-
-  v.muted = S.cfg.videoAudioMode === "muted";
-  v.volume = savedVol;
-  syncMuteIcon();
-
-  el("video-mask-msg").textContent = "🎲 正在載入並隨機抽取片段…";
-  setBuffering(true, "載入影片中…");
-  startActiveVideoSrc(token, urls[0]);
-}
-
-function jumpToChorusOrRandom() {
-  if (S.cfg.mode === "vocaloid") {
-    if (!ytMedia.src) return;
-    const vdur = Number.isFinite(ytMedia.duration) && ytMedia.duration > 0 ? ytMedia.duration : 180;
-    ytMedia.currentTime = vdur >= 150 ? 60 : Math.max(0, vdur * 0.35);
-    if (ytMedia.paused) ytMedia.play().catch(() => {});
-    return;
-  }
-  if (S.cfg.mode === "video") {
-    const v = getActiveVideo();
-    if (!v.src || !Number.isFinite(v.duration) || v.duration <= 0) return;
-    const token = mediaToken;
-    if (!token) return;
-    seekActiveVideoToRandom(token, true);
-    return;
-  }
-  if (!audio.src) return;
-  const dur = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 90;
-  const target = dur < 60 ? Math.max(0, dur * 0.45) : 45;
-  audio.currentTime = Math.min(dur, target);
-  if (audio.paused) {
-    audio.play().catch(() => {});
-  }
-}
-
-function toggleVideoFullscreen() {
-  if (S.cfg.mode !== "video") return;
-  const frame = el("video-frame");
-  if (!frame) return;
-  try {
-    if (document.fullscreenElement) {
-      document.exitFullscreen();
-    } else if (frame.requestFullscreen) {
-      frame.requestFullscreen();
-    } else if (getActiveVideo().webkitEnterFullscreen) {
-      getActiveVideo().webkitEnterFullscreen();
-    }
-  } catch (_) {}
-}
-
-el("video-fs-btn").onclick = toggleVideoFullscreen;
-
-async function startGame() {
-  if (activeAbort) activeAbort.abort();
-  const ctrl = new AbortController();
-  activeAbort = ctrl;
-  const gen = ++S.reqGen;
-
-  stopAllMedia();
-
-  let fromY = +el("yearFrom").value;
-  let toY = +el("yearTo").value;
-  if (fromY > toY) {
-    [fromY, toY] = [toY, fromY];
-    el("yearFrom").value = String(fromY);
-    el("yearTo").value = String(toY);
-    syncYearLabels();
-  }
-  S.cfg.mode = S.uiMode;
-  S.cfg.videoSource = "animethemes";
-  S.cfg.from = fromY;
-  S.cfg.to = toY;
-  S.cfg.difficulty = el("difficulty").value;
-  S.cfg.opOnly = el("opOnly").checked;
-  S.cfg.videoPlayMode = el("videoPlayMode").value;
-  S.cfg.videoAudioMode = el("videoAudioMode").value;
-  S.cfg.videoPreloadCount = Math.min(8, Math.max(0, parseInt(el("videoPreloadCount").value, 10) || 0));
-  S.cfg.ncOnly = el("ncOnly").checked;
-  S.cfg.vocaPool = el("vocaPool").value;
-
-  applyModeLayout();
-
-  if (location.protocol !== "file:") {
-    try {
-      const url = buildShareUrl();
-      history.replaceState(null, "", "?" + url.split("?")[1]);
-    } catch (_) {}
-  }
-
-  S.pool = [];
-  S.queued.clear();
-  S.seen.clear();
-  S.nameMap.clear();
-  visitedYearPages.clear();
-  S.history = [];
-  el("history-card").classList.add("hidden");
-  el("history-list").textContent = "";
-  recentYears = [];
-  S.score = 0;
-  S.streak = 0;
-  S.total = 0;
-  updateScore();
-
-  el("startbtn").disabled = true;
-  el("hero").classList.add("hidden");
-  el("game").classList.remove("hidden");
-  syncBodyModeClass();
-  el("error").classList.add("hidden");
-  el("question").classList.add("hidden");
-  el("loading").classList.remove("hidden");
-  el("loadmsg").textContent = S.cfg.mode === "video"
-    ? "正在隨機抽取 OP/ED 影片題庫…"
-    : (S.cfg.mode === "vocaloid" ? "正在從 VocaDB 隨機抽取 VOCALOID 曲目…" : "正在隨機抽題…");
-
-  try {
-    await ensurePool(getDesiredPoolSize() + 2, ctrl.signal);
-    if (gen !== S.reqGen) return;
-    if (S.pool.length === 0) {
-      let hintLine = "這個年份範圍／條件下找不到可用曲目。試試放寬年份範圍，或取消「僅限片頭」。";
-      if (S.cfg.mode === "video" && S.cfg.ncOnly) {
-        hintLine = "這個年份範圍下找不到官方無字幕 (NC) 影片。試試取消勾選「僅限官方無字幕 (NC)」，或放寬年份範圍（2023 年以前較多無字幕版）。";
-      } else if (S.cfg.mode === "vocaloid") {
-        hintLine = vocaYearRange().valid
-          ? "VocaDB 在這個年份範圍內找不到有 YouTube PV 的原創曲，試試放寬年份或改用「進階曲庫」。"
-          : `VOCALOID 曲目最早從 ${VOCA_MIN_YEAR} 年開始，請把結束年份調到 ${VOCA_MIN_YEAR} 年以後。`;
-      }
-      showError("抓不到題目 😢", [hintLine]);
-      return;
-    }
-    await nextQuestion(gen, ctrl.signal);
-  } catch (err) {
-    if (gen !== S.reqGen || (ctrl.signal && ctrl.signal.aborted)) return;
-    showError("抓不到題目 😢", [
-      `錯誤：${err && err.message ? err.message : String(err)}`,
-      S.cfg.mode === "vocaloid"
-        ? "請確認網路連線正常，或稍後再試（VocaDB 伺服器可能暫時忙線）。"
-        : "請確認網路連線正常，或稍後再試（AnimeThemes 伺服器可能暫時忙線）。"
-    ]);
-  } finally {
-    if (gen === S.reqGen) {
-      el("startbtn").disabled = false;
-    }
-  }
-}
-
-async function nextQuestion(callerGen, callerSignal) {
-  const isInternal = typeof callerGen === "number";
-  let gen = callerGen;
-  let signal = callerSignal;
-
-  if (!isInternal) {
-    if (activeAbort) activeAbort.abort();
-    const ctrl = new AbortController();
-    activeAbort = ctrl;
-    signal = ctrl.signal;
-    gen = ++S.reqGen;
-  }
-
-  el("nextbtn").disabled = true;
-  el("error").classList.add("hidden");
-
-  if (S.pool.length === 0) {
-    stopAllMedia();
-    el("question").classList.add("hidden");
-    el("loading").classList.remove("hidden");
-    try {
-      await ensurePool(getDesiredPoolSize() + 2, signal);
-    } catch (_) {}
-  } else if (S.pool.length < getDesiredPoolSize()) {
-    ensurePool(getDesiredPoolSize() + 3, signal).then(() => {
-      prewarmNextTrack();
-      schedulePreloadVideos(getPreloadDelays().firstMs);
-    }).catch(() => {});
-  }
-
-  if (gen !== S.reqGen) return;
-  el("nextbtn").disabled = false;
-
-  if (S.pool.length === 0) {
-    showError("題庫抽完了 🎉", [
-      "目前篩選條件下的題目已抽完，請放寬條件或再按一次開始按鈕重新抽題。"
-    ]);
-    return;
-  }
-
-  const q = S.pool.pop();
-  S.seen.add(q.id);
-  rememberRecentId(q.id);
-  S.cur = q;
-  S.answered = false;
-  S.coverRevealed = false;
-
-  el("loading").classList.add("hidden");
-  el("question").classList.remove("hidden");
-  el("reveal").classList.remove("show");
-  el("verdict").textContent = "";
-  el("verdict").className = "verdict";
-  el("nextbtn").classList.add("hidden");
-  el("skipbtn").classList.remove("hidden");
-  el("retrybtn").classList.add("hidden");
-
-  const cov = el("cover");
-  cov.classList.remove("revealed");
-  cov.textContent = "";
-  const qMark = document.createElement("div");
-  qMark.className = "q";
-  qMark.textContent = "?";
-  const cap = document.createElement("div");
-  cap.className = "cap";
-  cap.textContent = "封面（提示）";
-  cov.append(qMark, cap);
-
-  el("qtype").textContent = S.cfg.mode === "video"
-    ? "🎬 觀看 OP/ED 猜動畫"
-    : (S.cfg.mode === "vocaloid" ? "🎤 聽 VOCALOID 猜曲名" : "???");
-  el("qtitle").textContent = "???";
-
-  // openings.moe 不提供年份欄位時隱藏年份提示，避免空點
-  el("fact-year").classList.toggle("hidden", !q.year);
-  el("f-year").textContent = "????";
-  el("f-song").textContent = "????";
-  el("f-artist").textContent = "????";
-  ["tip-year", "tip-song", "tip-artist"].forEach(id => {
-    const t = el(id);
-    t.classList.remove("spent");
-    t.textContent = "點我提示";
-    t.disabled = false;
-  });
-
-  el("seek").value = 0;
-  el("cur").textContent = "00:00";
-  el("dur").textContent = "00:00";
-  el("playbtn").textContent = "▶";
-
-  if (S.cfg.mode === "video") {
-    loadVideo(q);
-  } else if (S.cfg.mode === "vocaloid") {
-    loadVocaloid(q);
-  } else {
-    loadAudio(q.audio);
-    prewarmNextTrack();
-  }
-
-  buildChoices(q);
-}
-
-function buildChoices(q) {
-  const n = CHOICES_BY_DIFF[S.cfg.difficulty] || 4;
-  const usedNames = new Set([q.animeDisplay.trim().toLowerCase()]);
-  const others = [...S.nameMap.entries()].filter(([id]) => id !== q.animeId);
-  shuffle(others);
-
-  const picks = [];
-  for (const [id, disp] of others) {
-    if (picks.length >= n - 1) break;
-    const norm = (disp || "").trim().toLowerCase();
-    if (!norm || usedNames.has(norm)) continue;
-    usedNames.add(norm);
-    picks.push({ id, disp });
-  }
-
-  const opts = shuffle([{ id: q.animeId, disp: q.animeDisplay }, ...picks]);
-  const box = el("choices");
-  box.textContent = "";
-  opts.forEach((o, idx) => {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "choice";
-    b.dataset.aid = String(o.id);
-
-    const kbd = document.createElement("span");
-    kbd.className = "kbd";
-    kbd.textContent = String(idx + 1);
-
-    const txt = document.createElement("span");
-    txt.textContent = o.disp;
-
-    b.append(kbd, txt);
-    b.onclick = () => answer(b, o.id, q);
-    box.appendChild(b);
-  });
-}
-
-function answer(btn, aid, q) {
-  if (S.answered) return;
-  S.answered = true;
-  S.total++;
-  const correct = aid === q.animeId;
-  document.querySelectorAll(".choice").forEach(c => {
-    c.disabled = true;
-    if (c.dataset.aid === String(q.animeId)) c.classList.add("correct");
-    else if (c === btn) c.classList.add("wrong");
-    else c.classList.add("dim");
-  });
-  if (correct) {
-    S.score += 10;
-    S.streak++;
-    el("verdict").textContent = "答對了！ ＋10";
-    el("verdict").className = "verdict good";
-  } else {
-    S.streak = 0;
-    el("verdict").textContent = "答錯了…";
-    el("verdict").className = "verdict bad";
-  }
-  updateScore();
-  recordHistory(q, correct ? "✅" : "❌");
-  revealAll(q);
-}
-
-function skip() {
-  if (S.answered || !S.cur) return;
-  S.answered = true;
-  S.total++;
-  S.streak = 0;
-  document.querySelectorAll(".choice").forEach(c => {
-    c.disabled = true;
-    if (c.dataset.aid === String(S.cur.animeId)) c.classList.add("correct");
-    else c.classList.add("dim");
-  });
-  el("verdict").textContent = "已略過";
-  el("verdict").className = "verdict";
-  updateScore();
-  recordHistory(S.cur, "⏭️");
-  revealAll(S.cur);
-}
-
-function appendMetaLine(container, label, value) {
-  const line = document.createElement("div");
-  line.textContent = `${label}：${value}`;
-  container.appendChild(line);
-}
-
-function revealAll(q) {
-  el("nextbtn").classList.remove("hidden");
-  el("skipbtn").classList.add("hidden");
-  el("qtype").textContent = q.year ? `${q.type} · ${q.year}` : q.type;
-  el("qtitle").textContent = q.animeDisplay;
-  if (q.year) el("f-year").textContent = q.year;
-  el("f-song").textContent = q.songTitle || "（無資料）";
-  el("f-artist").textContent = q.artists || "（無資料）";
-
-  el("r-title").textContent = q.animeDisplay;
-  const meta = el("r-meta");
-  meta.textContent = "";
-
-  const headerLine = document.createElement("div");
-  const bType = document.createElement("b");
-  bType.textContent = q.type;
-  headerLine.appendChild(bType);
-  if (q.year) {
-    const sep = document.createTextNode(" · ");
-    const bYear = document.createElement("b");
-    bYear.textContent = String(q.year);
-    headerLine.append(sep, bYear);
-  }
-  meta.appendChild(headerLine);
-
-  if (q.animeRomaji && q.animeRomaji !== q.animeDisplay) {
-    appendMetaLine(meta, S.cfg.mode === "vocaloid" ? "原曲名" : "羅馬拼音", q.animeRomaji);
-  }
-  if (S.cfg.mode === "vocaloid") {
-    appendMetaLine(meta, "P主", q.songTitle);
-    appendMetaLine(meta, "歌手", q.artists);
-    appendVocaLinks(meta, q);
-  } else {
-    appendMetaLine(meta, "歌名", q.songTitle);
-    appendMetaLine(meta, "演唱", q.artists);
-  }
-
-  el("reveal").classList.add("show");
-  if (S.cfg.mode === "audio") {
-    revealCover();
-    prewarmNextTrack();
-  } else if (S.cfg.mode === "vocaloid") {
-    revealVocaloidPv();
-  } else {
-    updateVideoHud();
-    schedulePreloadVideos(getPreloadDelays().firstMs);
-  }
-}
-
-function revealCover() {
-  const q = S.cur;
-  if (!q || S.coverRevealed) return;
-  S.coverRevealed = true;
-  const cov = el("cover");
-  cov.classList.add("revealed");
-  cov.textContent = "";
-
-  const safeCover = safeHttpUrl(q.cover);
-  if (safeCover) {
-    const img = document.createElement("img");
-    img.src = safeCover;
-    img.alt = q.animeDisplay || "cover";
-    img.referrerPolicy = "no-referrer";
-    img.onerror = () => {
-      cov.textContent = "";
-      const icon = document.createElement("div");
-      icon.className = "q";
-      icon.textContent = "🎬";
-      const cap = document.createElement("div");
-      cap.className = "cap";
-      cap.textContent = "無封面";
-      cov.append(icon, cap);
-    };
-    cov.appendChild(img);
-  } else {
-    const icon = document.createElement("div");
-    icon.className = "q";
-    icon.textContent = "🎬";
-    const cap = document.createElement("div");
-    cap.className = "cap";
-    cap.textContent = "無封面";
-    cov.append(icon, cap);
-  }
-}
-
-el("cover").onclick = revealCover;
-
-/* hints */
-function hint(id, value, field) {
-  const tip = el(id);
-  if (tip.classList.contains("spent")) return;
-  el(field).textContent = value || "（無資料）";
-  tip.classList.add("spent");
-  tip.textContent = "（已顯示）";
-  tip.disabled = true;
-}
-el("tip-year").onclick = () => hint("tip-year", S.cur && S.cur.year, "f-year");
-el("tip-song").onclick = () => hint("tip-song", S.cur && S.cur.songTitle, "f-song");
-el("tip-artist").onclick = () => hint("tip-artist", S.cur && S.cur.artists, "f-artist");
-
-function revealNextHint() {
-  if (!S.cur || S.answered) return;
-  if (S.cur.year && !el("tip-year").classList.contains("spent")) {
-    el("tip-year").click();
-  } else if (!el("tip-song").classList.contains("spent")) {
-    el("tip-song").click();
-  } else if (!el("tip-artist").classList.contains("spent")) {
-    el("tip-artist").click();
-  } else if (S.cfg.mode === "audio" && !S.coverRevealed) {
-    revealCover();
-  }
-}
-
-/* ---------- VOCALOID mode: VocaDB 抽題 + YouTube IFrame 播放器轉接層 ---------- */
-const VOCADB_SONGS_API = "https://vocadb.net/api/songs";
-const VOCA_MIN_YEAR = 2004;
-const VOCA_POOL_WINDOW = { hot: 500, wide: 3000, deep: 15000 };
-const VOCA_BATCH = 50;
-const VOCA_PER_FILL = 12;
-const VOCA_MAX_AUTO_SKIP = 6;
-const YT_ID_RE = /^[A-Za-z0-9_-]{11}$/;
-const VOCA_NON_VOCAL_RE = /instrumental|off\s*-?\s*vocal|karaoke|カラオケ|オフボーカル|インスト/i;
-const vocaTotalCache = new Map();
-let vocaAttempt = null;      // { token, q, idx, watchdog }
-let vocaAutoSkipStreak = 0;
-
-function vocaYearRange() {
-  const from = Math.max(VOCA_MIN_YEAR, S.cfg.from);
-  const to = S.cfg.to;
-  return { from, to, valid: to >= from };
-}
-
-function buildVocaParams(extra) {
-  const { from, to } = vocaYearRange();
-  const p = new URLSearchParams({
-    songTypes: "Original",
-    onlyWithPvs: "true",
-    pvServices: "Youtube",
-    sort: "RatingScore",
-    lang: "Japanese",
-    afterDate: `${from}-01-01`,
-    beforeDate: `${to + 1}-01-01`,
-  });
-  for (const [k, v] of Object.entries(extra || {})) p.set(k, String(v));
-  return p;
-}
-
-async function fetchVocaJson(params, signal) {
-  const res = await fetch(`${VOCADB_SONGS_API}?${params.toString()}`, {
-    signal,
-    headers: { Accept: "application/json" },
-  });
-  if (!res.ok) throw new Error("VocaDB HTTP " + res.status);
-  return res.json();
-}
-
-function pickVocaYoutubeIds(song) {
-  const rank = { Original: 0, Reprint: 1, Other: 2 };
-  const ids = (Array.isArray(song && song.pvs) ? song.pvs : [])
-    .filter(pv => pv && pv.service === "Youtube" && !pv.disabled && typeof pv.pvId === "string" && YT_ID_RE.test(pv.pvId)
-      && !VOCA_NON_VOCAL_RE.test(String(pv.name || "")))
-    .sort((a, b) => (rank[a.pvType] ?? 3) - (rank[b.pvType] ?? 3))
-    .map(pv => pv.pvId);
-  return ids.filter((id, i) => ids.indexOf(id) === i).slice(0, 3);
-}
-
-function vocaArtistNames(song, category) {
-  const names = [];
-  for (const a of (Array.isArray(song && song.artists) ? song.artists : [])) {
-    if (!a || !String(a.categories || "").split(/,\s*/).includes(category)) continue;
-    const n = String(a.name || (a.artist && a.artist.name) || "").trim();
-    if (n && !names.includes(n)) names.push(n);
-  }
-  return names;
-}
-
-function extractVocaSong(song) {
-  if (!song || song.id == null || typeof song.name !== "string" || !song.name.trim()) return null;
-  const ytIds = pickVocaYoutubeIds(song);
-  if (!ytIds.length) return null;
-  const name = song.name.trim();
-  const defName = typeof song.defaultName === "string" ? song.defaultName.trim() : "";
-  const [pPart, vPart] = String(song.artistString || "").split(/\s+feat\.\s+/i);
-  const producers = vocaArtistNames(song, "Producer");
-  const vocalists = vocaArtistNames(song, "Vocalist");
-  const year = parseInt(String(song.publishDate || "").slice(0, 4), 10);
-  return {
-    id: "vdb" + song.id,
-    source: "vocadb",
-    animeId: "vdb" + song.id,
-    animeDisplay: name,
-    animeRomaji: defName && defName !== name ? defName : null,
-    year: Number.isFinite(year) ? year : null,
-    type: "VOCALOID",
-    songTitle: producers.slice(0, 3).join(" × ") || (pPart || "").trim() || "（無資料）",
-    artists: vocalists.slice(0, 3).join(" × ") || (vPart || "").trim() || "（無資料）",
-    ytIds,
-    vocadbUrl: `https://vocadb.net/S/${encodeURIComponent(song.id)}`,
-  };
-}
-
-async function fillPoolVocaloid(signal, allowRecentFallback = false) {
-  const range = vocaYearRange();
-  if (!range.valid) return 0;
-  const key = `${range.from}-${range.to}`;
-  let total = vocaTotalCache.get(key);
-  if (total == null) {
-    const head = await fetchVocaJson(buildVocaParams({ maxResults: 1, getTotalCount: "true" }), signal);
-    total = Math.max(0, Number(head && head.totalCount) || 0);
-    vocaTotalCache.set(key, total);
-  }
-  if (total === 0) return 0;
-
-  const windowSize = Math.min(total, VOCA_POOL_WINDOW[S.cfg.vocaPool] || VOCA_POOL_WINDOW.hot);
-  const start = Math.floor(Math.random() * Math.max(1, windowSize - VOCA_BATCH + 1));
-  const data = await fetchVocaJson(buildVocaParams({ start, maxResults: VOCA_BATCH, fields: "PVs,Artists" }), signal);
-
-  const candidates = [];
-  for (const song of (Array.isArray(data && data.items) ? data.items : [])) {
-    const item = extractVocaSong(song);
-    if (!item) continue;
-    S.nameMap.set(item.animeId, item.animeDisplay); // 同批熱門曲同時當作干擾選項
-    candidates.push(item);
-  }
-  return enqueueCandidates(candidates, allowRecentFallback, VOCA_PER_FILL);
-}
-
-let ytApiPromise = null;
-function loadYouTubeApi() {
-  if (window.YT && window.YT.Player) return Promise.resolve(window.YT);
-  if (ytApiPromise) return ytApiPromise;
-  ytApiPromise = new Promise((resolve, reject) => {
-    const prevReady = window.onYouTubeIframeAPIReady;
-    const timer = setTimeout(() => {
-      ytApiPromise = null;
-      reject(new Error("YouTube 播放器載入逾時"));
-    }, 15000);
-    window.onYouTubeIframeAPIReady = () => {
-      clearTimeout(timer);
-      if (typeof prevReady === "function") {
-        try { prevReady(); } catch (_) {}
-      }
-      resolve(window.YT);
-    };
-    const s = document.createElement("script");
-    s.src = "https://www.youtube.com/iframe_api";
-    s.async = true;
-    s.onerror = () => {
-      clearTimeout(timer);
-      ytApiPromise = null;
-      s.remove();
-      reject(new Error("無法載入 YouTube 播放器（可能被擋廣告外掛或網路阻擋）"));
-    };
-    document.head.appendChild(s);
-  });
-  return ytApiPromise;
-}
-
-/* 讓 YouTube 播放器對外呈現與 <audio> 相同的介面，共用既有播放列、進度條、音量與鍵盤快捷鍵 */
-class YouTubeAudioAdapter extends EventTarget {
-  constructor(holder) {
-    super();
-    this.holder = holder;
-    this.player = null;
-    this.videoId = "";
-    this.lastErrorCode = 0;
-    this._ready = false;
-    this._initPromise = null;
-    this._loadToken = 0;
-    this._paused = true;
-    this._muted = false;
-    this._volume = 0.8;
-    this._duration = NaN;
-    this._metaSent = false;
-    this._pollTimer = null;
-  }
-
-  get src() { return this.videoId; }
-  getAttribute(name) { return name === "src" ? (this.videoId || null) : null; }
-  removeAttribute(name) { if (name === "src") this.stop(); }
-  get paused() { return this._paused; }
-  get duration() { return this._duration; }
-
-  get currentTime() {
-    if (!this.player || !this._ready || !this.videoId) return 0;
-    try {
-      const t = this.player.getCurrentTime();
-      return Number.isFinite(t) ? t : 0;
-    } catch (_) {
-      return 0;
-    }
-  }
-  set currentTime(t) {
-    if (!this.player || !this._ready || !this.videoId || !Number.isFinite(t)) return;
-    try { this.player.seekTo(Math.max(0, t), true); } catch (_) {}
-    this.dispatchEvent(new Event("timeupdate"));
-  }
-
-  get muted() { return this._muted; }
-  set muted(m) {
-    this._muted = !!m;
-    this._applyAudioSettings();
-  }
-
-  get volume() { return this._volume; }
-  set volume(v) {
-    if (!Number.isFinite(v)) return;
-    this._volume = Math.min(1, Math.max(0, v));
-    this._applyAudioSettings();
-  }
-
-  _applyAudioSettings() {
-    if (!this.player || !this._ready) return;
-    try {
-      this.player.setVolume(Math.round(this._volume * 100));
-      if (this._muted) this.player.mute();
-      else this.player.unMute();
-    } catch (_) {}
-  }
-
-  async _createPlayer(videoId) {
-    const YT = await loadYouTubeApi();
-    const iframe = document.createElement("iframe");
-    iframe.id = "yt-iframe";
-    iframe.title = "VOCALOID 曲目播放器";
-    iframe.tabIndex = -1;
-    iframe.allow = "autoplay; encrypted-media";
-    // 頁面整體為 no-referrer；YouTube 嵌入必須帶來源網址，否則會出現錯誤 153
-    iframe.referrerPolicy = "strict-origin-when-cross-origin";
-    const params = new URLSearchParams({
-      enablejsapi: "1",
-      autoplay: "1",
-      controls: "0",
-      disablekb: "1",
-      fs: "0",
-      iv_load_policy: "3",
-      playsinline: "1",
-      rel: "0",
-      origin: location.origin,
-    });
-    iframe.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(videoId)}?${params.toString()}`;
-    this.holder.textContent = "";
-    this.holder.appendChild(iframe);
-
-    try {
-      await new Promise((resolve, reject) => {
-        const timer = setTimeout(() => reject(new Error("YouTube 播放器初始化逾時")), 15000);
-        this.player = new YT.Player(iframe, {
-          events: {
-            onReady: () => {
-              clearTimeout(timer);
-              this._ready = true;
-              // 初始化期間若已換歌或停止，避免舊曲自動播放
-              if (this.videoId !== videoId) {
-                try { this.player.stopVideo(); } catch (_) {}
-              }
-              this._applyAudioSettings();
-              resolve();
-            },
-            onStateChange: e => this._onState(e && e.data),
-            onError: e => this._onError(e && e.data),
-          },
-        });
-      });
-    } catch (err) {
-      try { if (this.player && this.player.destroy) this.player.destroy(); } catch (_) {}
-      this.player = null;
-      this._ready = false;
-      this.holder.textContent = "";
-      throw err;
-    }
-  }
-
-  async _ensurePlayer(videoId) {
-    if (this.player && this._ready) return false;
-    if (!this._initPromise) {
-      this._initPromise = this._createPlayer(videoId).catch(err => {
-        this._initPromise = null;
-        throw err;
-      });
-      await this._initPromise;
-      return true; // 以本曲建立播放器，iframe 已自動開始載入
-    }
-    await this._initPromise;
-    return false;
-  }
-
-  async loadVideoId(videoId) {
-    if (!YT_ID_RE.test(String(videoId || ""))) throw new Error("無效的 YouTube 影片 ID");
-    const token = ++this._loadToken;
-    this.videoId = videoId;
-    this.lastErrorCode = 0;
-    this._paused = true;
-    this._duration = NaN;
-    this._metaSent = false;
-    this._stopPoll();
-    const created = await this._ensurePlayer(videoId);
-    if (token !== this._loadToken) return;
-    if (!created) {
-      this._applyAudioSettings();
-      this.player.loadVideoById({ videoId, startSeconds: 0 });
-    }
-    this._startPoll();
-  }
-
-  play() {
-    if (!this.player || !this._ready || !this.videoId) return Promise.reject(new Error("尚未載入曲目"));
-    try { this.player.playVideo(); } catch (err) { return Promise.reject(err); }
-    return Promise.resolve();
-  }
-
-  pause() {
-    if (!this.player || !this._ready) return;
-    try { this.player.pauseVideo(); } catch (_) {}
-  }
-
-  stop() {
-    this._loadToken++;
-    const wasPlaying = !this._paused;
-    this.videoId = "";
-    this._paused = true;
-    this._duration = NaN;
-    this._metaSent = false;
-    this._stopPoll();
-    if (this.player && this._ready) {
-      try { this.player.stopVideo(); } catch (_) {}
-    }
-    if (wasPlaying) this.dispatchEvent(new Event("pause"));
-  }
-
-  _isCurrentVideo() {
-    if (!this.videoId) return false;
-    try {
-      const vd = this.player && this.player.getVideoData ? this.player.getVideoData() : null;
-      if (vd && vd.video_id && vd.video_id !== this.videoId) return false;
-    } catch (_) {}
-    return true;
-  }
-
-  _refreshDuration() {
-    if (Number.isFinite(this._duration) && this._duration > 0) return;
-    try {
-      const d = this.player.getDuration();
-      if (Number.isFinite(d) && d > 0) this._duration = d;
-    } catch (_) {}
-  }
-
-  _onState(state) {
-    if (!this._isCurrentVideo()) return;
-    if (state === 1) { // PLAYING
-      this._refreshDuration();
-      if (!this._metaSent) {
-        this._metaSent = true;
-        this.dispatchEvent(new Event("loadedmetadata"));
-        this.dispatchEvent(new Event("canplay"));
-      }
-      if (this._paused) {
-        this._paused = false;
-        this.dispatchEvent(new Event("play"));
-      }
-      this.dispatchEvent(new Event("playing"));
-    } else if (state === 2) { // PAUSED
-      if (!this._paused) {
-        this._paused = true;
-        this.dispatchEvent(new Event("pause"));
-      }
-    } else if (state === 0) { // ENDED
-      const wasPlaying = !this._paused;
-      this._paused = true;
-      if (wasPlaying) this.dispatchEvent(new Event("pause"));
-      this.dispatchEvent(new Event("ended"));
-    } else if (state === 3) { // BUFFERING
-      this.dispatchEvent(new Event("waiting"));
-    }
-  }
-
-  _onError(code) {
-    if (!this.videoId) return;
-    this.lastErrorCode = Number(code) || 0;
-    this._paused = true;
-    this._stopPoll();
-    this.dispatchEvent(new Event("error"));
-  }
-
-  _startPoll() {
-    this._stopPoll();
-    this._pollTimer = setInterval(() => {
-      if (!this.videoId || !this.player || !this._ready) return;
-      this._refreshDuration();
-      if (!this._paused) this.dispatchEvent(new Event("timeupdate"));
-    }, 250);
-  }
-
-  _stopPoll() {
-    if (this._pollTimer) {
-      clearInterval(this._pollTimer);
-      this._pollTimer = null;
-    }
-  }
-}
-
-var ytMedia = new YouTubeAudioAdapter(el("yt-holder"));
-
-function setVocaMask(msg, loading) {
-  const frame = el("yt-frame");
-  frame.classList.toggle("loading", !!loading);
-  el("yt-mask-msg").textContent = msg;
-}
-
-function stopVocaloidPlayback() {
-  if (vocaAttempt) {
-    clearTimeout(vocaAttempt.watchdog);
-    vocaAttempt = null;
-  }
-  if (ytMedia) ytMedia.stop();
-  const frame = el("yt-frame");
-  if (frame) frame.classList.remove("revealed");
-}
-
-function loadVocaloid(q) {
-  stopActiveMedia();
-  const ids = Array.isArray(q && q.ytIds) ? q.ytIds.filter(id => YT_ID_RE.test(id)) : [];
-  if (!ids.length) {
-    setVocaMask("這首沒有可播放的 YouTube 影片", false);
-    setBuffering(false, "這首沒有可播放的影片，請按「略過」換一首。");
-    return;
-  }
-  const token = Symbol("vocaloid");
-  mediaToken = token;
-  vocaAttempt = { token, q, ids, idx: 0, watchdog: null };
-  el("yt-frame").classList.remove("revealed");
-  setVocaMask("正在載入 VOCALOID 曲目…", true);
-  setBuffering(true, "載入歌曲中…");
-  syncMuteIcon();
-  startVocaAttempt(vocaAttempt);
-}
-
-function startVocaAttempt(att) {
-  if (!att || mediaToken !== att.token) return;
-  clearTimeout(att.watchdog);
-  att.watchdog = setTimeout(() => {
-    if (vocaAttempt !== att || mediaToken !== att.token || !ytMedia.paused) return;
-    // 播放器已就緒但沒開始播：多半是瀏覽器擋下自動播放
-    setVocaMask("▶ 點這裡或按播放鍵開始聽歌", false);
-    setBuffering(false, "瀏覽器可能擋下自動播放，請按 ▶ 開始播放。");
-  }, 8000);
-  ytMedia.volume = savedVol;
-  ytMedia.loadVideoId(att.ids[att.idx]).catch(err => {
-    if (vocaAttempt !== att || mediaToken !== att.token) return;
-    clearTimeout(att.watchdog);
-    setVocaMask("YouTube 播放器載入失敗", false);
-    setBuffering(false, `${err && err.message ? err.message : "YouTube 播放器載入失敗"}，請檢查網路或擋廣告外掛後按「略過」。`);
-  });
-}
-
-function onVocaPlaying() {
-  const att = vocaAttempt;
-  if (S.cfg.mode !== "vocaloid" || !att || mediaToken !== att.token) return;
-  clearTimeout(att.watchdog);
-  vocaAutoSkipStreak = 0;
-  if (!S.answered) setVocaMask("🎧 仔細聽…這首 VOCALOID 曲是？", false);
-  setBuffering(false);
-}
-
-function handleVocaError(code) {
-  const att = vocaAttempt;
-  if (!att || mediaToken !== att.token) return;
-  clearTimeout(att.watchdog);
-
-  // 153＝播放器設定錯誤（來源網址被擋），換影片也沒用
-  if (code === 153) {
-    setVocaMask("YouTube 播放器設定錯誤（153）", false);
-    setBuffering(false, "YouTube 播放器設定錯誤（153），請重新整理頁面後再試。");
-    return;
-  }
-  if (att.idx + 1 < att.ids.length) {
-    att.idx++;
-    setVocaMask("這支影片無法播放，改用其他上傳版本…", true);
-    startVocaAttempt(att);
-    return;
-  }
-  if (S.answered) {
-    setVocaMask("這首的 YouTube 影片無法嵌入播放", false);
-    setBuffering(false, "這首的 YouTube 影片無法嵌入播放。");
-    return;
-  }
-  vocaAutoSkipStreak++;
-  if (vocaAutoSkipStreak > VOCA_MAX_AUTO_SKIP) {
-    setVocaMask("連續多首無法播放", false);
-    setBuffering(false, "連續多首 YouTube 影片無法播放，請檢查網路或擋廣告外掛後按「略過」。");
-    return;
-  }
-  setVocaMask("這首的影片不允許嵌入，自動換下一首…", true);
-  setBuffering(true, `YouTube 錯誤 ${code || "?"}：這首無法播放，自動換下一首（不計分）…`);
-  setTimeout(() => {
-    if (vocaAttempt === att && mediaToken === att.token && !S.answered) nextQuestion();
-  }, 900);
-}
-
-function revealVocaloidPv() {
-  const frame = el("yt-frame");
-  frame.classList.remove("loading");
-  frame.classList.add("revealed");
-}
-
-function appendVocaLinks(container, q) {
-  const line = document.createElement("div");
-  const links = [];
-  const vdb = safeHttpUrl(q.vocadbUrl);
-  if (vdb) links.push(["在 VocaDB 查看", vdb]);
-  const ytId = (vocaAttempt && vocaAttempt.q === q) ? vocaAttempt.ids[vocaAttempt.idx] : (q.ytIds || [])[0];
-  if (ytId && YT_ID_RE.test(ytId)) links.push(["在 YouTube 觀看", `https://www.youtube.com/watch?v=${ytId}`]);
-  links.forEach(([text, href], i) => {
-    if (i > 0) line.appendChild(document.createTextNode(" · "));
-    const a = document.createElement("a");
-    a.href = href;
-    a.target = "_blank";
-    a.rel = "noopener noreferrer";
-    a.textContent = text;
-    line.appendChild(a);
-  });
-  if (links.length) container.appendChild(line);
-}
-
-el("yt-mask").onclick = () => togglePlayPause();
-ytMedia.addEventListener("playing", onVocaPlaying);
-
-/* ---------- media controls (shared between Audio & 4 Video Slots) ---------- */
-const VOL_KEY = "tanime_quiz_volume";
-let savedVol = 0.8;
-try {
-  const v = parseFloat(localStorage.getItem(VOL_KEY));
-  if (Number.isFinite(v) && v >= 0 && v <= 1) savedVol = v;
-} catch (_) {}
-audio.volume = savedVol;
-for (const v of videoSlots) v.volume = savedVol;
-ytMedia.volume = savedVol;
-el("vol").value = String(savedVol);
-syncMuteIcon();
-
-el("mutebtn").onclick = () => {
-  const m = getActiveMedia();
-  m.muted = !m.muted;
-  syncMuteIcon();
-};
-
-el("video-unmute-pill").onclick = () => {
-  const v = getActiveVideo();
-  v.muted = false;
-  if (v.volume === 0) {
-    savedVol = 0.8;
-    for (const vs of videoSlots) vs.volume = savedVol;
-    audio.volume = savedVol;
-    el("vol").value = String(savedVol);
-  }
-  syncMuteIcon();
-};
-
-el("vol").oninput = e => {
-  const v = Math.min(1, Math.max(0, +e.target.value));
-  savedVol = v;
-  audio.volume = v;
-  for (const vs of videoSlots) vs.volume = v;
-  ytMedia.volume = v;
-  const m = getActiveMedia();
-  if (v > 0 && m.muted) m.muted = false;
-  syncMuteIcon();
-  try { localStorage.setItem(VOL_KEY, String(v)); } catch (_) {}
-};
-
-function togglePlayPause() {
-  const m = getActiveMedia();
-  if (!m.src) return;
-  if (m.paused) {
-    m.play().catch(() => {
-      el("bufmsg").textContent = S.cfg.mode === "video"
-        ? "無法播放此影片，請按「略過」換一題。"
-        : "無法播放此音檔，請按「略過」換一首。";
-    });
-  } else {
-    m.pause();
-  }
-}
-
-el("playbtn").onclick = togglePlayPause;
-for (const vs of videoSlots) vs.onclick = togglePlayPause;
-el("chorusbtn").onclick = jumpToChorusOrRandom;
-
-function bindMediaEvents(m, modeName, slotIdx = -1) {
-  const isActive = () => S.cfg.mode === modeName && (modeName !== "video" || activeVideoIdx === slotIdx);
-
-  m.addEventListener("play", () => {
-    if (!isActive()) return;
-    el("playbtn").textContent = "⏸";
-    el("bufmsg").textContent = "";
-  });
-  m.addEventListener("pause", () => {
-    if (!isActive()) return;
-    el("playbtn").textContent = "▶";
-  });
-  m.addEventListener("canplay", () => {
-    if (!isActive()) return;
-    el("playbtn").disabled = false;
-    if (!m.paused) el("bufmsg").textContent = "";
-  });
-  m.addEventListener("loadedmetadata", () => {
-    if (!isActive()) return;
-    el("dur").textContent = fmt(m.duration);
-  });
-  m.addEventListener("ended", () => {
-    if (!isActive()) return;
-    if (modeName === "video" && !S.answered && S.clipRange) {
-      m.currentTime = S.clipRange.start;
-      m.play().catch(() => {});
-      return;
-    }
-    el("playbtn").textContent = "▶";
-  });
-  m.addEventListener("timeupdate", () => {
-    if (!isActive()) return;
-    if (modeName === "video" && !S.answered && !el("video-frame").classList.contains("seeking") && S.cfg.videoPlayMode === "clip10" && S.clipRange && S.clipRange.end != null) {
-      if (m.currentTime >= S.clipRange.end || m.currentTime < S.clipRange.start - 0.5) {
-        m.currentTime = S.clipRange.start;
-      }
-    }
-    if (Number.isFinite(m.duration) && m.duration > 0) {
-      el("seek").value = (m.currentTime / m.duration) * 100;
-    }
-    el("cur").textContent = fmt(m.currentTime);
-  });
-  m.addEventListener("error", () => {
-    if (!isActive() || !m.getAttribute("src")) return;
-    if (modeName === "video") {
-      handleActiveVideoError();
-      return;
-    }
-    if (modeName === "vocaloid") {
-      handleVocaError(m.lastErrorCode);
-      return;
-    }
-    el("playbtn").disabled = false;
-    const actionName = S.answered ? "下一題" : "略過";
-    el("bufmsg").textContent = `這首載入失敗，請按「${actionName}」換一首。`;
-  });
-}
-
-bindMediaEvents(audio, "audio");
-bindMediaEvents(ytMedia, "vocaloid");
-for (let i = 0; i < videoSlots.length; i++) {
-  bindMediaEvents(videoSlots[i], "video", i);
-}
-
-el("back10").onclick = () => {
-  const m = getActiveMedia();
-  if (!m.src) return;
-  if (S.cfg.mode === "video" && !S.answered && S.cfg.videoPlayMode === "clip10" && S.clipRange) {
-    m.currentTime = S.clipRange.start;
-    return;
-  }
-  m.currentTime = Math.max(0, (m.currentTime || 0) - 10);
-};
-
-el("fwd10").onclick = () => {
-  const m = getActiveMedia();
-  if (!m.src) return;
-  if (S.cfg.mode === "video" && !S.answered && S.cfg.videoPlayMode === "clip10" && S.clipRange && S.clipRange.end != null) {
-    m.currentTime = Math.min(S.clipRange.end - 0.5, (m.currentTime || 0) + 3);
-    return;
-  }
-  const dur = Number.isFinite(m.duration) && m.duration > 0 ? m.duration : Infinity;
-  m.currentTime = Math.min(dur, (m.currentTime || 0) + 10);
-};
-
-el("seek").oninput = e => {
-  const m = getActiveMedia();
-  if (!Number.isFinite(m.duration) || m.duration <= 0) return;
-  let target = (e.target.value / 100) * m.duration;
-  if (S.cfg.mode === "video" && !S.answered && S.cfg.videoPlayMode === "clip10" && S.clipRange && S.clipRange.end != null) {
-    target = Math.max(S.clipRange.start, Math.min(S.clipRange.end - 0.2, target));
-  }
-  m.currentTime = target;
-};
-
-/* ---------- keyboard shortcuts ---------- */
-window.addEventListener("keydown", e => {
-  if (e.ctrlKey || e.altKey || e.metaKey) return;
-  const tag = (e.target && e.target.tagName) || "";
-  if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
-  if (el("question").classList.contains("hidden")) return;
-
-  if (e.key >= "1" && e.key <= "6" && !S.answered) {
-    const idx = parseInt(e.key, 10) - 1;
-    const btns = document.querySelectorAll("#choices .choice");
-    if (btns[idx] && !btns[idx].disabled) {
-      e.preventDefault();
-      btns[idx].click();
-    }
-  } else if (e.code === "Space") {
-    e.preventDefault();
-    el("playbtn").click();
-  } else if (e.code === "ArrowLeft") {
-    e.preventDefault();
-    el("back10").click();
-  } else if (e.code === "ArrowRight") {
-    e.preventDefault();
-    el("fwd10").click();
-  } else if (e.code === "KeyC" && (S.cfg.mode === "audio" || S.cfg.mode === "vocaloid")) {
-    e.preventDefault();
-    jumpToChorusOrRandom();
-  } else if (e.code === "KeyR" && S.cfg.mode === "video") {
-    e.preventDefault();
-    jumpToChorusOrRandom();
-  } else if (e.code === "KeyF" && S.cfg.mode === "video") {
-    e.preventDefault();
-    toggleVideoFullscreen();
-  } else if (e.code === "KeyM") {
-    e.preventDefault();
-    el("mutebtn").click();
-  } else if (e.code === "KeyH" && !S.answered) {
-    e.preventDefault();
-    revealNextHint();
-  } else if (e.code === "KeyN") {
-    e.preventDefault();
-    if (S.answered && !el("nextbtn").disabled) el("nextbtn").click();
-    else if (!S.answered) el("skipbtn").click();
-  }
-});
-
-/* ---------- buttons ---------- */
-el("videoPreloadCount").onchange = () => {
-  S.cfg.videoPreloadCount = Math.min(8, Math.max(0, parseInt(el("videoPreloadCount").value, 10) || 0));
-  if (S.cfg.videoPreloadCount === 0) {
-    if (preloadScheduleTimer) {
-      clearTimeout(preloadScheduleTimer);
-      preloadScheduleTimer = null;
-    }
-    if (inFlightMedia && inFlightMedia.kind === "prefetch" && inFlightMedia.ctrl) {
-      try { inFlightMedia.ctrl.abort(); } catch (_) {}
-    }
-    clearVideoBlobPool();
-    for (let i = 0; i < slotState.length; i++) {
-      if (i !== activeVideoIdx) resetVideoSlot(i);
-    }
-  } else {
-    const limit = getEffectivePreloadLimit();
-    const keepIds = new Set();
-    if (S.cur && S.cur.id) keepIds.add(S.cur.id);
-    for (let offset = 1; offset <= limit && S.pool.length >= offset; offset++) {
-      keepIds.add(S.pool[S.pool.length - offset].id);
-    }
-    pruneVideoBlobPool(keepIds);
-    schedulePreloadVideos(getPreloadDelays().firstMs);
-  }
-  updatePreloadPill();
-};
-el("retrybtn").onclick = () => {
-  if (S.cfg.mode === "video" && S.cur) {
-    loadVideo(S.cur);
-  }
-};
-el("startbtn").onclick = () => startGame();
-el("nextbtn").onclick = () => nextQuestion();
-el("skipbtn").onclick = () => skip();
-</script>
+  <!-- ==================== SOLO SETTINGS DRAWER ==================== -->
+  <div class="drawer-backdrop hidden" id="drawer-backdrop"></div>
+  <aside class="drawer hidden" id="settings-drawer" aria-label="單人題庫設定">
+    <div class="drawer-head">
+      <h3>⚙️ 切換模式與題庫條件</h3>
+      <button type="button" class="btn btn-ghost sm" id="btn-close-drawer">✕</button>
+    </div>
+    <div class="drawer-body" id="drawer-body"></div>
+    <div class="drawer-foot">
+      <button type="button" class="btn btn-primary full" id="btn-drawer-apply">🚀 套用設定並重新開局</button>
+      <button type="button" class="btn btn-ghost sm full" id="btn-drawer-home">回到首頁大廳</button>
+    </div>
+  </aside>
+
+  <!-- ==================== SERVER CONFIG MODAL ==================== -->
+  <div class="modal-backdrop hidden" id="server-modal-backdrop">
+    <div class="modal-card" id="server-modal" role="dialog" aria-modal="true" aria-labelledby="server-modal-title">
+      <div class="row-between">
+        <h3 id="server-modal-title">🌐 多人對戰伺服器設定</h3>
+        <button type="button" class="btn btn-ghost sm" id="btn-close-server-modal">✕</button>
+      </div>
+      <p>
+        多人模式使用部署於 Cloudflare Workers（含免費 SQLite Durable Objects）的房間伺服器。
+        若已透過 <code>APP_MEDIA_PROXY_URL</code> 或 <code>APP_MULTIPLAYER_URL</code> 設定，系統會自動連線；本地測試或自架站台可在此覆寫位址。
+      </p>
+      <div>
+        <label class="field-label" for="input-server-url">自訂伺服器網址（留空恢復預設）</label>
+        <input type="url" id="input-server-url" class="full" placeholder="例如 https://anime-song-quiz-proxy.xxx.workers.dev 或 http://localhost:8787">
+      </div>
+      <div class="row" style="justify-content:flex-end">
+        <button type="button" class="btn btn-ghost sm" id="btn-reset-server-url">恢復預設</button>
+        <button type="button" class="btn btn-primary sm" id="btn-save-server-url">儲存並測試連線</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST STACK ==================== -->
+  <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
+
+  <script src="config.js" onerror="window.APP_CONFIG=window.APP_CONFIG||{}"></script>
+  <script type="module" src="src/main.js"></script>
 </body>
 </html>

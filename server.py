@@ -16,16 +16,31 @@ import urllib.request
 import urllib.error
 from urllib.parse import urlparse, parse_qs
 import os
+import sys
 import threading
 import webbrowser
 
 GQL_URL = "https://graphql.animethemes.moe/"
 API_HOST = "https://api.animethemes.moe"
 START_PORT = 8753
-HERE = os.path.dirname(os.path.abspath(__file__))
-UA = "tanime-local-quiz/1.1 (personal use; https://animethemes.moe)"
+HERE = os.path.realpath(os.path.dirname(os.path.abspath(__file__)))
+UA = "tanime-local-quiz/1.2 (personal use; https://animethemes.moe)"
 
 ALLOWED_STATIC = {"/index.html", "/config.js", "/config.example.js"}
+
+
+def _static_path_ok(path_only: str) -> bool:
+    if path_only in ALLOWED_STATIC:
+        return True
+    if path_only.startswith("/styles/") and path_only.endswith(".css"):
+        pass
+    elif path_only.startswith("/src/") and path_only.endswith(".js"):
+        pass
+    else:
+        return False
+    rel = path_only.lstrip("/")
+    real = os.path.realpath(os.path.join(HERE, rel))
+    return real.startswith(HERE + os.sep) and os.path.isfile(real)
 
 _cache = {}
 _cache_lock = threading.Lock()
@@ -60,6 +75,15 @@ _media_opener = urllib.request.build_opener(_SafeMediaRedirectHandler)
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
+    extensions_map = {
+        **http.server.SimpleHTTPRequestHandler.extensions_map,
+        ".js": "application/javascript; charset=utf-8",
+        ".mjs": "application/javascript; charset=utf-8",
+        ".css": "text/css; charset=utf-8",
+        ".html": "text/html; charset=utf-8",
+        ".json": "application/json; charset=utf-8",
+    }
+
     def __init__(self, *a, **kw):
         super().__init__(*a, directory=HERE, **kw)
 
@@ -102,7 +126,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if path_only in ("/", "", "/game.html"):
                 self.path = "/index.html"
                 path_only = "/index.html"
-            if path_only not in ALLOWED_STATIC:
+            if not _static_path_ok(path_only):
                 self._send_simple(404, b"not found", "text/plain; charset=utf-8")
                 return
             if path_only == "/config.js" and not os.path.exists(os.path.join(HERE, "config.js")):
@@ -263,6 +287,7 @@ def find_port(start):
 
 
 def main():
+    no_browser = "--no-browser" in sys.argv
     port = find_port(START_PORT)
     url = f"http://localhost:{port}/"
     httpd = ReuseTCPServer(("127.0.0.1", port), Handler)
@@ -271,7 +296,8 @@ def main():
     print("  Game running at: " + url)
     print("  關閉這個視窗即可結束遊戲。")
     print("=" * 46)
-    threading.Timer(1.0, lambda: webbrowser.open(url)).start()
+    if not no_browser:
+        threading.Timer(1.0, lambda: webbrowser.open(url)).start()
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:

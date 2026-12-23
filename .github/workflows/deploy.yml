@@ -26,15 +26,20 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Generate config.js from Secrets
+      - name: Run Unit Tests
+        run: node --test tests/*.test.mjs
+
+      - name: Generate config.js and Stage Site
         env:
           APP_GRAPHQL_URL: ${{ secrets.APP_GRAPHQL_URL }}
           APP_API_BASE: ${{ secrets.APP_API_BASE }}
           APP_MEDIA_PROXY_URL: ${{ secrets.APP_MEDIA_PROXY_URL }}
+          APP_MULTIPLAYER_URL: ${{ secrets.APP_MULTIPLAYER_URL }}
         run: |
           node build-config.mjs
           mkdir -p _site
           cp index.html config.js _headers _site/
+          cp -r styles src _site/
 
       - name: Setup Pages
         uses: actions/configure-pages@v5

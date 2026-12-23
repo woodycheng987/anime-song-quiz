@@ -1,0 +1,580 @@
+/* =========================================================================
+ * Solo Game Engine
+ * Preserves 100% of original 3-mode Solo functionality (Audio, Video with
+ * wave Blob pool, VOCALOID with VocaDB + YouTube embed), deep links,
+ * cross-session dedup, session history, and all keyboard shortcuts.
+ * ========================================================================= */
+
+import { el, clear, h, showToast } from "../ui/dom.js";
+import {
+  NOW_YEAR,
+  CHOICES_BY_DIFF,
+  SoloState as S,
+  rememberRecentId,
+  saveBest,
+} from "../state/solo-store.js";
+import {
+  shuffle,
+  fillPoolShuffle,
+  fillPoolPagination,
+  resetPaginationCaches,
+} from "../api/animethemes.js";
+import { VOCA_MIN_YEAR, vocaYearRange, fillPoolVocaloid } from "../api/vocadb.js";
+import { blobPool } from "../media/video-pool.js";
+import { mediaController } from "../media/media-controller.js";
+import { soundFx } from "../net/sound-fx.js";
+import {
+  applyStageModeLayout,
+  setStageKind,
+  showStageError,
+  resetCoverPlaceholder,
+  showCoverImage,
+  renderChoices,
+  renderRevealDetails,
+} from "../ui/stage-view.js";
+
+class SoloEngine {
+  constructor() {
+    this.active = false;
+    this.activeAbort = null;
+    this.poolRefillInFlight = false;
+    this.onNavigateStage = () => {};
+  }
+
+  init({ onNavigateStage }) {
+    this.onNavigateStage = onNavigateStage;
+    this.updateScore();
+
+    el("cover").addEventListener("click", () => {
+      if (this.active) this.revealCover();
+    });
+    el("tip-year").addEventListener("click", () => {
+      if (this.active) this._revealHint("tip-year", S.cur && S.cur.year, "f-year");
+    });
+    el("tip-song").addEventListener("click", () => {
+      if (this.active) this._revealHint("tip-song", S.cur && S.cur.songTitle, "f-song");
+    });
+    el("tip-artist").addEventListener("click", () => {
+      if (this.active) this._revealHint("tip-artist", S.cur && S.cur.artists, "f-artist");
+    });
+    el("retrybtn").onclick = () => {
+      if (this.active && S.cfg.mode === "video" && S.cur) {
+        mediaController.loadSoloVideo(S.cur);
+      }
+    };
+    el("nextbtn").onclick = () => {
+      if (this.active) this.nextQuestion();
+    };
+    el("skipbtn").onclick = () => {
+      if (this.active) this.skip();
+    };
+  }
+
+  stop() {
+    this.active = false;
+    if (this.activeAbort) {
+      this.activeAbort.abort();
+      this.activeAbort = null;
+    }
+    mediaController.stopAll();
+  }
+
+  getDesiredPoolSize() {
+    const diffNeed = (CHOICES_BY_DIFF[S.cfg.difficulty] || 4) + 5;
+    const preNeed = S.cfg.mode === "video" ? (mediaController.getEffectivePreloadLimit() + 3) : 0;
+    return Math.max(diffNeed, preNeed);
+  }
+
+  async ensurePool(min, signal) {
+    const pinned = mediaController.getPinnedPoolIds();
+    if (S.cfg.mode === "vocaloid") {
+      let vocaErr = null;
+      for (let r = 0; r < 5 && S.pool.length < min; r++) {
+        try {
+          const added = await fillPoolVocaloid(S, pinned, signal, r >= 2);
+          if (added === 0 && !vocaYearRange(S.cfg).valid) break;
+        } catch (err) {
+          if (signal && signal.aborted) throw err;
+          vocaErr = err;
+        }
+      }
+      if (S.pool.length === 0 && vocaErr) throw vocaErr;
+      return;
+    }
+
+    const maxRounds = (S.cfg.mode === "video" && S.cfg.ncOnly) ? 6 : 4;
+    let lastErr = null;
+    let shuffleFailed = false;
+
+    for (let r = 0; r < maxRounds && S.pool.length < min; r++) {
+      const allowRecent = r >= 2;
+      try {
+        if (!shuffleFailed) {
+          const added = await fillPoolShuffle(S, pinned, signal, allowRecent);
+          if (added === 0 && r >= 1) await fillPoolPagination(S, pinned, signal, allowRecent);
+        } else {
+          await fillPoolPagination(S, pinned, signal, allowRecent);
+        }
+      } catch (err) {
+        if (signal && signal.aborted) throw err;
+        lastErr = err;
+        if (!shuffleFailed) {
+          shuffleFailed = true;
+          try {
+            await fillPoolPagination(S, pinned, signal, allowRecent);
+          } catch (err2) {
+            lastErr = err2;
+          }
+        }
+      }
+    }
+
+    if (S.pool.length === 0 && lastErr) throw lastErr;
+  }
+
+  updateScore() {
+    if (S.score > S.bestScore) S.bestScore = S.score;
+    if (S.streak > S.bestStreak) S.bestStreak = S.streak;
+    saveBest(S.bestScore, S.bestStreak);
+
+    el("sb-score").textContent = S.score;
+    el("sb-streak").textContent = S.streak;
+    el("sb-total").textContent = S.total;
+    el("sb-best").textContent = `${S.bestScore} / ${S.bestStreak}`;
+    const homeBest = el("home-best-badge");
+    if (homeBest) homeBest.textContent = `最高 ${S.bestScore} 分 · ${S.bestStreak} 連對`;
+  }
+
+  updatePreloadCountLive(val) {
+    S.cfg.videoPreloadCount = Math.min(8, Math.max(0, parseInt(val, 10) || 0));
+    mediaController.videoPreloadCount = S.cfg.videoPreloadCount;
+    if (!this.active || S.cfg.mode !== "video") return;
+    if (S.cfg.videoPreloadCount === 0) {
+      blobPool.abortInFlight();
+      blobPool.clear();
+    } else {
+      const limit = mediaController.getEffectivePreloadLimit();
+      const keepIds = new Set();
+      if (S.cur && S.cur.id) keepIds.add(S.cur.id);
+      for (let offset = 1; offset <= limit && S.pool.length >= offset; offset++) {
+        keepIds.add(S.pool[S.pool.length - offset].id);
+      }
+      blobPool.prune(keepIds);
+      mediaController.schedulePreloadVideos(mediaController.getPreloadDelays().firstMs);
+    }
+    mediaController.updatePreloadPill();
+  }
+
+  buildShareUrl() {
+    let f = +el("yearFrom").value;
+    let t = +el("yearTo").value;
+    if (f > t) [f, t] = [t, f];
+    const sp = new URLSearchParams();
+    if (S.uiMode === "video") {
+      sp.set("mode", "video");
+      sp.set("vplay", el("videoPlayMode").value);
+      sp.set("vaudio", el("videoAudioMode").value);
+      if (el("videoPreloadCount").value !== "6") sp.set("vpre", el("videoPreloadCount").value);
+      if (el("ncOnly").checked) sp.set("nc", "1");
+    } else if (S.uiMode === "vocaloid") {
+      sp.set("mode", "vocaloid");
+      if (el("vocaPool").value !== "hot") sp.set("vpool", el("vocaPool").value);
+    }
+    sp.set("from", String(f));
+    sp.set("to", String(t));
+    sp.set("diff", el("difficulty").value);
+    if (el("opOnly").checked && S.uiMode !== "vocaloid") sp.set("op", "1");
+    const base = location.href.split("?")[0].split("#")[0];
+    return `${base}?${sp.toString()}`;
+  }
+
+  async startGame() {
+    soundFx.unlock();
+    if (this.activeAbort) this.activeAbort.abort();
+    const ctrl = new AbortController();
+    this.activeAbort = ctrl;
+    const gen = ++S.reqGen;
+    this.active = true;
+
+    mediaController.stopAll();
+
+    let fromY = +el("yearFrom").value;
+    let toY = +el("yearTo").value;
+    if (fromY > toY) [fromY, toY] = [toY, fromY];
+
+    S.cfg.mode = S.uiMode;
+    S.cfg.from = fromY;
+    S.cfg.to = toY;
+    S.cfg.difficulty = el("difficulty").value;
+    S.cfg.opOnly = el("opOnly").checked;
+    S.cfg.videoPlayMode = el("videoPlayMode").value;
+    S.cfg.videoAudioMode = el("videoAudioMode").value;
+    S.cfg.videoPreloadCount = Math.min(8, Math.max(0, parseInt(el("videoPreloadCount").value, 10) || 0));
+    S.cfg.ncOnly = el("ncOnly").checked;
+    S.cfg.vocaPool = el("vocaPool").value;
+
+    mediaController.setHooks({
+      getPool: () => S.pool,
+      ensurePool: async () => {
+        if (this.poolRefillInFlight) return;
+        this.poolRefillInFlight = true;
+        try {
+          await this.ensurePool(this.getDesiredPoolSize() + 2, this.activeAbort && this.activeAbort.signal);
+        } finally {
+          this.poolRefillInFlight = false;
+        }
+      },
+      onSoloVocaAutoSkip: () => {
+        if (this.active && !S.answered) this.nextQuestion();
+      },
+    });
+
+    this.onNavigateStage("solo");
+    setStageKind(false);
+    applyStageModeLayout(S.cfg.mode, { isMultiplayer: false });
+
+    if (location.protocol !== "file:") {
+      try {
+        const url = this.buildShareUrl();
+        history.replaceState(null, "", "?" + url.split("?")[1]);
+      } catch (_) {}
+    }
+
+    S.pool = [];
+    S.queued.clear();
+    S.seen.clear();
+    S.nameMap.clear();
+    resetPaginationCaches();
+    S.history = [];
+    el("history-card").classList.add("hidden");
+    clear(el("history-list"));
+    S.score = 0;
+    S.streak = 0;
+    S.total = 0;
+    this.updateScore();
+
+    el("startbtn").disabled = true;
+    el("error").classList.add("hidden");
+    el("question").classList.add("hidden");
+    el("loading").classList.remove("hidden");
+    el("loadmsg").textContent = S.cfg.mode === "video"
+      ? "正在隨機抽取 OP/ED 影片題庫…"
+      : (S.cfg.mode === "vocaloid" ? "正在從 VocaDB 隨機抽取 VOCALOID 曲目…" : "正在隨機抽題…");
+
+    try {
+      await this.ensurePool(this.getDesiredPoolSize() + 2, ctrl.signal);
+      if (gen !== S.reqGen || !this.active) return;
+      if (S.pool.length === 0) {
+        let hintLine = "這個年份範圍／條件下找不到可用曲目。試試放寬年份範圍，或取消「僅限片頭」。";
+        if (S.cfg.mode === "video" && S.cfg.ncOnly) {
+          hintLine = "找不到官方無字幕 (NC) 影片，試試取消勾選 NC 或放寬年份範圍。";
+        } else if (S.cfg.mode === "vocaloid") {
+          hintLine = vocaYearRange(S.cfg).valid
+            ? "VocaDB 在此年份範圍內找不到有 YouTube PV 的原創曲，試試放寬年份或改用「進階曲庫」。"
+            : `VOCALOID 曲目最早從 ${VOCA_MIN_YEAR} 年開始，請把結束年份調到 ${VOCA_MIN_YEAR} 年以後。`;
+        }
+        showStageError("抓不到題目 😢", [hintLine]);
+        return;
+      }
+      await this.nextQuestion(gen, ctrl.signal);
+    } catch (err) {
+      if (gen !== S.reqGen || (ctrl.signal && ctrl.signal.aborted)) return;
+      showStageError("抓不到題目 😢", [
+        `錯誤：${err && err.message ? err.message : String(err)}`,
+        S.cfg.mode === "vocaloid"
+          ? "請確認網路連線正常，或稍後再試（VocaDB 伺服器可能暫時忙線）。"
+          : "請確認網路連線正常，或稍後再試（AnimeThemes 伺服器可能暫時忙線）。",
+      ]);
+    } finally {
+      if (gen === S.reqGen) el("startbtn").disabled = false;
+    }
+  }
+
+  async nextQuestion(callerGen, callerSignal) {
+    if (!this.active) return;
+    const isInternal = typeof callerGen === "number";
+    let gen = callerGen;
+    let signal = callerSignal;
+
+    if (!isInternal) {
+      if (this.activeAbort) this.activeAbort.abort();
+      const ctrl = new AbortController();
+      this.activeAbort = ctrl;
+      signal = ctrl.signal;
+      gen = ++S.reqGen;
+    }
+
+    el("nextbtn").disabled = true;
+    el("error").classList.add("hidden");
+
+    if (S.pool.length === 0) {
+      mediaController.stopAll();
+      el("question").classList.add("hidden");
+      el("loading").classList.remove("hidden");
+      try { await this.ensurePool(this.getDesiredPoolSize() + 2, signal); } catch (_) {}
+    } else if (S.pool.length < this.getDesiredPoolSize()) {
+      this.ensurePool(this.getDesiredPoolSize() + 3, signal).then(() => {
+        mediaController.prewarmNextSoloTrack();
+        mediaController.schedulePreloadVideos(mediaController.getPreloadDelays().firstMs);
+      }).catch(() => {});
+    }
+
+    if (gen !== S.reqGen || !this.active) return;
+    el("nextbtn").disabled = false;
+
+    if (S.pool.length === 0) {
+      showStageError("題庫抽完了 🎉", [
+        "目前篩選條件下的題目已抽完，請打開右上角「⚙️ 題庫設定」放寬條件或重新抽題。",
+      ]);
+      return;
+    }
+
+    const q = S.pool.pop();
+    S.seen.add(q.id);
+    rememberRecentId(q.id);
+    S.cur = q;
+    S.answered = false;
+    S.coverRevealed = false;
+
+    mediaController.configureContext({
+      mode: S.cfg.mode,
+      isMultiplayer: false,
+      videoPlayMode: S.cfg.videoPlayMode,
+      videoAudioMode: S.cfg.videoAudioMode,
+      videoPreloadCount: S.cfg.videoPreloadCount,
+      curQuestion: q,
+    });
+
+    el("loading").classList.add("hidden");
+    el("question").classList.remove("hidden");
+    el("reveal").classList.remove("show");
+    el("verdict").textContent = "";
+    el("verdict").className = "verdict";
+    el("nextbtn").classList.add("hidden");
+    el("skipbtn").classList.remove("hidden");
+    el("retrybtn").classList.add("hidden");
+
+    resetCoverPlaceholder(true);
+
+    el("qtype").textContent = S.cfg.mode === "video"
+      ? "🎬 觀看 OP/ED 猜動畫"
+      : (S.cfg.mode === "vocaloid" ? "🎤 聽 VOCALOID 猜曲名" : "🎵 聽歌猜動畫");
+    el("qtitle").textContent = "???";
+
+    el("fact-year").classList.toggle("hidden", !q.year);
+    el("f-year").textContent = "????";
+    el("f-song").textContent = "????";
+    el("f-artist").textContent = "????";
+    ["tip-year", "tip-song", "tip-artist"].forEach(id => {
+      const t = el(id);
+      t.classList.remove("hidden", "spent");
+      t.textContent = "點我提示";
+      t.disabled = false;
+    });
+
+    el("seek").value = 0;
+    el("cur").textContent = "00:00";
+    el("dur").textContent = "00:00";
+    el("playbtn").textContent = "▶";
+
+    if (S.cfg.mode === "video") {
+      mediaController.loadSoloVideo(q);
+    } else if (S.cfg.mode === "vocaloid") {
+      mediaController.loadSoloVocaloid(q);
+    } else {
+      mediaController.loadSoloAudio(q.audio);
+      mediaController.prewarmNextSoloTrack();
+    }
+
+    this._buildSoloChoices(q);
+  }
+
+  _buildSoloChoices(q) {
+    const n = CHOICES_BY_DIFF[S.cfg.difficulty] || 4;
+    const usedNames = new Set([q.animeDisplay.trim().toLowerCase()]);
+    const others = [...S.nameMap.entries()].filter(([id]) => id !== q.animeId);
+    shuffle(others);
+
+    const picks = [];
+    for (const [id, disp] of others) {
+      if (picks.length >= n - 1) break;
+      const norm = (disp || "").trim().toLowerCase();
+      if (!norm || usedNames.has(norm)) continue;
+      usedNames.add(norm);
+      picks.push({ id, label: disp });
+    }
+
+    const opts = shuffle([{ id: q.animeId, label: q.animeDisplay }, ...picks]);
+    renderChoices(opts, (btn, aid) => this.answer(btn, aid, q));
+  }
+
+  answer(btn, aid, q) {
+    if (S.answered || !this.active) return;
+    S.answered = true;
+    S.total++;
+    const correct = String(aid) === String(q.animeId);
+
+    document.querySelectorAll("#choices .choice").forEach(c => {
+      c.disabled = true;
+      if (c.dataset.aid === String(q.animeId)) c.classList.add("correct");
+      else if (c === btn) c.classList.add("wrong");
+      else c.classList.add("dim");
+    });
+
+    if (correct) {
+      S.score += 10;
+      S.streak++;
+      el("verdict").textContent = "答對了！ ＋10";
+      el("verdict").className = "verdict good";
+      soundFx.correct();
+    } else {
+      S.streak = 0;
+      el("verdict").textContent = "答錯了…";
+      el("verdict").className = "verdict bad";
+      soundFx.wrong();
+    }
+    this.updateScore();
+    this._recordHistory(q, correct ? "✅" : "❌");
+    this._revealAll(q);
+  }
+
+  skip() {
+    if (S.answered || !S.cur || !this.active) return;
+    S.answered = true;
+    S.total++;
+    S.streak = 0;
+    document.querySelectorAll("#choices .choice").forEach(c => {
+      c.disabled = true;
+      if (c.dataset.aid === String(S.cur.animeId)) c.classList.add("correct");
+      else c.classList.add("dim");
+    });
+    el("verdict").textContent = "已略過";
+    el("verdict").className = "verdict";
+    this.updateScore();
+    this._recordHistory(S.cur, "⏭️");
+    this._revealAll(S.cur);
+  }
+
+  _revealAll(q) {
+    mediaController.setAnswered(true);
+    el("nextbtn").classList.remove("hidden");
+    el("skipbtn").classList.add("hidden");
+    ["tip-year", "tip-song", "tip-artist"].forEach(id => el(id).classList.add("hidden"));
+
+    const activeYtId = (mediaController.vocaAttempt && mediaController.vocaAttempt.q === q)
+      ? mediaController.vocaAttempt.ids[mediaController.vocaAttempt.idx]
+      : null;
+    renderRevealDetails(q, S.cfg.mode, activeYtId);
+
+    if (S.cfg.mode === "audio") {
+      this.revealCover();
+      mediaController.prewarmNextSoloTrack();
+    } else if (S.cfg.mode === "video") {
+      mediaController.schedulePreloadVideos(mediaController.getPreloadDelays().firstMs);
+    }
+  }
+
+  revealCover() {
+    const q = S.cur;
+    if (!q || S.coverRevealed) return;
+    S.coverRevealed = true;
+    showCoverImage(q.cover, q.animeDisplay);
+  }
+
+  _revealHint(id, value, field) {
+    const tip = el(id);
+    if (tip.classList.contains("spent")) return;
+    el(field).textContent = value || "（無資料）";
+    tip.classList.add("spent");
+    tip.textContent = "（已顯示）";
+    tip.disabled = true;
+    soundFx.click();
+  }
+
+  revealNextHint() {
+    if (!S.cur || S.answered) return;
+    if (S.cur.year && !el("tip-year").classList.contains("spent")) el("tip-year").click();
+    else if (!el("tip-song").classList.contains("spent")) el("tip-song").click();
+    else if (!el("tip-artist").classList.contains("spent")) el("tip-artist").click();
+    else if (S.cfg.mode === "audio" && !S.coverRevealed) this.revealCover();
+  }
+
+  _recordHistory(q, statusIcon) {
+    S.history.unshift({
+      icon: statusIcon,
+      modeTag: S.cfg.mode === "video" ? "🎬" : (S.cfg.mode === "vocaloid" ? "🎤" : "♪"),
+      animeDisplay: q.animeDisplay,
+      type: q.type,
+      year: q.year,
+      songTitle: q.songTitle,
+      artists: q.artists,
+    });
+    el("history-card").classList.remove("hidden");
+    el("history-count").textContent = `${S.history.length} 題`;
+
+    const list = el("history-list");
+    clear(list);
+    for (const item of S.history.slice(0, 30)) {
+      list.appendChild(h("div", { class: "h-item" }, [
+        h("div", {}, [
+          h("span", { class: "h-main", text: `${item.icon} ${item.animeDisplay}` }),
+          h("span", { class: "h-tag", text: item.year ? `${item.type} · ${item.year}` : item.type }),
+        ]),
+        h("div", { class: "h-song", text: `${item.modeTag} ${item.songTitle} — ${item.artists}` }),
+      ]));
+    }
+  }
+
+  handleKeydown(e) {
+    if (!this.active || el("question").classList.contains("hidden")) return false;
+    if (e.key >= "1" && e.key <= "6" && !S.answered) {
+      const idx = parseInt(e.key, 10) - 1;
+      const btns = document.querySelectorAll("#choices .choice");
+      if (btns[idx] && !btns[idx].disabled) {
+        e.preventDefault();
+        btns[idx].click();
+        return true;
+      }
+    } else if (e.code === "Space") {
+      e.preventDefault();
+      el("playbtn").click();
+      return true;
+    } else if (e.code === "ArrowLeft") {
+      e.preventDefault();
+      el("back10").click();
+      return true;
+    } else if (e.code === "ArrowRight") {
+      e.preventDefault();
+      el("fwd10").click();
+      return true;
+    } else if (e.code === "KeyC" && (S.cfg.mode === "audio" || S.cfg.mode === "vocaloid")) {
+      e.preventDefault();
+      mediaController.jumpToChorusOrRandom();
+      return true;
+    } else if (e.code === "KeyR" && S.cfg.mode === "video") {
+      e.preventDefault();
+      mediaController.jumpToChorusOrRandom();
+      return true;
+    } else if (e.code === "KeyF" && S.cfg.mode === "video") {
+      e.preventDefault();
+      mediaController.toggleFullscreen();
+      return true;
+    } else if (e.code === "KeyM") {
+      e.preventDefault();
+      el("mutebtn").click();
+      return true;
+    } else if (e.code === "KeyH" && !S.answered) {
+      e.preventDefault();
+      this.revealNextHint();
+      return true;
+    } else if (e.code === "KeyN") {
+      e.preventDefault();
+      if (S.answered && !el("nextbtn").disabled) el("nextbtn").click();
+      else if (!S.answered) el("skipbtn").click();
+      return true;
+    }
+    return false;
+  }
+}
+
+export const soloEngine = new SoloEngine();
