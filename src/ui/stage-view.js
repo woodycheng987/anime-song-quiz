@@ -17,6 +17,8 @@ export function applyStageModeLayout(mode, { isMultiplayer = false, rulePreset =
   el("video-stage").classList.toggle("hidden", !isVideo);
   el("yt-stage").classList.toggle("hidden", !isVoca);
   el("cover").classList.toggle("hidden", isVideo || isVoca);
+  const coverWrap = el("cover-wrap");
+  if (coverWrap) coverWrap.classList.toggle("hidden", isVideo || isVoca);
   el("play-area").classList.toggle("compact", isVideo || isVoca);
   el("fl-song").textContent = isVoca ? "P主" : "歌名";
   el("fl-artist").textContent = isVoca ? "歌手" : "演唱";

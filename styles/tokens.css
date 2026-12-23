@@ -1,141 +1,176 @@
 /* =========================================================================
- * tanime · Design Tokens
- * Default: Midnight Live Stage (dark) + Optional: Warm Sakura Daylight (light)
- * Mode-aware ambient spotlights: audio | video | vocaloid | mix
+ * tanime · Design Tokens — Switch Party × Rhythm Studio
+ * Clean matte alabaster (light) & matte graphite (dark), zero neon glow,
+ * zero purple-blue tech gradients, high-contrast Joy-Con tactile accents.
  * ========================================================================= */
 
 :root,
-[data-theme="dark"] {
-  color-scheme: dark;
-
-  /* Core Canvas & Surfaces */
-  --bg-deep: #0b0e18;
-  --bg-base: #111524;
-  --surface-1: rgba(23, 28, 46, 0.9);
-  --surface-2: rgba(31, 38, 62, 0.92);
-  --surface-solid: #171c2e;
-  --surface-elevated: #202740;
-  --surface-input: #14192b;
-
-  /* Borders & Lines */
-  --border: rgba(255, 255, 255, 0.09);
-  --border-strong: rgba(255, 255, 255, 0.16);
-  --border-accent: rgba(255, 107, 107, 0.42);
-
-  /* Typography */
-  --ink: #f4f6fc;
-  --ink-soft: #a4aecb;
-  --ink-muted: #6c7696;
-
-  /* Mode Accent (defaults to Audio — Electric Coral) */
-  --accent: #ff6b6b;
-  --accent-strong: #ff4f5a;
-  --accent-2: #ff9f68;
-  --accent-soft: rgba(255, 107, 107, 0.16);
-  --accent-glow: rgba(255, 107, 107, 0.34);
-  --spot-1: rgba(255, 107, 107, 0.16);
-  --spot-2: rgba(124, 92, 255, 0.13);
-
-  /* Semantic Status */
-  --good: #22c55e;
-  --good-bg: rgba(34, 197, 94, 0.15);
-  --good-ink: #86efac;
-  --bad: #f43f5e;
-  --bad-bg: rgba(244, 63, 94, 0.16);
-  --bad-ink: #fda4af;
-  --warn: #f59e0b;
-  --warn-bg: rgba(245, 158, 11, 0.16);
-  --warn-ink: #fcd34d;
-
-  /* Shadows & Radii */
-  --shadow-card: 0 20px 50px rgba(4, 6, 15, 0.48);
-  --shadow-sm: 0 8px 22px rgba(4, 6, 15, 0.34);
-  --shadow-glow: 0 10px 28px var(--accent-glow);
-  --radius-xl: 24px;
-  --radius-lg: 18px;
-  --radius-md: 14px;
-  --radius-sm: 10px;
-}
-
 [data-theme="light"] {
   color-scheme: light;
 
-  --bg-deep: #f4eae4;
-  --bg-base: #fbf6f3;
-  --surface-1: rgba(255, 255, 255, 0.94);
-  --surface-2: #fff6f2;
-  --surface-solid: #ffffff;
-  --surface-elevated: #fff2ec;
+  /* Matte Surfaces & Dot-Grid Canvas */
+  --bg-canvas: #f2f0e9;
+  --bg-dot: rgba(32, 34, 40, 0.068);
+  --surface-1: #ffffff;
+  --surface-2: #eae7de;
+  --surface-3: #e1ddd2;
   --surface-input: #ffffff;
+  --surface-solid: #ffffff;
+  --surface-elevated: #f8f6f1;
 
-  --border: rgba(94, 64, 56, 0.11);
-  --border-strong: rgba(94, 64, 56, 0.2);
-  --border-accent: rgba(232, 88, 74, 0.38);
+  /* Crisp Borders & Physical 3D Lips */
+  --border: #ddd9ce;
+  --border-strong: #c8c3b6;
+  --lip: #cfc9bc;
+  --lip-soft: #e0dcd1;
 
-  --ink: #27202b;
-  --ink-soft: #6f6270;
-  --ink-muted: #9e919e;
+  /* Ink Hierarchy */
+  --ink: #1e2026;
+  --ink-soft: #5c606d;
+  --ink-muted: #8a8f9c;
 
-  --accent: #ef6356;
-  --accent-strong: #dd483b;
-  --accent-2: #ff9466;
-  --accent-soft: rgba(239, 99, 86, 0.12);
-  --accent-glow: rgba(239, 99, 86, 0.28);
-  --spot-1: rgba(255, 154, 130, 0.26);
-  --spot-2: rgba(167, 139, 250, 0.14);
+  /* Mode Accent — Default: Audio (Joy-Con Coral Red) */
+  --accent: #ef443b;
+  --accent-strong: #d62d24;
+  --accent-lip: #b3231b;
+  --accent-2: #ff7a45;
+  --accent-soft: #ffefed;
+  --accent-border: #f8b4b0;
 
-  --good: #16a34a;
-  --good-bg: rgba(22, 163, 74, 0.12);
-  --good-ink: #15803d;
-  --bad: #e11d48;
-  --bad-bg: rgba(225, 29, 72, 0.12);
-  --bad-ink: #be123c;
+  /* Party Accent — Joy-Con Cobalt Blue (Signature Red vs Blue contrast!) */
+  --party: #2563eb;
+  --party-strong: #1d4ed8;
+  --party-lip: #163ca8;
+  --party-soft: #edf3ff;
+  --party-border: #a9c4ff;
+
+  /* Semantic Status */
+  --good: #159f67;
+  --good-lip: #0f784d;
+  --good-bg: #e3f8ef;
+  --good-ink: #0f7a4f;
+  --bad: #e12d4b;
+  --bad-lip: #ad1c35;
+  --bad-bg: #fdebed;
+  --bad-ink: #b91c38;
   --warn: #d97706;
-  --warn-bg: rgba(217, 119, 6, 0.13);
-  --warn-ink: #b45309;
+  --warn-lip: #a85a04;
+  --warn-bg: #fef3c7;
+  --warn-ink: #a15505;
 
-  --shadow-card: 0 16px 38px rgba(120, 72, 60, 0.12);
-  --shadow-sm: 0 6px 16px rgba(120, 72, 60, 0.1);
-  --shadow-glow: 0 10px 26px var(--accent-glow);
+  /* Tactile Shadows & Radii */
+  --shadow-card: 0 4px 0 var(--lip-soft), 0 12px 26px rgba(30, 32, 38, 0.06);
+  --shadow-sm: 0 3px 0 var(--lip-soft);
+  --shadow-focus: 0 0 0 3px rgba(37, 99, 235, 0.22);
+  --radius-xl: 22px;
+  --radius-lg: 16px;
+  --radius-md: 13px;
+  --radius-sm: 10px;
 }
 
-/* ---- Mode Accent Overrides ---- */
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* True Matte Switch Charcoal — Zero Indigo/Purple, Zero Neon Glow */
+  --bg-canvas: #1a1c20;
+  --bg-dot: rgba(255, 255, 255, 0.045);
+  --surface-1: #25282e;
+  --surface-2: #2f333b;
+  --surface-3: #393e48;
+  --surface-input: #1e2126;
+  --surface-solid: #25282e;
+  --surface-elevated: #31363f;
+
+  --border: #3a3f49;
+  --border-strong: #4d5462;
+  --lip: #121417;
+  --lip-soft: #14161a;
+
+  --ink: #f4f5f7;
+  --ink-soft: #aeb4c0;
+  --ink-muted: #7d8492;
+
+  /* Audio Accent (Matte Joy-Con Coral) */
+  --accent: #f2554c;
+  --accent-strong: #df3d34;
+  --accent-lip: #a5241d;
+  --accent-2: #ff8c5a;
+  --accent-soft: rgba(242, 85, 76, 0.16);
+  --accent-border: rgba(242, 85, 76, 0.45);
+
+  /* Party Accent (Matte Joy-Con Blue) */
+  --party: #3b82f6;
+  --party-strong: #2563eb;
+  --party-lip: #1947ad;
+  --party-soft: rgba(59, 130, 246, 0.17);
+  --party-border: rgba(59, 130, 246, 0.46);
+
+  --good: #22c57e;
+  --good-lip: #138a56;
+  --good-bg: rgba(34, 197, 126, 0.16);
+  --good-ink: #6ee7b7;
+  --bad: #f44965;
+  --bad-lip: #b4223b;
+  --bad-bg: rgba(244, 73, 101, 0.17);
+  --bad-ink: #fda4af;
+  --warn: #f59e0b;
+  --warn-lip: #b46905;
+  --warn-bg: rgba(245, 158, 11, 0.17);
+  --warn-ink: #fcd34d;
+
+  --shadow-card: 0 4px 0 var(--lip-soft), 0 14px 30px rgba(0, 0, 0, 0.28);
+  --shadow-sm: 0 3px 0 var(--lip-soft);
+  --shadow-focus: 0 0 0 3px rgba(59, 130, 246, 0.34);
+}
+
+/* ---- Mode-Specific Joy-Con Accents ---- */
 body[data-mode="video"] {
+  --accent: #eb8c00;
+  --accent-strong: #d47900;
+  --accent-lip: #a15800;
+  --accent-2: #f97316;
+  --accent-soft: #fff5e2;
+  --accent-border: #f7c97e;
+}
+
+[data-theme="dark"] body[data-mode="video"] {
   --accent: #f59e0b;
   --accent-strong: #d97706;
-  --accent-2: #fb7185;
+  --accent-lip: #9c5202;
   --accent-soft: rgba(245, 158, 11, 0.16);
-  --accent-glow: rgba(245, 158, 11, 0.32);
-  --border-accent: rgba(245, 158, 11, 0.44);
-  --spot-1: rgba(245, 158, 11, 0.16);
-  --spot-2: rgba(244, 63, 94, 0.12);
+  --accent-border: rgba(245, 158, 11, 0.48);
 }
 
 body[data-mode="vocaloid"] {
-  --accent: #2dd4bf;
-  --accent-strong: #14b8a6;
-  --accent-2: #818cf8;
-  --accent-soft: rgba(45, 212, 191, 0.16);
-  --accent-glow: rgba(45, 212, 191, 0.32);
-  --border-accent: rgba(45, 212, 191, 0.44);
-  --spot-1: rgba(45, 212, 191, 0.17);
-  --spot-2: rgba(129, 140, 248, 0.16);
+  --accent: #0ea58c;
+  --accent-strong: #0b8c76;
+  --accent-lip: #076656;
+  --accent-2: #06b6d4;
+  --accent-soft: #e6faf6;
+  --accent-border: #86e0d0;
 }
 
-[data-theme="light"] body[data-mode="vocaloid"],
-[data-theme="light"] [data-mode="vocaloid"] {
-  --accent: #0d9488;
-  --accent-strong: #0f766e;
-  --accent-2: #6366f1;
+[data-theme="dark"] body[data-mode="vocaloid"] {
+  --accent: #1cc9ad;
+  --accent-strong: #12ad94;
+  --accent-lip: #0a7866;
+  --accent-soft: rgba(28, 201, 173, 0.16);
+  --accent-border: rgba(28, 201, 173, 0.45);
 }
 
 body[data-mode="mix"] {
-  --accent: #f472b6;
-  --accent-strong: #ec4899;
-  --accent-2: #fb923c;
-  --accent-soft: rgba(244, 114, 182, 0.17);
-  --accent-glow: rgba(244, 114, 182, 0.34);
-  --border-accent: rgba(244, 114, 182, 0.45);
-  --spot-1: rgba(244, 114, 182, 0.18);
-  --spot-2: rgba(251, 146, 60, 0.15);
+  --accent: #2563eb;
+  --accent-strong: #1d4ed8;
+  --accent-lip: #163ca8;
+  --accent-2: #ec4899;
+  --accent-soft: #edf3ff;
+  --accent-border: #a9c4ff;
+}
+
+[data-theme="dark"] body[data-mode="mix"] {
+  --accent: #3b82f6;
+  --accent-strong: #2563eb;
+  --accent-lip: #1947ad;
+  --accent-soft: rgba(59, 130, 246, 0.18);
+  --accent-border: rgba(59, 130, 246, 0.48);
 }

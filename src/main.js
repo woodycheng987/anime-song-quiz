@@ -16,13 +16,28 @@ import { initPodiumView, renderPodium } from "./ui/podium-view.js";
 
 let currentView = "home"; // "home" | "lobby" | "stage" | "podium"
 let stageOwner = "solo";  // "solo" | "multi"
+let themePref = "auto";   // "auto" | "light" | "dark"
+const colorSchemeMq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
 
-function applyTheme(theme) {
-  const clean = theme === "light" ? "light" : "dark";
-  document.documentElement.setAttribute("data-theme", clean);
-  el("btn-theme-toggle").textContent = clean === "dark" ? "🌙" : "☀️";
-  el("btn-theme-toggle").title = clean === "dark" ? "目前：深色舞台（點此切淺色）" : "目前：淺色櫻花（點此切深色）";
-  saveTheme(clean);
+function applyTheme(pref) {
+  themePref = (pref === "light" || pref === "dark") ? pref : "auto";
+  const resolved = themePref === "auto"
+    ? (colorSchemeMq && colorSchemeMq.matches ? "dark" : "light")
+    : themePref;
+  document.documentElement.setAttribute("data-theme", resolved);
+
+  const btn = el("btn-theme-toggle");
+  if (themePref === "auto") {
+    btn.textContent = resolved === "dark" ? "🌗 自動(深)" : "🌗 自動(淺)";
+    btn.title = "目前：跟隨系統深淺模式（點擊切換淺色／深色）";
+  } else if (themePref === "light") {
+    btn.textContent = "☀️ 淺色";
+    btn.title = "目前：固定淺色模式（點擊切換深色）";
+  } else {
+    btn.textContent = "🌙 深色";
+    btn.title = "目前：固定深色模式（點擊恢復跟隨系統）";
+  }
+  saveTheme(themePref);
 }
 
 function syncSfxButton() {
@@ -77,13 +92,20 @@ function focusHomeSection(which) {
 }
 
 function bootstrap() {
-  // 1. Theme & SFX
+  // 1. Theme & SFX (defaults to following OS prefers-color-scheme)
   applyTheme(loadTheme());
+  if (colorSchemeMq) {
+    const onSystemThemeChange = () => {
+      if (themePref === "auto") applyTheme("auto");
+    };
+    if (colorSchemeMq.addEventListener) colorSchemeMq.addEventListener("change", onSystemThemeChange);
+    else if (colorSchemeMq.addListener) colorSchemeMq.addListener(onSystemThemeChange);
+  }
   syncSfxButton();
 
   el("btn-theme-toggle").onclick = () => {
-    const cur = document.documentElement.getAttribute("data-theme") || "dark";
-    applyTheme(cur === "dark" ? "light" : "dark");
+    const next = themePref === "auto" ? "light" : (themePref === "light" ? "dark" : "auto");
+    applyTheme(next);
     soundFx.click();
   };
   el("btn-sfx-toggle").onclick = () => {

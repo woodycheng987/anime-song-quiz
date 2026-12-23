@@ -1,10 +1,19 @@
 <!DOCTYPE html>
-<html lang="zh-Hant" data-theme="dark">
+<html lang="zh-Hant">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="referrer" content="no-referrer">
   <title>tanime · 動漫猜歌派對 ♪</title>
+  <script>
+    (function () {
+      try {
+        var pref = localStorage.getItem("tanime_theme_v2") || "auto";
+        var dark = pref === "dark" || (pref === "auto" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+      } catch (_) {}
+    })();
+  </script>
   <link rel="stylesheet" href="styles/tokens.css">
   <link rel="stylesheet" href="styles/base.css">
   <link rel="stylesheet" href="styles/layout.css">
@@ -59,7 +68,7 @@
 
       <div class="home-grid">
         <!-- LEFT: SOLO STUDIO CARD -->
-        <section class="card hub-card" id="home-solo-card">
+        <section class="card hub-card solo-card" id="home-solo-card">
           <div class="hub-card-head">
             <div>
               <h2>👤 單人無限練習</h2>
@@ -177,13 +186,13 @@
         </section>
 
         <!-- RIGHT: MULTIPLAYER PARTY CARD -->
-        <section class="card hub-card" id="home-party-card">
+        <section class="card hub-card party-card" id="home-party-card">
           <div class="hub-card-head">
             <div>
               <h2>👥 好友多人派對</h2>
               <p>最多 12 人同房！支援聽歌、看影片、VOCALOID 與派對混搭，免註冊 3 秒開局</p>
             </div>
-            <span class="badge">LIVE</span>
+            <span class="badge party">LIVE</span>
           </div>
 
           <div class="sub-block">
@@ -208,7 +217,7 @@
               <option value="vocaloid">🎤 VOCALOID 猜歌</option>
               <option value="mix">🎲 派對混搭（全模式隨機輪番！）</option>
             </select>
-            <button type="button" class="btn btn-primary full" id="btn-create-room" style="margin-top:12px">
+            <button type="button" class="btn btn-party full" id="btn-create-room" style="margin-top:12px">
               🚀 建立好友房間
             </button>
           </div>
@@ -539,13 +548,16 @@
                 </div>
               </div>
 
-              <!-- AUDIO STUDIO COVER + INFO / HINTS -->
+              <!-- AUDIO STUDIO COVER + PEEKING VINYL DISC + INFO / HINTS -->
               <div class="play-area" id="play-area">
-                <button type="button" class="cover" id="cover" aria-label="點擊顯示封面提示">
-                  <div class="eq-bars" id="cover-eq" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
-                  <div class="q">?</div>
-                  <div class="cap">封面（提示）</div>
-                </button>
+                <div class="cover-wrap" id="cover-wrap">
+                  <div class="vinyl-peek" aria-hidden="true"></div>
+                  <button type="button" class="cover" id="cover" aria-label="點擊顯示封面提示">
+                    <div class="eq-bars" id="cover-eq" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+                    <div class="q">?</div>
+                    <div class="cap">封面（提示）</div>
+                  </button>
+                </div>
                 <div class="qinfo">
                   <div class="qinfo-head">
                     <div class="sub" id="qtype">???</div>

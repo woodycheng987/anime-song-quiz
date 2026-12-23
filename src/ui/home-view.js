@@ -69,7 +69,7 @@ function applyUrlQueryParams() {
       el("mp-invite-banner-text").textContent = `已帶入房間代碼 ${roomParam}！填好暱稱後點擊「加入」即可進房。`;
       el("mp-create-block").classList.remove("accent-block");
       el("mp-join-block").classList.add("accent-block");
-      el("btn-join-room").className = "btn btn-primary";
+      el("btn-join-room").className = "btn btn-party";
     }
 
     const qMode = sp.get("mode");

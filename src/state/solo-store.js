@@ -9,7 +9,7 @@ export const CHOICES_BY_DIFF = { easy: 3, normal: 4, hard: 6 };
 const BEST_KEY = "tanime_quiz_best_v1";
 const RECENT_KEY = "tanime_quiz_recent_v1";
 const VOL_KEY = "tanime_quiz_volume";
-const THEME_KEY = "tanime_theme_v1";
+const THEME_KEY = "tanime_theme_v2";
 const RECENT_MAX = 200;
 
 export function loadBest() {
@@ -47,9 +47,9 @@ export function saveVolume(v) {
 export function loadTheme() {
   try {
     const t = localStorage.getItem(THEME_KEY);
-    if (t === "light" || t === "dark") return t;
+    if (t === "auto" || t === "light" || t === "dark") return t;
   } catch (_) {}
-  return "dark";
+  return "auto";
 }
 
 export function saveTheme(theme) {

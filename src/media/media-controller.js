@@ -162,8 +162,11 @@ export class MediaController {
   }
 
   _setEqPlaying(playing) {
+    const on = Boolean(playing);
     const eq = el("cover-eq");
-    if (eq) eq.classList.toggle("playing", Boolean(playing));
+    if (eq) eq.classList.toggle("playing", on);
+    const wrap = el("cover-wrap");
+    if (wrap) wrap.classList.toggle("is-playing", on);
   }
 
   setBuffering(on, msg = "") {
