@@ -608,10 +608,13 @@ body.mode-video .stage-layout.is-solo {
   border: 0;
   z-index: 1;
   pointer-events: none;
+  opacity: 0.001;
+  transition: opacity 0.2s ease;
 }
 
 .yt-frame.revealed iframe {
   pointer-events: auto;
+  opacity: 1;
 }
 
 .yt-frame .yt-mask {

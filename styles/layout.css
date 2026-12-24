@@ -22,8 +22,32 @@ body.in-stage .app-shell {
 
 body.in-stage header.topbar {
   margin-bottom: 8px;
-  padding: 6px 12px;
+  padding: 5px 12px;
   border-radius: 16px;
+  gap: 8px;
+}
+
+body.in-stage header.topbar .brand-sub {
+  display: none;
+}
+
+body.in-stage header.topbar .nav-tab {
+  padding: 5px 11px;
+  font-size: 12.5px;
+}
+
+body.in-stage header.topbar .stat-pill {
+  padding: 2px 8px;
+  min-width: 48px;
+}
+
+body.in-stage header.topbar .stat-pill .n {
+  font-size: 13.5px;
+}
+
+body.in-stage header.topbar .icon-pill {
+  padding: 5px 9px;
+  font-size: 12px;
 }
 
 body.in-stage footer.app-footer {
