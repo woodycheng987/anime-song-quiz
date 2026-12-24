@@ -36,6 +36,8 @@ def _static_path_ok(path_only: str) -> bool:
         pass
     elif path_only.startswith("/src/") and path_only.endswith(".js"):
         pass
+    elif path_only.startswith("/assets/avatars/") and path_only.endswith((".svg", ".webp", ".png", ".jpg")):
+        pass
     else:
         return False
     rel = path_only.lstrip("/")
@@ -82,6 +84,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         ".css": "text/css; charset=utf-8",
         ".html": "text/html; charset=utf-8",
         ".json": "application/json; charset=utf-8",
+        ".svg": "image/svg+xml; charset=utf-8",
+        ".webp": "image/webp",
+        ".png": "image/png",
     }
 
     def __init__(self, *a, **kw):

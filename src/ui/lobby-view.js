@@ -360,8 +360,11 @@ export function renderLobby() {
     btn.classList.toggle("active", Number(st.from) === pf && Number(st.to) === pt);
   }
 
-  // Show mode-relevant option blocks (all included ones in mix mode!)
+  // Show mode-relevant option blocks (keep YT Playlist rooms cleanly isolated!)
   const isYtPl = st.mode === "yt_playlist";
+  el("lobby-mode-seg").classList.toggle("hidden", isYtPl);
+  const ytBanner = el("lobby-yt-mode-banner");
+  if (ytBanner) ytBanner.classList.toggle("hidden", !isYtPl);
   const showAudio = st.mode === "audio" || (isMix && mixSet.has("audio"));
   const showVideo = st.mode === "video" || (isMix && mixSet.has("video"));
   const showVoca = st.mode === "vocaloid" || (isMix && mixSet.has("vocaloid"));

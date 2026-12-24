@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+    
+    <defs>
+      <radialGradient id="bg_anime_singer" cx="50%" cy="38%" r="72%">
+        <stop offset="0%" stop-color="#e0fbfc"/>
+        <stop offset="100%" stop-color="#7dd3fc"/>
+      </radialGradient>
+    </defs>
+    <rect width="256" height="256" fill="url(#bg_anime_singer)"/>
+    
+      <g fill="#fff" opacity="0.58">
+        <circle cx="38" cy="64" r="6"/><rect x="42" y="38" width="4" height="26" rx="2"/><path d="M42 38 l16-5 v7 l-16 5z"/>
+        <circle cx="214" cy="72" r="5"/><rect x="217" y="49" width="3.5" height="23" rx="1.8"/><path d="M217 49 l13-4 v6 l-13 4z"/>
+      </g>
+  
+    
+      <path d="M56 106 C24 128 18 198 30 256 L78 256 C74 202 74 150 82 118 Z" fill="#22d3ee" stroke="#231c2c" stroke-width="3.2"/>
+      <path d="M200 106 C232 128 238 198 226 256 L178 256 C182 202 182 150 174 118 Z" fill="#22d3ee" stroke="#231c2c" stroke-width="3.2"/>
+      <path d="M46 142 C36 176 34 218 42 256 L62 256 C58 214 58 174 64 142 Z" fill="#0891b2" opacity="0.45"/>
+      <path d="M210 142 C220 176 222 218 214 256 L194 256 C198 214 198 174 192 142 Z" fill="#0891b2" opacity="0.45"/>
+      <ellipse cx="62" cy="108" rx="14" ry="10" fill="#06b6d4" stroke="#231c2c" stroke-width="2.6"/>
+      <ellipse cx="194" cy="108" rx="14" ry="10" fill="#06b6d4" stroke="#231c2c" stroke-width="2.6"/>
+      <ellipse cx="128" cy="116" rx="74" ry="74" fill="#22d3ee" stroke="#231c2c" stroke-width="3.4"/>
+    
+      <path d="M62 256 C66 218 90 202 128 202 C166 202 190 218 194 256 Z" fill="#f8fafc" stroke="#231c2c" stroke-width="3.2"/>
+      <path d="M82 206 L128 242 L174 206 L160 200 L128 224 L96 200 Z" fill="#334155" stroke="#231c2c" stroke-width="2.6"/>
+      <path d="M116 232 L128 224 L140 232 L134 252 L122 252 Z" fill="#06b6d4" stroke="#231c2c" stroke-width="2.2"/>
+    <!-- Neck + Neck Shadow -->
+    <rect x="112" y="176" width="32" height="34" rx="12" fill="#fff0e6" stroke="#231c2c" stroke-width="2.8"/>
+    <path d="M113 182 Q128 196 143 182 L143 194 Q128 202 113 194 Z" fill="#f5d3c1"/>
+    
+    <ellipse cx="66" cy="144" rx="10" ry="13" fill="#fff0e6" stroke="#231c2c" stroke-width="2.8"/>
+    <ellipse cx="190" cy="144" rx="10" ry="13" fill="#fff0e6" stroke="#231c2c" stroke-width="2.8"/>
+    <!-- Anime Face Silhouette -->
+    <path d="M68 118 C68 78 94 58 128 58 C162 58 188 78 188 118 C188 158 164 192 128 194 C92 192 68 158 68 118 Z" fill="#fff0e6" stroke="#231c2c" stroke-width="3.2"/>
+    <!-- Cheek Blush -->
+    <ellipse cx="86" cy="154" rx="14" ry="7.5" fill="#ff8ba7" opacity="0.42"/>
+    <ellipse cx="170" cy="154" rx="14" ry="7.5" fill="#ff8ba7" opacity="0.42"/>
+    <!-- Eyes -->
+    
+    <defs>
+      <linearGradient id="iris_96_136_L" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="#0e7490"/>
+        <stop offset="68%" stop-color="#22d3ee"/>
+        <stop offset="100%" stop-color="#ffffff" stop-opacity="0.9"/>
+      </linearGradient>
+    </defs>
+    <g>
+      <!-- Sclera -->
+      <ellipse cx="96" cy="136" rx="18.5" ry="18.5" fill="#ffffff"/>
+      <path d="M77.5 132 Q96 117 114.5 132 L114.5 114.5 L77.5 114.5 Z" fill="#dbe3f4" opacity="0.55"/>
+      <!-- Iris -->
+      <ellipse cx="96" cy="137" rx="14" ry="17" fill="url(#iris_96_136_L)"/>
+      <!-- Upper iris shadow + pupil -->
+      <ellipse cx="96" cy="135" rx="7.5600000000000005" ry="9.520000000000001" fill="#1b1526" opacity="0.82"/>
+      
+      <!-- Lower luminous crescent -->
+      <path d="M88 145 Q96 151 104 145" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" opacity="0.72"/>
+      <!-- Crisp Anime Catchlights -->
+      <circle cx="90" cy="129" r="5.2" fill="#ffffff"/>
+      <circle cx="102.5" cy="141.5" r="2.6" fill="#ffffff"/>
+      <!-- Upper thick lash + lower delicate lash -->
+      <path d="M76 126 Q96 112 116 126" fill="none" stroke="#1f1829" stroke-width="6.2" stroke-linecap="round"/>
+      <path d="M84 153 Q96 155.5 108 153" fill="none" stroke="#392d47" stroke-width="2" stroke-linecap="round" opacity="0.65"/>
+      <!-- Eyelid crease -->
+      <path d="M84 113 Q96 109 108 113" fill="none" stroke="#8f6c68" stroke-width="1.6" stroke-linecap="round" opacity="0.55"/>
+    </g>
+  
+    
+    <defs>
+      <linearGradient id="iris_160_136_R" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="#0e7490"/>
+        <stop offset="68%" stop-color="#22d3ee"/>
+        <stop offset="100%" stop-color="#ffffff" stop-opacity="0.9"/>
+      </linearGradient>
+    </defs>
+    <g>
+      <!-- Sclera -->
+      <ellipse cx="160" cy="136" rx="18.5" ry="18.5" fill="#ffffff"/>
+      <path d="M141.5 132 Q160 117 178.5 132 L178.5 114.5 L141.5 114.5 Z" fill="#dbe3f4" opacity="0.55"/>
+      <!-- Iris -->
+      <ellipse cx="160" cy="137" rx="14" ry="17" fill="url(#iris_160_136_R)"/>
+      <!-- Upper iris shadow + pupil -->
+      <ellipse cx="160" cy="135" rx="7.5600000000000005" ry="9.520000000000001" fill="#1b1526" opacity="0.82"/>
+      
+      <!-- Lower luminous crescent -->
+      <path d="M152 145 Q160 151 168 145" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" opacity="0.72"/>
+      <!-- Crisp Anime Catchlights -->
+      <circle cx="154" cy="129" r="5.2" fill="#ffffff"/>
+      <circle cx="166.5" cy="141.5" r="2.6" fill="#ffffff"/>
+      <!-- Upper thick lash + lower delicate lash -->
+      <path d="M140 126 Q160 112 180 126" fill="none" stroke="#1f1829" stroke-width="6.2" stroke-linecap="round"/>
+      <path d="M148 153 Q160 155.5 172 153" fill="none" stroke="#392d47" stroke-width="2" stroke-linecap="round" opacity="0.65"/>
+      <!-- Eyelid crease -->
+      <path d="M148 113 Q160 109 172 113" fill="none" stroke="#8f6c68" stroke-width="1.6" stroke-linecap="round" opacity="0.55"/>
+    </g>
+  
+    <!-- Nose & Mouth -->
+    <path d="M127 151 L129 154" stroke="#b8847a" stroke-width="2.4" stroke-linecap="round"/>
+    
+      <path d="M114 166 Q128 168 142 166 Q140 183 128 183 Q116 183 114 166 Z" fill="#e5637c" stroke="#3c2530" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M119 178 Q128 173 137 178 Q133 182 128 182 Q123 182 119 178 Z" fill="#ff9fb2"/>
+    <!-- Front Hair -->
+    
+      <path d="M60 118 C60 66 90 44 128 44 C166 44 196 66 196 118
+               L188 156 C184 134 182 114 176 102 L166 124 L156 96 L138 124 L126 94 L112 125 L96 96 L82 120
+               C76 112 72 134 68 156 Z" fill="#22d3ee" stroke="#231c2c" stroke-width="3.2" stroke-linejoin="round"/>
+    
+    <path d="M84 82 Q104 70 120 79 M136 79 Q154 70 172 82" fill="none" stroke="#ecfeff" stroke-width="6.5" stroke-linecap="round" opacity="0.65"/>
+    <!-- Eyebrows (visible over bangs anime-style) -->
+    <path d="M78 110 Q96 103 111 110" fill="none" stroke="#0891b2" stroke-width="3" stroke-linecap="round"/>
+    <path d="M145 110 Q160 103 178 110" fill="none" stroke="#0891b2" stroke-width="3" stroke-linecap="round"/>
+    
+      <path d="M56 132 C54 52 88 30 128 30 C168 30 202 52 200 132" fill="none" stroke="#f8fafc" stroke-width="10" stroke-linecap="round"/>
+      <path d="M56 132 C54 52 88 30 128 30 C168 30 202 52 200 132" fill="none" stroke="#231c2c" stroke-width="3"/>
+      <rect x="44" y="116" width="22" height="44" rx="11" fill="#ffffff" stroke="#231c2c" stroke-width="3"/>
+      <rect x="50" y="126" width="8" height="24" rx="4" fill="#06b6d4"/>
+      <rect x="190" y="116" width="22" height="44" rx="11" fill="#ffffff" stroke="#231c2c" stroke-width="3"/>
+      <rect x="198" y="126" width="8" height="24" rx="4" fill="#06b6d4"/>
+  </svg>

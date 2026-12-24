@@ -28,6 +28,12 @@ export const VALID_ROUNDS = [5, 10, 15, 20, 30, 50];
 export const VALID_ANSWER_SECS = [15, 20, 30, 45];
 export const VALID_REVEAL_SECS = [0, 5, 8, 12];
 export const VALID_AVATARS = new Set([
+  // 16 Anime / 二次元 Character Avatars
+  "anime_singer", "anime_guitar", "anime_idol", "anime_dj",
+  "anime_elf", "anime_hero", "anime_witch", "anime_samurai",
+  "anime_neko", "anime_kitsune", "anime_bunny", "anime_glasses",
+  "anime_cyber", "anime_goth", "anime_slime", "anime_shiba",
+  // 12 Classic Party Icons
   "fox", "cat", "headphones", "mic", "clapper", "sakura",
   "bolt", "dango", "star", "ramen", "ghost", "crown",
 ]);

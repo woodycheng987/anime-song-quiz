@@ -133,8 +133,8 @@ export function mountProfilePicker({
       const selected = !prof.useCustomAvatar && prof.avatarId === av.id;
       grid.appendChild(h("button", {
         type: "button",
-        class: `avatar-opt ${selected ? "selected" : ""}`,
-        title: av.id,
+        class: `avatar-opt ${av.group === "anime" ? "is-anime" : ""} ${selected ? "selected" : ""}`.trim(),
+        title: av.label || av.id,
         onClick: () => {
           soundFx.click();
           roomStore.selectPresetAvatar(av.id);

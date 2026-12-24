@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+    
+    <defs>
+      <radialGradient id="bg_shiba" cx="50%" cy="38%" r="72%">
+        <stop offset="0%" stop-color="#ffedd5"/>
+        <stop offset="100%" stop-color="#fdba74"/>
+      </radialGradient>
+    </defs>
+    <rect width="256" height="256" fill="url(#bg_shiba)"/>
+    
+      <g fill="#fff" opacity="0.58">
+        <circle cx="38" cy="64" r="6"/><rect x="42" y="38" width="4" height="26" rx="2"/><path d="M42 38 l16-5 v7 l-16 5z"/>
+        <circle cx="214" cy="72" r="5"/><rect x="217" y="49" width="3.5" height="23" rx="1.8"/><path d="M217 49 l13-4 v6 l-13 4z"/>
+      </g>
+  
+    <!-- Headphones Band -->
+    <path d="M48 136 C46 44 86 24 128 24 C170 24 210 44 208 136" fill="none" stroke="#ef4444" stroke-width="14" stroke-linecap="round"/>
+    <path d="M48 136 C46 44 86 24 128 24 C170 24 210 44 208 136" fill="none" stroke="#231c2c" stroke-width="3.2"/>
+    <!-- Shiba Ears -->
+    <path d="M68 92 L58 34 L108 66 Z" fill="#ea8a3c" stroke="#231c2c" stroke-width="3.6" stroke-linejoin="round"/>
+    <path d="M74 84 L68 50 L98 68 Z" fill="#ffe4c4"/>
+    <path d="M188 92 L198 34 L148 66 Z" fill="#ea8a3c" stroke="#231c2c" stroke-width="3.6" stroke-linejoin="round"/>
+    <path d="M182 84 L188 50 L158 68 Z" fill="#ffe4c4"/>
+    <!-- Body / Collar -->
+    <path d="M66 256 C72 214 96 202 128 202 C160 202 184 214 190 256 Z" fill="#ea8a3c" stroke="#231c2c" stroke-width="3.4"/>
+    <path d="M96 204 Q128 246 160 204 Z" fill="#fff5e6"/>
+    <!-- Shiba Fluffy Head -->
+    <path d="M54 148 C54 88 86 64 128 64 C170 64 202 88 202 148 C202 192 174 214 128 214 C82 214 54 192 54 148 Z" fill="#ea8a3c" stroke="#231c2c" stroke-width="3.6"/>
+    <!-- Cream Mask & Cheeks -->
+    <path d="M62 162 C62 132 88 136 106 144 C118 128 138 128 150 144 C168 136 194 132 194 162 C194 196 168 212 128 212 C88 212 62 196 62 162 Z" fill="#fff7eb"/>
+    <!-- Maro Eyebrows -->
+    <ellipse cx="96" cy="112" rx="10" ry="6.5" fill="#fff7eb"/>
+    <ellipse cx="160" cy="112" rx="10" ry="6.5" fill="#fff7eb"/>
+    <!-- Headphones Cups -->
+    <rect x="38" y="114" width="24" height="50" rx="12" fill="#ef4444" stroke="#231c2c" stroke-width="3.4"/>
+    <rect x="44" y="124" width="8" height="30" rx="4" fill="#ffffff" opacity="0.85"/>
+    <rect x="194" y="114" width="24" height="50" rx="12" fill="#ef4444" stroke="#231c2c" stroke-width="3.4"/>
+    <rect x="204" y="124" width="8" height="30" rx="4" fill="#ffffff" opacity="0.85"/>
+    <!-- Sparkling Eyes, Nose & Happy Grin -->
+    <circle cx="96" cy="142" r="10.5" fill="#231c2c"/>
+    <circle cx="93" cy="138" r="4" fill="#ffffff"/>
+    <circle cx="160" cy="142" r="10.5" fill="#231c2c"/>
+    <circle cx="157" cy="138" r="4" fill="#ffffff"/>
+    <ellipse cx="78" cy="162" rx="11" ry="6" fill="#fb7185" opacity="0.45"/>
+    <ellipse cx="178" cy="162" rx="11" ry="6" fill="#fb7185" opacity="0.45"/>
+    <ellipse cx="128" cy="156" rx="9" ry="6.5" fill="#231c2c"/>
+    <path d="M114 168 Q121 177 128 170 Q135 177 142 168" fill="none" stroke="#231c2c" stroke-width="3.4" stroke-linecap="round"/>
+    <path d="M121 173 Q128 190 135 173 Z" fill="#fb7185" stroke="#231c2c" stroke-width="2.2"/>
+  </svg>

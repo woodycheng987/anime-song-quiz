@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+    
+    <defs>
+      <radialGradient id="bg_slime" cx="50%" cy="38%" r="72%">
+        <stop offset="0%" stop-color="#e0f7ff"/>
+        <stop offset="100%" stop-color="#7dd3fc"/>
+      </radialGradient>
+    </defs>
+    <rect width="256" height="256" fill="url(#bg_slime)"/>
+    
+      <path d="M36 44 l4 10 l10 4 l-10 4 l-4 10 l-4-10 l-10-4 l10-4z" fill="#fff" opacity="0.72"/>
+      <path d="M214 58 l3 7 l7 3 l-7 3 l-3 7 l-3-7 l-7-3 l7-3z" fill="#fff" opacity="0.65"/>
+      <circle cx="218" cy="196" r="5" fill="#fff" opacity="0.45"/>
+      <circle cx="38" cy="184" r="4" fill="#fff" opacity="0.45"/>
+  
+    <defs>
+      <radialGradient id="slimeBody" cx="42%" cy="34%" r="68%">
+        <stop offset="0%" stop-color="#bae6fd"/>
+        <stop offset="55%" stop-color="#38bdf8"/>
+        <stop offset="100%" stop-color="#0284c7"/>
+      </radialGradient>
+    </defs>
+    <!-- Shadow -->
+    <ellipse cx="128" cy="216" rx="74" ry="14" fill="#0369a1" opacity="0.24"/>
+    <!-- Slime Blob -->
+    <path d="M46 176 C46 114 82 78 128 78 C174 78 210 114 210 176 C210 206 184 218 128 218 C72 218 46 206 46 176 Z" fill="url(#slimeBody)" stroke="#1e293b" stroke-width="4"/>
+    <!-- Glossy Shine -->
+    <ellipse cx="90" cy="112" rx="22" ry="12" fill="#ffffff" opacity="0.68" transform="rotate(-26 90 112)"/>
+    <circle cx="72" cy="134" r="6" fill="#ffffff" opacity="0.6"/>
+    <!-- Tiny Golden Crown -->
+    <path d="M98 82 L92 46 L114 62 L128 38 L142 62 L164 46 L158 82 Z" fill="#fbbf24" stroke="#1e293b" stroke-width="3.4" stroke-linejoin="round"/>
+    <circle cx="128" cy="68" r="5.5" fill="#ef4444"/>
+    <circle cx="108" cy="70" r="4" fill="#38bdf8"/>
+    <circle cx="148" cy="70" r="4" fill="#38bdf8"/>
+    <!-- Kawaii Anime Eyes & Blush -->
+    <ellipse cx="78" cy="172" rx="14" ry="8" fill="#fb7185" opacity="0.5"/>
+    <ellipse cx="178" cy="172" rx="14" ry="8" fill="#fb7185" opacity="0.5"/>
+    
+    <defs>
+      <linearGradient id="iris_96_152_L" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="#1d4ed8"/>
+        <stop offset="68%" stop-color="#38bdf8"/>
+        <stop offset="100%" stop-color="#ffffff" stop-opacity="0.9"/>
+      </linearGradient>
+    </defs>
+    <g>
+      <!-- Sclera -->
+      <ellipse cx="96" cy="152" rx="18.5" ry="18.5" fill="#ffffff"/>
+      <path d="M77.5 148 Q96 133 114.5 148 L114.5 130.5 L77.5 130.5 Z" fill="#dbe3f4" opacity="0.55"/>
+      <!-- Iris -->
+      <ellipse cx="96" cy="153" rx="14" ry="17" fill="url(#iris_96_152_L)"/>
+      <!-- Upper iris shadow + pupil -->
+      <ellipse cx="96" cy="151" rx="7.5600000000000005" ry="9.520000000000001" fill="#1b1526" opacity="0.82"/>
+      <path d="M96 147 l2.2 5.2 l5.2 2.2 l-5.2 2.2 l-2.2 5.2 l-2.2-5.2 l-5.2-2.2 l5.2-2.2z" fill="#fff7b8" opacity="0.92"/>
+      <!-- Lower luminous crescent -->
+      <path d="M88 161 Q96 167 104 161" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" opacity="0.72"/>
+      <!-- Crisp Anime Catchlights -->
+      <circle cx="90" cy="145" r="5.2" fill="#ffffff"/>
+      <circle cx="102.5" cy="157.5" r="2.6" fill="#ffffff"/>
+      <!-- Upper thick lash + lower delicate lash -->
+      <path d="M76 142 Q96 128 116 142" fill="none" stroke="#1f1829" stroke-width="6.2" stroke-linecap="round"/>
+      <path d="M84 169 Q96 171.5 108 169" fill="none" stroke="#392d47" stroke-width="2" stroke-linecap="round" opacity="0.65"/>
+      <!-- Eyelid crease -->
+      <path d="M84 129 Q96 125 108 129" fill="none" stroke="#8f6c68" stroke-width="1.6" stroke-linecap="round" opacity="0.55"/>
+    </g>
+  
+    
+    <defs>
+      <linearGradient id="iris_160_152_R" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="#1d4ed8"/>
+        <stop offset="68%" stop-color="#38bdf8"/>
+        <stop offset="100%" stop-color="#ffffff" stop-opacity="0.9"/>
+      </linearGradient>
+    </defs>
+    <g>
+      <!-- Sclera -->
+      <ellipse cx="160" cy="152" rx="18.5" ry="18.5" fill="#ffffff"/>
+      <path d="M141.5 148 Q160 133 178.5 148 L178.5 130.5 L141.5 130.5 Z" fill="#dbe3f4" opacity="0.55"/>
+      <!-- Iris -->
+      <ellipse cx="160" cy="153" rx="14" ry="17" fill="url(#iris_160_152_R)"/>
+      <!-- Upper iris shadow + pupil -->
+      <ellipse cx="160" cy="151" rx="7.5600000000000005" ry="9.520000000000001" fill="#1b1526" opacity="0.82"/>
+      <path d="M160 147 l2.2 5.2 l5.2 2.2 l-5.2 2.2 l-2.2 5.2 l-2.2-5.2 l-5.2-2.2 l5.2-2.2z" fill="#fff7b8" opacity="0.92"/>
+      <!-- Lower luminous crescent -->
+      <path d="M152 161 Q160 167 168 161" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" opacity="0.72"/>
+      <!-- Crisp Anime Catchlights -->
+      <circle cx="154" cy="145" r="5.2" fill="#ffffff"/>
+      <circle cx="166.5" cy="157.5" r="2.6" fill="#ffffff"/>
+      <!-- Upper thick lash + lower delicate lash -->
+      <path d="M140 142 Q160 128 180 142" fill="none" stroke="#1f1829" stroke-width="6.2" stroke-linecap="round"/>
+      <path d="M148 169 Q160 171.5 172 169" fill="none" stroke="#392d47" stroke-width="2" stroke-linecap="round" opacity="0.65"/>
+      <!-- Eyelid crease -->
+      <path d="M148 129 Q160 125 172 129" fill="none" stroke="#8f6c68" stroke-width="1.6" stroke-linecap="round" opacity="0.55"/>
+    </g>
+  
+    <path d="M116 176 Q122 184 128 178 Q134 184 140 176" fill="none" stroke="#1e293b" stroke-width="3.4" stroke-linecap="round"/>
+  </svg>

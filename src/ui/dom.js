@@ -94,18 +94,36 @@ export function showToast(message, tone = "info", durationMs = 2800) {
 }
 
 export const AVATARS = [
-  { id: "fox", emoji: "🦊", bg: "linear-gradient(135deg, #ff7e5f, #feb47b)" },
-  { id: "cat", emoji: "🐱", bg: "linear-gradient(135deg, #f472b6, #fb7185)" },
-  { id: "headphones", emoji: "🎧", bg: "linear-gradient(135deg, #6366f1, #a855f7)" },
-  { id: "mic", emoji: "🎤", bg: "linear-gradient(135deg, #14b8a6, #38bdf8)" },
-  { id: "clapper", emoji: "🎬", bg: "linear-gradient(135deg, #f59e0b, #ef4444)" },
-  { id: "sakura", emoji: "🌸", bg: "linear-gradient(135deg, #fb7185, #f9a8d4)" },
-  { id: "bolt", emoji: "⚡", bg: "linear-gradient(135deg, #eab308, #f97316)" },
-  { id: "dango", emoji: "🍡", bg: "linear-gradient(135deg, #34d399, #10b981)" },
-  { id: "star", emoji: "🌟", bg: "linear-gradient(135deg, #3b82f6, #06b6d4)" },
-  { id: "ramen", emoji: "🍜", bg: "linear-gradient(135deg, #f97316, #dc2626)" },
-  { id: "ghost", emoji: "👻", bg: "linear-gradient(135deg, #8b5cf6, #ec4899)" },
-  { id: "crown", emoji: "👾", bg: "linear-gradient(135deg, #0ea5e9, #6366f1)" },
+  // 16 Original Anime / 二次元 Character Portraits
+  { id: "anime_singer", label: "虛擬歌姬", group: "anime", img: "assets/avatars/anime_singer.svg", emoji: "🎤", bg: "linear-gradient(135deg, #22d3ee, #38bdf8)" },
+  { id: "anime_guitar", label: "搖滾吉他手", group: "anime", img: "assets/avatars/anime_guitar.svg", emoji: "🎸", bg: "linear-gradient(135deg, #f472b6, #fb7185)" },
+  { id: "anime_idol", label: "閃耀偶像", group: "anime", img: "assets/avatars/anime_idol.svg", emoji: "🌟", bg: "linear-gradient(135deg, #fb923c, #f43f5e)" },
+  { id: "anime_dj", label: "街頭 DJ", group: "anime", img: "assets/avatars/anime_dj.svg", emoji: "🎧", bg: "linear-gradient(135deg, #3b82f6, #6366f1)" },
+  { id: "anime_elf", label: "精靈法師", group: "anime", img: "assets/avatars/anime_elf.svg", emoji: "✨", bg: "linear-gradient(135deg, #a78bfa, #38bdf8)" },
+  { id: "anime_hero", label: "熱血劍士", group: "anime", img: "assets/avatars/anime_hero.svg", emoji: "🔥", bg: "linear-gradient(135deg, #ef4444, #f59e0b)" },
+  { id: "anime_witch", label: "星辰魔女", group: "anime", img: "assets/avatars/anime_witch.svg", emoji: "🔮", bg: "linear-gradient(135deg, #8b5cf6, #ec4899)" },
+  { id: "anime_samurai", label: "櫻花武士", group: "anime", img: "assets/avatars/anime_samurai.svg", emoji: "🌸", bg: "linear-gradient(135deg, #0ea5e9, #3b82f6)" },
+  { id: "anime_neko", label: "貓耳少女", group: "anime", img: "assets/avatars/anime_neko.svg", emoji: "🐱", bg: "linear-gradient(135deg, #fda4af, #f472b6)" },
+  { id: "anime_kitsune", label: "狐耳巫女", group: "anime", img: "assets/avatars/anime_kitsune.svg", emoji: "🦊", bg: "linear-gradient(135deg, #f87171, #fb923c)" },
+  { id: "anime_bunny", label: "兔耳玩家", group: "anime", img: "assets/avatars/anime_bunny.svg", emoji: "🐰", bg: "linear-gradient(135deg, #34d399, #fde047)" },
+  { id: "anime_glasses", label: "眼鏡學霸", group: "anime", img: "assets/avatars/anime_glasses.svg", emoji: "📘", bg: "linear-gradient(135deg, #60a5fa, #818cf8)" },
+  { id: "anime_cyber", label: "賽博少女", group: "anime", img: "assets/avatars/anime_cyber.svg", emoji: "⚡", bg: "linear-gradient(135deg, #06b6d4, #a855f7)" },
+  { id: "anime_goth", label: "哥德雙丸子", group: "anime", img: "assets/avatars/anime_goth.svg", emoji: "🦇", bg: "linear-gradient(135deg, #e11d48, #9333ea)" },
+  { id: "anime_slime", label: "王冠史萊姆", group: "anime", img: "assets/avatars/anime_slime.svg", emoji: "👑", bg: "linear-gradient(135deg, #38bdf8, #2dd4bf)" },
+  { id: "anime_shiba", label: "耳機柴犬", group: "anime", img: "assets/avatars/anime_shiba.svg", emoji: "🐕", bg: "linear-gradient(135deg, #fbbf24, #f97316)" },
+  // 12 Classic Party Icons
+  { id: "fox", label: "狐狸", group: "classic", emoji: "🦊", bg: "linear-gradient(135deg, #ff7e5f, #feb47b)" },
+  { id: "cat", label: "貓咪", group: "classic", emoji: "🐱", bg: "linear-gradient(135deg, #f472b6, #fb7185)" },
+  { id: "headphones", label: "耳機", group: "classic", emoji: "🎧", bg: "linear-gradient(135deg, #6366f1, #a855f7)" },
+  { id: "mic", label: "麥克風", group: "classic", emoji: "🎤", bg: "linear-gradient(135deg, #14b8a6, #38bdf8)" },
+  { id: "clapper", label: "場記板", group: "classic", emoji: "🎬", bg: "linear-gradient(135deg, #f59e0b, #ef4444)" },
+  { id: "sakura", label: "櫻花", group: "classic", emoji: "🌸", bg: "linear-gradient(135deg, #fb7185, #f9a8d4)" },
+  { id: "bolt", label: "閃電", group: "classic", emoji: "⚡", bg: "linear-gradient(135deg, #eab308, #f97316)" },
+  { id: "dango", label: "糰子", group: "classic", emoji: "🍡", bg: "linear-gradient(135deg, #34d399, #10b981)" },
+  { id: "star", label: "星星", group: "classic", emoji: "🌟", bg: "linear-gradient(135deg, #3b82f6, #06b6d4)" },
+  { id: "ramen", label: "拉麵", group: "classic", emoji: "🍜", bg: "linear-gradient(135deg, #f97316, #dc2626)" },
+  { id: "ghost", label: "幽靈", group: "classic", emoji: "👻", bg: "linear-gradient(135deg, #8b5cf6, #ec4899)" },
+  { id: "crown", label: "像素怪", group: "classic", emoji: "👾", bg: "linear-gradient(135deg, #0ea5e9, #6366f1)" },
 ];
 
 export const CUSTOM_AVATAR_RE = /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/;
@@ -130,6 +148,18 @@ export function renderAvatarEl(avatarId, sizeClass = "", customAvatar = null) {
     }, [img]);
   }
   const av = getAvatar(avatarId);
+  if (av.img) {
+    const img = document.createElement("img");
+    img.src = av.img;
+    img.alt = av.label || "";
+    img.decoding = "async";
+    img.loading = "lazy";
+    return h("span", {
+      class: `avatar has-img ${sizeClass}`.trim(),
+      style: { background: av.bg },
+      "aria-hidden": "true",
+    }, [img]);
+  }
   return h("span", {
     class: `avatar ${sizeClass}`.trim(),
     style: { background: av.bg },

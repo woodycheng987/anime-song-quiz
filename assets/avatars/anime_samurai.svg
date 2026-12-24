@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+    
+    <defs>
+      <radialGradient id="bg_anime_samurai" cx="50%" cy="38%" r="72%">
+        <stop offset="0%" stop-color="#e0f2fe"/>
+        <stop offset="100%" stop-color="#93c5fd"/>
+      </radialGradient>
+    </defs>
+    <rect width="256" height="256" fill="url(#bg_anime_samurai)"/>
+    
+      <g fill="#ffd1dc" opacity="0.82">
+        <path d="M38 56 c6-10 16-6 14 4 c-2 8-12 10-16 4 c2-2 2-5 2-8z"/>
+        <path d="M206 48 c8-8 16-2 12 7 c-3 7-13 7-15 1 c2-2 3-5 3-8z"/>
+        <path d="M214 176 c7-8 15-3 12 6 c-3 6-12 6-14 1 c1-2 2-4 2-7z"/>
+        <path d="M28 168 c6-8 14-4 11 5 c-3 6-11 6-13 1 c1-2 2-4 2-6z"/>
+      </g>
+  
+    
+      <path d="M56 114 C52 72 82 38 128 38 C174 38 204 72 200 114 C202 140 194 164 184 176 L72 176 C62 164 54 140 56 114 Z" fill="#1e3a5f" stroke="#231c2c" stroke-width="3.4"/>
+    
+      <path d="M58 256 C64 216 90 202 128 202 C166 202 192 216 198 256 Z" fill="#ffffff" stroke="#231c2c" stroke-width="3.2"/>
+      <path d="M98 202 L134 256 M158 202 L122 256" stroke="#dc2626" stroke-width="7" stroke-linecap="round"/>
+      <path d="M102 202 L128 236 L154 202" fill="none" stroke="#231c2c" stroke-width="2.4"/>
+    <!-- Neck + Neck Shadow -->
+    <rect x="112" y="176" width="32" height="34" rx="12" fill="#fff0e6" stroke="#231c2c" stroke-width="2.8"/>
+    <path d="M113 182 Q128 196 143 182 L143 194 Q128 202 113 194 Z" fill="#f5d3c1"/>
+    
+    <ellipse cx="66" cy="144" rx="10" ry="13" fill="#fff0e6" stroke="#231c2c" stroke-width="2.8"/>
+    <ellipse cx="190" cy="144" rx="10" ry="13" fill="#fff0e6" stroke="#231c2c" stroke-width="2.8"/>
+    <!-- Anime Face Silhouette -->
+    <path d="M68 118 C68 78 94 58 128 58 C162 58 188 78 188 118 C188 158 164 192 128 194 C92 192 68 158 68 118 Z" fill="#fff0e6" stroke="#231c2c" stroke-width="3.2"/>
+    <!-- Cheek Blush -->
+    <ellipse cx="86" cy="154" rx="14" ry="7.5" fill="#ff8ba7" opacity="0.42"/>
+    <ellipse cx="170" cy="154" rx="14" ry="7.5" fill="#ff8ba7" opacity="0.42"/>
+    <!-- Eyes -->
+    
+    <defs>
+      <linearGradient id="iris_96_136_L" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="#0f4c81"/>
+        <stop offset="68%" stop-color="#38bdf8"/>
+        <stop offset="100%" stop-color="#ffffff" stop-opacity="0.9"/>
+      </linearGradient>
+    </defs>
+    <g>
+      <!-- Sclera -->
+      <ellipse cx="96" cy="136" rx="17" ry="14.5" fill="#ffffff"/>
+      <path d="M79 132 Q96 122 113 132 L113 118.5 L79 118.5 Z" fill="#dbe3f4" opacity="0.55"/>
+      <!-- Iris -->
+      <ellipse cx="96" cy="137" rx="12.5" ry="13" fill="url(#iris_96_136_L)"/>
+      <!-- Upper iris shadow + pupil -->
+      <ellipse cx="96" cy="135" rx="6.75" ry="7.280000000000001" fill="#1b1526" opacity="0.82"/>
+      
+      <!-- Lower luminous crescent -->
+      <path d="M88 145 Q96 151 104 145" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" opacity="0.72"/>
+      <!-- Crisp Anime Catchlights -->
+      <circle cx="90" cy="129" r="5.2" fill="#ffffff"/>
+      <circle cx="102.5" cy="141.5" r="2.6" fill="#ffffff"/>
+      <!-- Upper thick lash + lower delicate lash -->
+      <path d="M75 130 Q96 118 116 128" fill="none" stroke="#1f1829" stroke-width="5.6" stroke-linecap="round"/>
+      <path d="M84 149 Q96 151.5 108 149" fill="none" stroke="#392d47" stroke-width="2" stroke-linecap="round" opacity="0.65"/>
+      <!-- Eyelid crease -->
+      <path d="M84 118 Q96 114 108 118" fill="none" stroke="#8f6c68" stroke-width="1.6" stroke-linecap="round" opacity="0.55"/>
+    </g>
+  
+    
+    <defs>
+      <linearGradient id="iris_160_136_R" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="#0f4c81"/>
+        <stop offset="68%" stop-color="#38bdf8"/>
+        <stop offset="100%" stop-color="#ffffff" stop-opacity="0.9"/>
+      </linearGradient>
+    </defs>
+    <g>
+      <!-- Sclera -->
+      <ellipse cx="160" cy="136" rx="17" ry="14.5" fill="#ffffff"/>
+      <path d="M143 132 Q160 122 177 132 L177 118.5 L143 118.5 Z" fill="#dbe3f4" opacity="0.55"/>
+      <!-- Iris -->
+      <ellipse cx="160" cy="137" rx="12.5" ry="13" fill="url(#iris_160_136_R)"/>
+      <!-- Upper iris shadow + pupil -->
+      <ellipse cx="160" cy="135" rx="6.75" ry="7.280000000000001" fill="#1b1526" opacity="0.82"/>
+      
+      <!-- Lower luminous crescent -->
+      <path d="M152 145 Q160 151 168 145" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" opacity="0.72"/>
+      <!-- Crisp Anime Catchlights -->
+      <circle cx="154" cy="129" r="5.2" fill="#ffffff"/>
+      <circle cx="166.5" cy="141.5" r="2.6" fill="#ffffff"/>
+      <!-- Upper thick lash + lower delicate lash -->
+      <path d="M139 130 Q160 118 180 128" fill="none" stroke="#1f1829" stroke-width="5.6" stroke-linecap="round"/>
+      <path d="M148 149 Q160 151.5 172 149" fill="none" stroke="#392d47" stroke-width="2" stroke-linecap="round" opacity="0.65"/>
+      <!-- Eyelid crease -->
+      <path d="M148 118 Q160 114 172 118" fill="none" stroke="#8f6c68" stroke-width="1.6" stroke-linecap="round" opacity="0.55"/>
+    </g>
+  
+    <!-- Nose & Mouth -->
+    <path d="M127 151 L129 154" stroke="#b8847a" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M117 171 Q129 175 141 166" fill="none" stroke="#3c2530" stroke-width="3" stroke-linecap="round"/>
+    <!-- Front Hair -->
+    
+      <path d="M58 116 C60 66 90 44 128 44 C166 44 196 66 198 116
+               L186 138 L172 96 L156 124 L140 90 L122 122 L106 90 L90 120 L74 96 L64 138 Z" fill="#1e3a5f" stroke="#231c2c" stroke-width="3.2" stroke-linejoin="round"/>
+    
+    <path d="M84 82 Q104 70 120 79 M136 79 Q154 70 172 82" fill="none" stroke="#60a5fa" stroke-width="6.5" stroke-linecap="round" opacity="0.65"/>
+    <!-- Eyebrows (visible over bangs anime-style) -->
+    <path d="M78 110 Q96 103 111 110" fill="none" stroke="#0f172a" stroke-width="3" stroke-linecap="round"/>
+    <path d="M145 110 Q160 103 178 110" fill="none" stroke="#0f172a" stroke-width="3" stroke-linecap="round"/>
+    
+  </svg>

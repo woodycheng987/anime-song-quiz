@@ -39,7 +39,7 @@ jobs:
           node build-config.mjs
           mkdir -p _site
           cp index.html config.js _headers _site/
-          cp -r styles src _site/
+          cp -r styles src assets _site/
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
