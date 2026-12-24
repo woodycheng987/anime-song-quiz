@@ -63,7 +63,7 @@
         </div>
         <h1 id="hero-title">動漫 OP/ED &amp; VOCALOID <span class="hl">單人猜歌練功房</span></h1>
         <p id="hero-desc">
-          從 AnimeThemes、AniList 熱門／當季榜與 VocaDB 即時真隨機抽題：自由切換「聽歌猜動畫」、「看影片猜動畫」、「VOCALOID 猜歌」，獨自挑戰最高連對與歷史高分！
+          從 AnimeThemes、Bangumi 台日亞洲榜、Annict 日本原生榜與 VocaDB 即時真隨機抽題：自由切換「聽歌猜動畫」、「看影片猜動畫」、「VOCALOID 猜歌」，獨自挑戰最高連對與歷史高分！
         </p>
       </section>
 
@@ -144,19 +144,31 @@
             <div class="field-hint">只抽原創曲且有 YouTube PV（最早 2004 年），答題前只聽聲音，作答後揭曉 PV。</div>
           </div>
 
-          <!-- Anime Popularity / Seasonal Pool -->
+          <!-- Anime Popularity / Seasonal Pool (Bangumi & Annict) -->
           <div class="sub-block accent-block" id="anime-pool-block">
-            <h4>🔥 動漫題庫熱度 ／ 榜單</h4>
-            <select id="animePool" class="full" aria-label="動漫題庫熱度與榜單">
-              <option value="random" selected>🎲 全曲庫真隨機（依所選年份）</option>
-              <option value="year_popular">🔥 所選年份內熱門番（前 300 人氣，推薦）</option>
-              <option value="popular_top100">👑 全站總熱門經典（前 100 神作）</option>
-              <option value="popular_top300">🏆 全站總熱門精選（前 300 熱門）</option>
-              <option value="popular_top500">✨ 全站總熱門大池（前 500，適合長局）</option>
-              <option value="top_rated">⭐ 評分最高神作榜（前 250 高分）</option>
-              <option value="seasonal">🌸 當季 ／ 近兩季熱門新番</option>
-            </select>
-            <div class="field-hint" id="anime-pool-hint">「總熱門／高分／當季」由 AniList 即時人氣榜對應 AnimeThemes 片源，與朋友同樂最有共鳴！</div>
+            <h4>🔥 動漫題庫熱度 ／ 台日榜單</h4>
+            <div class="two-col">
+              <div>
+                <label class="field-label" for="rankingSource">🌏 榜單來源（台日／日本口味）</label>
+                <select id="rankingSource" class="full" aria-label="榜單來源">
+                  <option value="bangumi" selected>🌏 Bangumi（台日／亞洲宅圈榜）</option>
+                  <option value="annict">🇯🇵 Annict（日本原生追番榜）</option>
+                </select>
+              </div>
+              <div>
+                <label class="field-label" for="animePool">🏆 抽題榜單範圍</label>
+                <select id="animePool" class="full" aria-label="動漫題庫熱度與榜單">
+                  <option value="random" selected>🎲 全曲庫真隨機（依所選年份）</option>
+                  <option value="year_popular">🔥 所選年份內熱門番（推薦）</option>
+                  <option value="popular_top100">👑 全站總熱門經典（前 100 神作）</option>
+                  <option value="popular_top300">🏆 全站總熱門精選（前 300 熱門）</option>
+                  <option value="popular_top500">✨ 全站總熱門大池（前 500，適合長局）</option>
+                  <option value="top_rated">⭐ 評分／口碑神作榜（前 240）</option>
+                  <option value="seasonal">🌸 當季 ／ 近兩季熱門新番</option>
+                </select>
+              </div>
+            </div>
+            <div class="field-hint" id="anime-pool-hint">「熱門／高分／當季」採用 Bangumi 亞洲熱度與評分榜（貼近台日宅圈口味）或日本 Annict 追番榜，直接對應 AnimeThemes 無損片源！</div>
           </div>
 
           <!-- Year Range -->
@@ -596,17 +608,29 @@
           </div>
 
           <div class="sub-block" id="lobby-anime-pool-block">
-            <h4>🔥 動漫題庫熱度 ／ 榜單</h4>
-            <select id="lobby-anime-pool" class="full" aria-label="房間動漫題庫熱度">
-              <option value="random" selected>🎲 全曲庫真隨機（依所選年份）</option>
-              <option value="year_popular">🔥 所選年份內熱門番（前 300 人氣，推薦）</option>
-              <option value="popular_top100">👑 全站總熱門經典（前 100 神作）</option>
-              <option value="popular_top300">🏆 全站總熱門精選（前 300 熱門）</option>
-              <option value="popular_top500">✨ 全站總熱門大池（前 500，適合 50 題）</option>
-              <option value="top_rated">⭐ 評分最高神作榜（前 250 高分）</option>
-              <option value="seasonal">🌸 當季 ／ 近兩季熱門新番</option>
-            </select>
-            <div class="field-hint" id="lobby-pool-hint">選擇總熱門、高分或當季新番時，選項也會優先從同榜單熱門作中挑選且零重複！</div>
+            <h4>🔥 動漫題庫熱度 ／ 台日榜單</h4>
+            <div class="two-col">
+              <div>
+                <label class="field-label" for="lobby-ranking-source">🌏 榜單來源</label>
+                <select id="lobby-ranking-source" class="full" aria-label="房間榜單來源">
+                  <option value="bangumi" selected>🌏 Bangumi（台日／亞洲榜）</option>
+                  <option value="annict">🇯🇵 Annict（日本原生榜）</option>
+                </select>
+              </div>
+              <div>
+                <label class="field-label" for="lobby-anime-pool">🏆 榜單範圍</label>
+                <select id="lobby-anime-pool" class="full" aria-label="房間動漫題庫熱度">
+                  <option value="random" selected>🎲 全曲庫真隨機（依所選年份）</option>
+                  <option value="year_popular">🔥 所選年份內熱門番（推薦）</option>
+                  <option value="popular_top100">👑 全站總熱門經典（前 100 神作）</option>
+                  <option value="popular_top300">🏆 全站總熱門精選（前 300 熱門）</option>
+                  <option value="popular_top500">✨ 全站總熱門大池（前 500，適合 50 題）</option>
+                  <option value="top_rated">⭐ 評分／口碑神作榜（前 240）</option>
+                  <option value="seasonal">🌸 當季 ／ 近兩季熱門新番</option>
+                </select>
+              </div>
+            </div>
+            <div class="field-hint" id="lobby-pool-hint">選擇 Bangumi 或 Annict 熱門／當季榜時，選項也會優先從同榜單挑選且零重複！</div>
           </div>
 
           <div class="sub-block" id="lobby-year-block">

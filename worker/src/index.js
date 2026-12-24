@@ -7,7 +7,8 @@
  */
 
 import { QuizRoomDO } from "./room-do.js";
-import { generateRoomCode, sanitizeRoomCode } from "./protocol.js";
+import { generateRoomCode, sanitizeRoomCode, VALID_ANIME_POOLS, VALID_RANKING_SOURCES } from "./protocol.js";
+import { fetchRankingPool } from "./rankings.js";
 
 export { QuizRoomDO };
 
@@ -272,6 +273,71 @@ export default {
       return new Response("Origin not allowed", { status: 403, headers: cors });
     }
 
+    // ---- East-Asian / Japanese Anime Rankings Proxy (Bangumi & Annict): GET /api/rankings ----
+    if (pathname === "/api/rankings" && request.method === "GET") {
+      const source = VALID_RANKING_SOURCES.includes(reqUrl.searchParams.get("source"))
+        ? reqUrl.searchParams.get("source")
+        : "bangumi";
+      const pool = VALID_ANIME_POOLS.includes(reqUrl.searchParams.get("pool"))
+        ? reqUrl.searchParams.get("pool")
+        : "popular_top300";
+      const nowY = new Date().getUTCFullYear();
+      let from = parseInt(reqUrl.searchParams.get("from") || "2010", 10);
+      let to = parseInt(reqUrl.searchParams.get("to") || String(nowY), 10);
+      if (!Number.isFinite(from)) from = 2010;
+      if (!Number.isFinite(to)) to = nowY;
+      from = Math.min(nowY, Math.max(1963, from));
+      to = Math.min(nowY, Math.max(1963, to));
+      if (from > to) [from, to] = [to, from];
+      const maxItems = Math.min(200, Math.max(40, parseInt(reqUrl.searchParams.get("limit") || "140", 10) || 140));
+
+      const cache = typeof caches !== "undefined" ? caches.default : null;
+      const cacheKey = new Request(
+        `https://cache.anime-song-quiz.internal/rankings/v1/${source}/${pool}/${pool === "year_popular" ? `${from}-${to}` : "global"}/${maxItems}`,
+        { method: "GET" }
+      );
+      if (cache) {
+        try {
+          const hit = await cache.match(cacheKey);
+          if (hit) {
+            const h = new Headers(hit.headers);
+            for (const [k, v] of cors.entries()) h.set(k, v);
+            h.set("X-Proxy-Cache", "HIT");
+            return new Response(hit.body, { status: hit.status, headers: h });
+          }
+        } catch (_) {}
+      }
+
+      try {
+        const items = await fetchRankingPool({ source, pool, from, to, maxItems, env });
+        const ttl = pool === "seasonal" ? 3600 : 14400;
+        const body = JSON.stringify({
+          ok: true,
+          source,
+          pool,
+          annictConfigured: Boolean(env && env.ANNICT_TOKEN),
+          items,
+        });
+        const h = new Headers(cors);
+        h.set("Content-Type", "application/json; charset=utf-8");
+        h.set("Cache-Control", `public, max-age=${ttl}`);
+        h.set("X-Proxy-Cache", "MISS");
+        const res = new Response(body, { status: 200, headers: h });
+        if (cache && items.length > 0) {
+          ctx.waitUntil(cache.put(cacheKey, res.clone()).catch(() => {}));
+        }
+        return res;
+      } catch (err) {
+        const status = err && err.code === "ANNICT_NOT_CONFIGURED" ? 503 : 502;
+        return jsonResponse({
+          ok: false,
+          source,
+          annictConfigured: Boolean(env && env.ANNICT_TOKEN),
+          error: err && err.message ? err.message : "無法取得榜單資料",
+        }, status, cors);
+      }
+    }
+
     // ---- Multiplayer Room REST: POST /api/rooms ----
     if (pathname === "/api/rooms" && request.method === "POST") {
       if (!env || !env.QUIZ_ROOMS) {
@@ -343,10 +409,15 @@ export default {
 
     const rawTarget = reqUrl.searchParams.get("u");
     if (!rawTarget) {
+      const hasAnnict = Boolean(env && env.ANNICT_TOKEN);
+      const features = ["media-proxy", "rankings-bangumi"];
+      if (hasAnnict) features.push("rankings-annict");
+      if (env && env.QUIZ_ROOMS) features.push("multiplayer-do");
       return jsonResponse({
         ok: true,
         service: "anime-song-quiz-worker",
-        features: env && env.QUIZ_ROOMS ? ["media-proxy", "multiplayer-do"] : ["media-proxy"],
+        annictConfigured: hasAnnict,
+        features,
       }, 200, cors);
     }
 

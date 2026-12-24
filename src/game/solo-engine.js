@@ -24,7 +24,7 @@ import {
   fillPoolPopularAnime,
   fetchPopularAnimeDistractors,
   resetPopularPoolCache,
-} from "../api/anilist.js";
+} from "../api/rankings.js";
 import { VOCA_MIN_YEAR, vocaYearRange, fillPoolVocaloid, fetchVocaDistractors } from "../api/vocadb.js";
 import { playlistToSoloQuestions } from "../api/youtube-playlist.js";
 import { blobPool } from "../media/video-pool.js";
@@ -131,6 +131,7 @@ class SoloEngine {
         }
       } catch (err) {
         if (signal && signal.aborted) throw err;
+        if (err && err.code === "ANNICT_NOT_CONFIGURED") throw err;
         lastErr = err;
         if (usePopular && !popularFailed) {
           popularFailed = true;
@@ -199,6 +200,9 @@ class SoloEngine {
     }
     if (S.uiMode !== "vocaloid" && el("animePool") && el("animePool").value !== "random") {
       sp.set("apool", el("animePool").value);
+      if (el("rankingSource") && el("rankingSource").value !== "bangumi") {
+        sp.set("rsrc", el("rankingSource").value);
+      }
     }
     sp.set("from", String(f));
     sp.set("to", String(t));
@@ -284,6 +288,7 @@ class SoloEngine {
     S.cfg.to = toY;
     S.cfg.difficulty = el("difficulty").value;
     S.cfg.animePool = el("animePool") ? el("animePool").value : "random";
+    S.cfg.rankingSource = el("rankingSource") ? el("rankingSource").value : "bangumi";
     S.cfg.opOnly = el("opOnly").checked;
     S.cfg.videoPlayMode = el("videoPlayMode").value;
     S.cfg.videoAudioMode = el("videoAudioMode").value;

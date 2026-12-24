@@ -44,6 +44,7 @@ export const VALID_ANIME_POOLS = [
   "top_rated",
   "seasonal",
 ];
+export const VALID_RANKING_SOURCES = ["bangumi", "annict"];
 export const VALID_VOCA_POOLS = ["hot", "recent_hot", "classic_hot", "wide", "deep"];
 
 export function getNowYear() {
@@ -64,6 +65,7 @@ export function createDefaultSettings() {
     to: nowY,
     difficulty: "normal",
     animePool: "random",
+    rankingSource: "bangumi",
     opOnly: false,
     audioStartPoint: "start",
     videoPlayMode: "random_seek",
@@ -165,6 +167,9 @@ export function sanitizeSettings(patch, current = createDefaultSettings()) {
   }
   if (VALID_ANIME_POOLS.includes(p.animePool)) {
     base.animePool = p.animePool;
+  }
+  if (VALID_RANKING_SOURCES.includes(p.rankingSource)) {
+    base.rankingSource = p.rankingSource;
   }
   if (p.opOnly !== undefined) base.opOnly = Boolean(p.opOnly);
   if (p.audioStartPoint === "start" || p.audioStartPoint === "chorus") {

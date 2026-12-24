@@ -170,19 +170,23 @@ test("sanitizeSettings accepts 50 rounds, animePool, vocaPool, and 12 reactions"
     rounds: 50,
     difficulty: "hard",
     animePool: "seasonal",
+    rankingSource: "annict",
     vocaPool: "recent_hot",
   });
   assert.equal(s.rounds, 50);
   assert.equal(s.difficulty, "hard");
   assert.equal(s.animePool, "seasonal");
+  assert.equal(s.rankingSource, "annict");
   assert.equal(s.vocaPool, "recent_hot");
 
-  const s2 = sanitizeSettings({ animePool: "popular_top100", vocaPool: "classic_hot" });
+  const s2 = sanitizeSettings({ animePool: "popular_top100", rankingSource: "bangumi", vocaPool: "classic_hot" });
   assert.equal(s2.animePool, "popular_top100");
+  assert.equal(s2.rankingSource, "bangumi");
   assert.equal(s2.vocaPool, "classic_hot");
 
-  const bad = sanitizeSettings({ animePool: "bogus", vocaPool: "bogus" });
+  const bad = sanitizeSettings({ animePool: "bogus", rankingSource: "anilist", vocaPool: "bogus" });
   assert.equal(bad.animePool, "random");
+  assert.equal(bad.rankingSource, "bangumi");
   assert.equal(bad.vocaPool, "hot");
 });
 

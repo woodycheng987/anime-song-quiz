@@ -202,7 +202,7 @@ export function rankVideos(entries, ncOnly = false) {
   return candidates;
 }
 
-export function extractSingleTheme(th, anime, cfg) {
+export function extractSingleTheme(th, anime, cfg, fallbackDisplayJa = null) {
   if (!th || !anime) return null;
   if (cfg.opOnly && th.type !== "OP") return null;
 
@@ -234,7 +234,7 @@ export function extractSingleTheme(th, anime, cfg) {
 
   const animeJa = pickAnimeJa(anime);
   const animeRomaji = getAnimeRomaji(anime);
-  const animeDisplay = animeJa || animeRomaji;
+  const animeDisplay = animeJa || fallbackDisplayJa || animeRomaji;
 
   const song = th.song || {};
   let songTitle = "（無資料）";
@@ -277,11 +277,11 @@ export function extractSingleTheme(th, anime, cfg) {
   };
 }
 
-export function extractThemes(anime, cfg) {
+export function extractThemes(anime, cfg, fallbackDisplayJa = null) {
   const out = [];
   if (!anime) return out;
   for (const th of (anime.animethemes || [])) {
-    const item = extractSingleTheme(th, anime, cfg);
+    const item = extractSingleTheme(th, anime, cfg, fallbackDisplayJa);
     if (item) out.push(item);
   }
   return out;

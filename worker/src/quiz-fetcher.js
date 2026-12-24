@@ -1,7 +1,7 @@
 /**
  * Worker-Side Authoritative Quiz Fetcher
- * Fetches and normalizes match decks from AnimeThemes GraphQL, AniList GraphQL
- * (for All-Time Popular, Top Rated, Seasonal, and Year-Filtered Popular pools),
+ * Fetches and normalizes match decks from AnimeThemes GraphQL, Bangumi & Annict
+ * East-Asian / Japanese anime rankings (mapped directly via MAL ID + JA search),
  * and VocaDB (Hot / Recent / Classic / Wide / Deep) up to 50 rounds.
  *
  * Zero-Repeat Choice Guarantee:
@@ -16,21 +16,17 @@ import {
   secureRandomFloat,
   secureRandomToken,
 } from "./protocol.js";
+import { fetchRankingPool, fetchRankingDistractors } from "./rankings.js";
 
 const GQL_ENDPOINT = "https://graphql.animethemes.moe/";
-const ANILIST_ENDPOINT = "https://graphql.anilist.co";
 const VOCADB_SONGS_API = "https://vocadb.net/api/songs";
-const UPSTREAM_UA = "tanime-mp-worker/1.2 (+https://woodycheng987.github.io/anime-song-quiz/)";
+const UPSTREAM_UA = "tanime-mp-worker/2.0 (+https://woodycheng987.github.io/anime-song-quiz/)";
 
 const CJK = /[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff\uff66-\uff9d]/;
 const YT_ID_RE = /^[A-Za-z0-9_-]{11}$/;
 const VOCA_NON_VOCAL_RE = /instrumental|off\s*-?\s*vocal|karaoke|カラオケ|オフボーカル|インスト/i;
 const VOCA_MIN_YEAR = 2004;
 const VOCA_POOL_WINDOW = { hot: 500, recent_hot: 400, classic_hot: 350, wide: 3000, deep: 15000 };
-
-// 10-minute in-isolate cache for AniList rankings to stay gentle on rate limits
-const ANILIST_CACHE_TTL_MS = 10 * 60 * 1000;
-const anilistCache = new Map();
 
 const ANIME_FIELDS_FRAGMENT = `
   id
@@ -77,10 +73,11 @@ query ($gte: Int!, $lte: Int!, $first: Int!, $types: [ThemeType!]) {
 }
 `;
 
-const GQL_BY_ANILIST_QUERY = `
+const GQL_BY_MAL_QUERY = `
 query ($ids: [Int!]) {
-  findAnimeByExternalSite(site: ANILIST, id: $ids) {
+  findAnimeByExternalSite(site: MAL, id: $ids) {
     ${ANIME_FIELDS_FRAGMENT}
+    resources { nodes { site external_id } }
     animethemes { ${THEME_FIELDS_FRAGMENT} }
   }
 }
@@ -105,27 +102,6 @@ query ($year: Int!, $page: Int!, $first: Int!) {
     data {
       ${ANIME_FIELDS_FRAGMENT}
       animethemes { ${THEME_FIELDS_FRAGMENT} }
-    }
-  }
-}
-`;
-
-const ANILIST_PAGE_QUERY = `
-query ($page: Int!, $perPage: Int!, $sort: [MediaSort], $season: MediaSeason, $seasonYear: Int, $startGte: FuzzyDateInt, $startLte: FuzzyDateInt, $popGte: Int) {
-  Page(page: $page, perPage: $perPage) {
-    pageInfo { hasNextPage }
-    media(
-      type: ANIME
-      sort: $sort
-      season: $season
-      seasonYear: $seasonYear
-      startDate_greater: $startGte
-      startDate_lesser: $startLte
-      popularity_greater: $popGte
-      isAdult: false
-    ) {
-      id
-      title { native romaji english }
     }
   }
 }
@@ -184,10 +160,10 @@ function getAnimeRomaji(anime) {
   return anime.title.romaji || anime.title.english || anime.title.native || "（無標題）";
 }
 
-function pickAniListDisplay(media) {
-  if (!media || !media.title) return null;
-  if (media.title.native && CJK.test(media.title.native)) return media.title.native;
-  return media.title.romaji || media.title.english || media.title.native || null;
+function resolveMalIdFromAnime(anime) {
+  const nodes = (anime && anime.resources && anime.resources.nodes) || [];
+  const malNode = nodes.find(r => r && r.site === "MAL" && r.external_id != null);
+  return malNode ? Number(malNode.external_id) : null;
 }
 
 function rankVideos(entries, ncOnly = false) {
@@ -220,7 +196,7 @@ function rankVideos(entries, ncOnly = false) {
   return candidates;
 }
 
-function extractAnimeTheme(th, anime, mode, settings) {
+function extractAnimeTheme(th, anime, mode, settings, fallbackDisplayJa = null) {
   if (!th || !anime) return null;
   if (settings.opOnly && th.type !== "OP") return null;
 
@@ -246,7 +222,7 @@ function extractAnimeTheme(th, anime, mode, settings) {
   const coverObj = imgNodes.find(im => im && /large_cover|cover/i.test(im.facet || "")) || imgNodes[0];
   const cover = coverObj ? safeHttps(coverObj.link) : null;
 
-  const animeDisplay = pickAnimeJa(anime) || getAnimeRomaji(anime);
+  const animeDisplay = pickAnimeJa(anime) || fallbackDisplayJa || getAnimeRomaji(anime);
   const animeRomaji = getAnimeRomaji(anime);
   const song = th.song || {};
   const songTitle = (song.title && (song.title.native || song.title.romaji)) || "（無資料）";
@@ -294,70 +270,21 @@ async function postGraphQL(endpoint, query, variables, fetchImpl = fetch) {
   return json.data || {};
 }
 
-async function fetchAniListPage(variables, fetchImpl = fetch) {
-  const key = JSON.stringify(variables);
-  const hit = anilistCache.get(key);
-  if (hit && hit.expiresAt > Date.now()) return hit.items;
-
-  const data = await postGraphQL(ANILIST_ENDPOINT, ANILIST_PAGE_QUERY, variables, fetchImpl);
-  const items = (data.Page && data.Page.media) || [];
-  if (anilistCache.size > 80) anilistCache.clear();
-  anilistCache.set(key, { items, expiresAt: Date.now() + ANILIST_CACHE_TTL_MS });
-  return items;
-}
-
-async function fetchAniListPoolEntries(settings, fetchImpl = fetch) {
-  const pool = settings.animePool || "random";
-  const all = [];
-  const seenAlIds = new Set();
-  const pushList = list => {
-    for (const m of (list || [])) {
-      if (!m || !m.id || seenAlIds.has(m.id)) continue;
-      seenAlIds.add(m.id);
-      all.push(m);
-    }
-  };
-
-  if (pool === "seasonal") {
-    const [cur, prev, prev2] = getRecentSeasons();
-    const [rCur, rPrev, rPrev2] = await Promise.all([
-      fetchAniListPage({ page: 1, perPage: 50, sort: ["POPULARITY_DESC"], season: cur.season, seasonYear: cur.year }, fetchImpl).catch(() => []),
-      fetchAniListPage({ page: 1, perPage: 50, sort: ["POPULARITY_DESC"], season: prev.season, seasonYear: prev.year }, fetchImpl).catch(() => []),
-      fetchAniListPage({ page: 1, perPage: 50, sort: ["POPULARITY_DESC"], season: prev2.season, seasonYear: prev2.year }, fetchImpl).catch(() => []),
-    ]);
-    // Prioritize current + previous season; include prev2 as backup for 30/50-round matches
-    pushList(rCur);
-    pushList(rPrev);
-    if (all.length < 90 || (settings.rounds || 10) >= 20) pushList(rPrev2);
-    return all;
+async function searchAnimeThemesByTitles(entries, fetchImpl = fetch) {
+  const slice = (entries || []).filter(e => e && e.titleJa).slice(0, 12);
+  if (!slice.length) return [];
+  const fields = slice.map((e, i) =>
+    `q${i}: animePagination(search: ${JSON.stringify(e.titleJa)}, first: 2) { data { ${ANIME_FIELDS_FRAGMENT} animethemes { ${THEME_FIELDS_FRAGMENT} } } }`
+  ).join("\n");
+  const data = await postGraphQL(GQL_ENDPOINT, `query {\n${fields}\n}`, {}, fetchImpl).catch(() => ({}));
+  const out = [];
+  for (let i = 0; i < slice.length; i++) {
+    const hits = (data[`q${i}`] && data[`q${i}`].data) || [];
+    if (!hits.length) continue;
+    const exact = hits.find(a => a && a.title && a.title.native === slice[i].titleJa) || hits[0];
+    if (exact) out.push({ anime: exact, fallbackTitle: slice[i].titleJa });
   }
-
-  let pageCount = 6;
-  const baseVars = { perPage: 50, sort: ["POPULARITY_DESC"] };
-  if (pool === "popular_top100") pageCount = 2;
-  else if (pool === "popular_top300") pageCount = 6;
-  else if (pool === "popular_top500") pageCount = 10;
-  else if (pool === "top_rated") {
-    pageCount = 5;
-    baseVars.sort = ["SCORE_DESC"];
-    baseVars.popGte = 15000;
-  } else if (pool === "year_popular") {
-    pageCount = 6;
-    baseVars.startGte = (settings.from - 1) * 10000 + 1231;
-    baseVars.startLte = (settings.to + 1) * 10000 + 101;
-  }
-
-  // Pick a balanced set of pages (at most 4 parallel calls for fast startup, or up to 6 for 50 rounds)
-  const pages = Array.from({ length: pageCount }, (_, i) => i + 1);
-  const maxPagesToFetch = (settings.rounds || 10) >= 30 ? Math.min(pageCount, 6) : Math.min(pageCount, 3);
-  shuffle(pages);
-  const chosenPages = pages.slice(0, maxPagesToFetch);
-
-  const results = await Promise.all(
-    chosenPages.map(page => fetchAniListPage({ ...baseVars, page }, fetchImpl).catch(() => []))
-  );
-  for (const list of results) pushList(list);
-  return all;
+  return out;
 }
 
 /**
@@ -444,26 +371,24 @@ function countPureDistractors(items, nameMap) {
   return count;
 }
 
-async function harvestAnimeDistractors(items, nameMap, choiceCount, settings, fetchImpl = fetch) {
+async function harvestAnimeDistractors(items, nameMap, choiceCount, settings, fetchImpl = fetch, env = {}) {
   const target = items.length * Math.max(1, choiceCount - 1);
   let avail = countPureDistractors(items, nameMap);
   if (avail >= target) return;
 
-  // If using an AniList popularity/seasonal pool, pull popular AniList distractors first so difficulty stays balanced!
+  // If using a Bangumi or Annict ranking pool, pull distractors from the SAME Asian/JP ranking source!
   if (settings.animePool && settings.animePool !== "random") {
-    const extraPages = [3, 4, 5, 6, 7, 8];
-    shuffle(extraPages);
-    for (const page of extraPages.slice(0, 4)) {
-      if (avail >= target) break;
-      const list = await fetchAniListPage({ page, perPage: 50, sort: ["POPULARITY_DESC"] }, fetchImpl).catch(() => []);
-      for (const m of list) {
-        const disp = pickAniListDisplay(m);
-        if (!disp) continue;
-        const sid = `al_${m.id}`;
-        if (!nameMap.has(sid)) nameMap.set(sid, disp);
+    const extra = await fetchRankingDistractors({
+      source: settings.rankingSource || "bangumi",
+      env,
+      fetchImpl,
+    });
+    for (const m of extra) {
+      if (m && m.titleJa && !nameMap.has(m.key)) {
+        nameMap.set(m.key, m.titleJa);
       }
-      avail = countPureDistractors(items, nameMap);
     }
+    avail = countPureDistractors(items, nameMap);
     if (avail >= target) return;
   }
 
@@ -496,57 +421,86 @@ async function harvestAnimeDistractors(items, nameMap, choiceCount, settings, fe
   }
 }
 
-async function collectPopularAnimeItems(mode, neededCount, settings, seenIds, sharedUsedAnimeIds, nameMap, fetchImpl = fetch) {
-  const alMedia = await fetchAniListPoolEntries(settings, fetchImpl);
-  if (!alMedia.length) return [];
+async function collectPopularAnimeItems(mode, neededCount, settings, seenIds, sharedUsedAnimeIds, nameMap, fetchImpl = fetch, env = {}) {
+  const ranked = await fetchRankingPool({
+    source: settings.rankingSource || "bangumi",
+    pool: settings.animePool,
+    from: settings.from,
+    to: settings.to,
+    maxItems: Math.max(120, neededCount * 4),
+    env,
+    fetchImpl,
+  });
+  if (!ranked.length) return [];
 
-  // Register all AniList titles into nameMap for high-quality matching distractors
-  for (const m of alMedia) {
-    const disp = pickAniListDisplay(m);
-    if (disp) nameMap.set(`al_${m.id}`, disp);
+  const titleByMalId = new Map();
+  const withMal = [];
+  const withoutMal = [];
+  for (const r of ranked) {
+    if (r.titleJa) nameMap.set(r.key, r.titleJa);
+    if (r.malId) {
+      titleByMalId.set(r.malId, r.titleJa || r.title);
+      withMal.push(r.malId);
+    } else if (r.titleJa) {
+      withoutMal.push(r);
+    }
   }
 
-  const alIds = shuffle(alMedia.map(m => m.id));
+  const malIds = shuffle([...new Set(withMal)]);
   const collected = [];
 
-  for (let offset = 0; offset < alIds.length && collected.length < neededCount; offset += 50) {
-    const batch = alIds.slice(offset, offset + 50);
-    const data = await postGraphQL(GQL_ENDPOINT, GQL_BY_ANILIST_QUERY, { ids: batch }, fetchImpl).catch(() => ({}));
+  const absorbAnime = (a, fallbackJa = null) => {
+    if (!a || a.id == null) return;
+    const disp = pickAnimeJa(a) || fallbackJa || getAnimeRomaji(a);
+    nameMap.set(String(a.id), disp);
+    if (collected.length >= neededCount) return;
+    if (sharedUsedAnimeIds.has(String(a.id))) return;
+
+    const themes = shuffle([...(a.animethemes || [])]);
+    for (const th of themes) {
+      const item = extractAnimeTheme(th, a, mode, settings, fallbackJa);
+      if (!item || seenIds.has(item.id)) continue;
+      sharedUsedAnimeIds.add(item.correctId);
+      seenIds.add(item.id);
+      collected.push(item);
+      break; // max 1 theme per anime across the match!
+    }
+  };
+
+  for (let offset = 0; offset < malIds.length && collected.length < neededCount; offset += 50) {
+    const batch = malIds.slice(offset, offset + 50);
+    const data = await postGraphQL(GQL_ENDPOINT, GQL_BY_MAL_QUERY, { ids: batch }, fetchImpl).catch(() => ({}));
     const animes = shuffle([...(data.findAnimeByExternalSite || [])]);
-
     for (const a of animes) {
-      if (!a || a.id == null) continue;
-      const disp = pickAnimeJa(a) || getAnimeRomaji(a);
-      nameMap.set(String(a.id), disp);
-      if (collected.length >= neededCount) continue;
-      if (sharedUsedAnimeIds.has(String(a.id))) continue;
+      const malId = resolveMalIdFromAnime(a);
+      absorbAnime(a, malId ? titleByMalId.get(malId) : null);
+    }
+  }
 
-      const themes = shuffle([...(a.animethemes || [])]);
-      for (const th of themes) {
-        const item = extractAnimeTheme(th, a, mode, settings);
-        if (!item || seenIds.has(item.id)) continue;
-        sharedUsedAnimeIds.add(item.correctId);
-        seenIds.add(item.id);
-        collected.push(item);
-        break; // max 1 theme per anime across the match!
-      }
+  // Fallback for brand-new seasonal Bangumi works not yet indexed in bangumi-data
+  if (collected.length < neededCount && withoutMal.length > 0) {
+    shuffle(withoutMal);
+    const extraHits = await searchAnimeThemesByTitles(withoutMal.slice(0, 12), fetchImpl);
+    for (const hit of extraHits) {
+      absorbAnime(hit.anime, hit.fallbackTitle);
     }
   }
 
   return collected;
 }
 
-async function collectAnimeItems(mode, neededCount, settings, seenIds, sharedUsedAnimeIds, nameMap, fetchImpl = fetch) {
+async function collectAnimeItems(mode, neededCount, settings, seenIds, sharedUsedAnimeIds, nameMap, fetchImpl = fetch, env = {}) {
   const collected = [];
 
-  // Use AniList -> AnimeThemes pipeline whenever a popularity/seasonal pool is selected
+  // Use Bangumi / Annict -> MAL -> AnimeThemes pipeline whenever a popularity/seasonal pool is selected
   if (settings.animePool && settings.animePool !== "random") {
     try {
-      const popItems = await collectPopularAnimeItems(mode, neededCount, settings, seenIds, sharedUsedAnimeIds, nameMap, fetchImpl);
+      const popItems = await collectPopularAnimeItems(mode, neededCount, settings, seenIds, sharedUsedAnimeIds, nameMap, fetchImpl, env);
       collected.push(...popItems);
       if (collected.length >= neededCount) return collected;
-    } catch (_) {
-      // Gracefully fall back to AnimeThemes shuffle if AniList is temporarily unavailable
+    } catch (err) {
+      if (err && err.code === "ANNICT_NOT_CONFIGURED") throw err;
+      // Gracefully fall back to AnimeThemes shuffle if upstream ranking API is temporarily unavailable
     }
   }
 
@@ -605,12 +559,12 @@ async function collectAnimeItems(mode, neededCount, settings, seenIds, sharedUse
   return collected;
 }
 
-async function fetchAnimeQuestions(mode, neededCount, settings, seenIds, fetchImpl = fetch) {
+async function fetchAnimeQuestions(mode, neededCount, settings, seenIds, fetchImpl = fetch, env = {}) {
   const choiceCount = CHOICES_BY_DIFF[settings.difficulty] || 4;
   const nameMap = new Map();
   const usedAnimeIds = new Set();
-  const collected = await collectAnimeItems(mode, neededCount, settings, seenIds, usedAnimeIds, nameMap, fetchImpl);
-  await harvestAnimeDistractors(collected, nameMap, choiceCount, settings, fetchImpl);
+  const collected = await collectAnimeItems(mode, neededCount, settings, seenIds, usedAnimeIds, nameMap, fetchImpl, env);
+  await harvestAnimeDistractors(collected, nameMap, choiceCount, settings, fetchImpl, env);
   return assignUniqueChoices(collected, nameMap, choiceCount);
 }
 
@@ -783,12 +737,12 @@ async function fetchVocaloidQuestions(neededCount, settings, seenIds, fetchImpl 
 /**
  * Fetches full match deck (+ optional spare VOCALOID cards for embed fallback).
  */
-export async function fetchMatchDeck(settings, fetchImpl = fetch) {
+export async function fetchMatchDeck(settings, fetchImpl = fetch, env = {}) {
   const seenIds = new Set();
   const rounds = settings.rounds || 10;
 
   if (settings.mode === "audio" || settings.mode === "video") {
-    const deck = await fetchAnimeQuestions(settings.mode, rounds, settings, seenIds, fetchImpl);
+    const deck = await fetchAnimeQuestions(settings.mode, rounds, settings, seenIds, fetchImpl, env);
     return { deck, vocaSpares: [] };
   }
 
@@ -810,14 +764,20 @@ export async function fetchMatchDeck(settings, fetchImpl = fetch) {
 
   const animePromise = (async () => {
     const audioRaw = counts.audio > 0
-      ? await collectAnimeItems("audio", counts.audio + 2, settings, seenIds, sharedAnimeUsedIds, sharedAnimeNameMap, fetchImpl).catch(() => [])
+      ? await collectAnimeItems("audio", counts.audio + 2, settings, seenIds, sharedAnimeUsedIds, sharedAnimeNameMap, fetchImpl, env).catch(err => {
+        if (err && err.code === "ANNICT_NOT_CONFIGURED") throw err;
+        return [];
+      })
       : [];
     const videoRaw = counts.video > 0
-      ? await collectAnimeItems("video", counts.video + 2, settings, seenIds, sharedAnimeUsedIds, sharedAnimeNameMap, fetchImpl).catch(() => [])
+      ? await collectAnimeItems("video", counts.video + 2, settings, seenIds, sharedAnimeUsedIds, sharedAnimeNameMap, fetchImpl, env).catch(err => {
+        if (err && err.code === "ANNICT_NOT_CONFIGURED") throw err;
+        return [];
+      })
       : [];
     const combinedRaw = [...audioRaw, ...videoRaw];
     if (combinedRaw.length > 0) {
-      await harvestAnimeDistractors(combinedRaw, sharedAnimeNameMap, choiceCount, settings, fetchImpl);
+      await harvestAnimeDistractors(combinedRaw, sharedAnimeNameMap, choiceCount, settings, fetchImpl, env);
     }
     const combinedWithChoices = assignUniqueChoices(combinedRaw, sharedAnimeNameMap, choiceCount);
     return {

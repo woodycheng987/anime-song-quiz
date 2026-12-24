@@ -20,16 +20,18 @@ const FIXED_ANIME_POOLS = new Set(["popular_top100", "popular_top300", "popular_
 export function syncSoloPoolYearState() {
   const isVoca = S.uiMode === "vocaloid";
   const aPool = el("animePool") ? el("animePool").value : "random";
+  const rSrc = el("rankingSource") ? el("rankingSource").value : "bangumi";
   const vPool = el("vocaPool") ? el("vocaPool").value : "hot";
   const override = isVoca ? (vPool === "recent_hot") : FIXED_ANIME_POOLS.has(aPool);
 
   const yearBlock = el("solo-year-block");
   if (yearBlock) yearBlock.classList.toggle("pool-override", override);
+  const srcLabel = rSrc === "annict" ? "🇯🇵 Annict 日本原生追番榜" : "🌏 Bangumi 台日／亞洲熱度評分榜";
   const hint = el("anime-pool-hint");
   if (hint && !isVoca) {
     hint.textContent = override
-      ? "✨ 目前使用固定熱門／當季榜單（不受下方年份區間限制；切回「年份內熱門」或「全曲庫真隨機」可自訂年份）。"
-      : "「總熱門／高分／當季」由 AniList 即時人氣榜對應 AnimeThemes 片源，與朋友同樂最有共鳴！";
+      ? `✨ 目前使用 ${srcLabel} 固定榜單（不受下方年份區間限制；切回「年份內熱門」或「全曲庫真隨機」可自訂年份）。`
+      : `「熱門／高分／當季」採用 ${srcLabel} 對應 AnimeThemes 無損片源，口味更貼近台日動漫圈！`;
   }
 }
 
@@ -102,6 +104,11 @@ function applyUrlQueryParams() {
     const qApool = sp.get("apool");
     if (["random", "year_popular", "popular_top100", "popular_top300", "popular_top500", "top_rated", "seasonal"].includes(qApool)) {
       el("animePool").value = qApool;
+    }
+
+    const qRsrc = sp.get("rsrc");
+    if ((qRsrc === "bangumi" || qRsrc === "annict") && el("rankingSource")) {
+      el("rankingSource").value = qRsrc;
     }
 
     const qVplay = sp.get("vplay");
@@ -217,6 +224,7 @@ export function initHomeView({ onEnterParty }) {
   el("mode-video").onclick = () => setSoloUiMode("video");
   el("mode-vocaloid").onclick = () => setSoloUiMode("vocaloid");
   el("animePool").onchange = () => syncSoloPoolYearState();
+  if (el("rankingSource")) el("rankingSource").onchange = () => syncSoloPoolYearState();
   el("vocaPool").onchange = () => syncSoloPoolYearState();
   el("videoPreloadCount").onchange = e => soloEngine.updatePreloadCountLive(e.target.value);
 

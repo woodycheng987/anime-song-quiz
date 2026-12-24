@@ -64,7 +64,7 @@
 | :--- | :--- |
 | [index.html](./index.html) | 精簡語意骨架（四大視圖：入口大廳／多人等候室／統一對戰舞台／頒獎台） |
 | [styles/](./styles/) | 設計系統樣式（`tokens.css`、`base.css`、`layout.css`、`stage.css`、`multiplayer.css`） |
-| [src/api/](./src/api/) | AnimeThemes GraphQL（`animethemes.js`）、AniList 熱門榜（`anilist.js`）、VocaDB（`vocadb.js`）與 YouTube 自訂歌單匯入（`youtube-playlist.js`） |
+| [src/api/](./src/api/) | AnimeThemes GraphQL（`animethemes.js`）、Bangumi ＆ Annict 台日榜（`rankings.js`）、VocaDB（`vocadb.js`）與 YouTube 自訂歌單匯入（`youtube-playlist.js`） |
 | [src/media/](./src/media/) | 統一媒體控制器（`media-controller.js`）、波次 Blob 預下載池（`video-pool.js`）、YouTube 轉接層（`youtube-adapter.js`） |
 | [src/game/](./src/game/) | 單人引擎（`solo-engine.js`）與多人對戰前端引擎（`multi-engine.js`） |
 | [src/net/](./src/net/) | WebSocket 房間連線與自動重連（`room-client.js`）、Web Audio 合成音效（`sound-fx.js`） |

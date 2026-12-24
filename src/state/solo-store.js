@@ -113,6 +113,7 @@ export const SoloState = {
     to: NOW_YEAR,
     difficulty: "normal",
     animePool: "random",
+    rankingSource: "bangumi",
     opOnly: false,
     videoPlayMode: "random_seek",
     videoAudioMode: "unmuted",

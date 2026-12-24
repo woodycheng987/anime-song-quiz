@@ -108,6 +108,7 @@ export function initLobbyView({ onLeave }) {
   el("lobby-answer-sec").onchange = e => sendHostSettingsPatch({ answerSeconds: Number(e.target.value) });
   el("lobby-reveal-sec").onchange = e => sendHostSettingsPatch({ revealSeconds: Number(e.target.value) });
   el("lobby-hints-mode").onchange = e => sendHostSettingsPatch({ hintsMode: e.target.value });
+  el("lobby-ranking-source").onchange = e => sendHostSettingsPatch({ rankingSource: e.target.value });
   el("lobby-anime-pool").onchange = e => sendHostSettingsPatch({ animePool: e.target.value });
   el("lobby-year-from").onchange = e => sendHostSettingsPatch({ from: Number(e.target.value) });
   el("lobby-year-to").onchange = e => sendHostSettingsPatch({ to: Number(e.target.value) });
@@ -331,6 +332,7 @@ export function renderLobby() {
   syncSelect("lobby-answer-sec", st.answerSeconds ?? 20);
   syncSelect("lobby-reveal-sec", st.revealSeconds ?? 8);
   syncSelect("lobby-hints-mode", st.hintsMode ?? "auto");
+  syncSelect("lobby-ranking-source", st.rankingSource ?? "bangumi");
   syncSelect("lobby-anime-pool", st.animePool ?? "random");
   syncSelect("lobby-year-from", st.from ?? 2010);
   syncSelect("lobby-year-to", st.to ?? NOW_YEAR);
@@ -407,7 +409,8 @@ export function renderLobby() {
   const fixedAnime = ["popular_top100", "popular_top300", "popular_top500", "top_rated", "seasonal"].includes(st.animePool);
   const yearOverride = !isYtPl && ((showAnimePool && fixedAnime && !showVoca) || (!showAnimePool && showVoca && st.vocaPool === "recent_hot"));
   el("lobby-year-block").classList.toggle("pool-override", yearOverride);
+  const rLabel = st.rankingSource === "annict" ? "🇯🇵 Annict 日本原生榜" : "🌏 Bangumi 台日／亞洲榜";
   el("lobby-pool-hint").textContent = fixedAnime
-    ? "✨ 目前使用固定熱門／當季榜單（動漫題不受下方年份區間限制，且干擾選項也來自同熱門榜並保持零重複！）。"
-    : "選擇總熱門、高分或當季新番時，選項也會優先從同榜單熱門作中挑選且零重複！";
+    ? `✨ 目前使用 ${rLabel} 固定榜單（動漫題不受下方年份區間限制，干擾選項也優先來自同榜單且零重複！）。`
+    : `選擇 ${rLabel} 熱門、高分或當季新番時，選項也會優先從同榜單挑選且零重複！`;
 }

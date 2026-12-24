@@ -42,7 +42,7 @@ export class QuizRoomCore {
     this.ctx = ctx;
     this.env = env || {};
     this.now = deps.now || (() => Date.now());
-    this.fetchDeck = deps.fetchDeck || ((settings) => fetchMatchDeck(settings));
+    this.fetchDeck = deps.fetchDeck || ((settings) => fetchMatchDeck(settings, fetch, this.env));
     this.createWebSocketPair = deps.createWebSocketPair || (() => new WebSocketPair());
     this.state = null;
     this.chatCooldown = new Map();
