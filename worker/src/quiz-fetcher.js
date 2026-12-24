@@ -77,7 +77,7 @@ const GQL_BY_MAL_QUERY = `
 query ($ids: [Int!]) {
   findAnimeByExternalSite(site: MAL, id: $ids) {
     ${ANIME_FIELDS_FRAGMENT}
-    resources { nodes { site external_id } }
+    resources { nodes { site externalId } }
     animethemes { ${THEME_FIELDS_FRAGMENT} }
   }
 }
@@ -162,8 +162,8 @@ function getAnimeRomaji(anime) {
 
 function resolveMalIdFromAnime(anime) {
   const nodes = (anime && anime.resources && anime.resources.nodes) || [];
-  const malNode = nodes.find(r => r && r.site === "MAL" && r.external_id != null);
-  return malNode ? Number(malNode.external_id) : null;
+  const malNode = nodes.find(r => r && r.site === "MAL" && r.externalId != null);
+  return malNode ? Number(malNode.externalId) : null;
 }
 
 function rankVideos(entries, ncOnly = false) {

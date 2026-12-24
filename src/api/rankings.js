@@ -22,7 +22,7 @@ query ($ids: [Int!]) {
     title { romaji native english }
     synonyms { text language }
     images { nodes { facet link } }
-    resources { nodes { site external_id } }
+    resources { nodes { site externalId } }
     animethemes {
       id
       type
@@ -62,8 +62,8 @@ export function resetPopularPoolCache() {
 
 function resolveMalIdFromAnime(anime) {
   const nodes = (anime && anime.resources && anime.resources.nodes) || [];
-  const malNode = nodes.find(r => r && r.site === "MAL" && r.external_id != null);
-  return malNode ? Number(malNode.external_id) : null;
+  const malNode = nodes.find(r => r && r.site === "MAL" && r.externalId != null);
+  return malNode ? Number(malNode.externalId) : null;
 }
 
 async function fetchWorkerRankings({ source, pool, from, to, limit = 160 }, signal) {
