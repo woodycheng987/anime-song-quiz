@@ -4,6 +4,12 @@
  */
 
 export const MAX_PLAYERS = 12;
+export const MAX_CUSTOM_AVATAR_LEN = 32000;
+export const CUSTOM_AVATAR_RE = /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/;
+export const FIRST_CORRECT_BONUS = 40;
+export const STREAK_STEP_BONUS = 5;
+export const STREAK_MAX_BONUS = 25;
+export const CLIMAX_MULTIPLIER = 1.5;
 export const PREPARE_TIMEOUT_MS = 8000;
 export const BUZZ_LOCK_MS = 5000;
 export const HOST_DISCONNECT_GRACE_MS = 15000;
@@ -101,6 +107,13 @@ export function sanitizeNickname(raw) {
 export function sanitizeAvatar(raw) {
   const s = String(raw || "").trim();
   return VALID_AVATARS.has(s) ? s : "fox";
+}
+
+export function sanitizeCustomAvatar(raw) {
+  if (typeof raw !== "string") return null;
+  const s = raw.trim();
+  if (!s || s.length > MAX_CUSTOM_AVATAR_LEN) return null;
+  return CUSTOM_AVATAR_RE.test(s) ? s : null;
 }
 
 export function sanitizeChatText(raw) {
@@ -211,22 +224,105 @@ export function sanitizeCustomPlaylist(raw) {
   return { title, tracks };
 }
 
-export function calcSpeedScore({ correct, remainingMs, totalMs, streakAfter = 0, hintsUsedCount = 0 }) {
-  if (!correct) return 0;
-  const ratio = Math.min(1, Math.max(0, remainingMs / Math.max(1000, totalMs || 20000)));
-  const base = 100;
-  const speedBonus = Math.round(100 * ratio);
-  const hintFactor = Math.max(0.4, 1 - 0.2 * Math.max(0, hintsUsedCount));
-  const streakBonus = streakAfter >= 2 ? Math.min(75, (streakAfter - 1) * 15) : 0;
-  return Math.round((base + speedBonus) * hintFactor) + streakBonus;
+export function getClimaxRoundCount(totalRounds) {
+  const t = Number(totalRounds) || 0;
+  if (t >= 20) return 3;
+  if (t >= 8) return 2;
+  if (t >= 4) return 1;
+  return 0;
 }
 
-export function calcBuzzerScore({ correct, streakAfter = 0, hintsUsedCount = 0 }) {
-  if (!correct) return -50;
-  const base = 200;
+export function isClimaxRound(roundIndex, totalRounds) {
+  const n = getClimaxRoundCount(totalRounds);
+  return n > 0 && roundIndex >= totalRounds - n;
+}
+
+export function calcStreakBonus(streakAfter = 0) {
+  return streakAfter >= 2 ? Math.min(STREAK_MAX_BONUS, (streakAfter - 1) * STREAK_STEP_BONUS) : 0;
+}
+
+export function calcCatchUpBonus({ leaderScore = 0, playerScore = 0, roundIndex = 0 } = {}) {
+  if (roundIndex < 1) return 0;
+  const gap = (Number(leaderScore) || 0) - (Number(playerScore) || 0);
+  if (gap < 150) return 0;
+  if (gap < 250) return 20;
+  if (gap < 400) return 35;
+  if (gap < 600) return 55;
+  return 75;
+}
+
+export function calcSpeedScoreBreakdown({
+  correct,
+  remainingMs,
+  totalMs,
+  streakAfter = 0,
+  hintsUsedCount = 0,
+  isFirstCorrect = false,
+  leaderScore = 0,
+  playerScore = 0,
+  roundIndex = 0,
+  isClimax = false,
+}) {
+  if (!correct) {
+    return {
+      total: 0,
+      base: 0,
+      speedBonus: 0,
+      firstBonus: 0,
+      streakBonus: 0,
+      catchUpBonus: 0,
+      climaxMult: isClimax ? CLIMAX_MULTIPLIER : 1,
+    };
+  }
+  const ratio = Math.min(1, Math.max(0, remainingMs / Math.max(1000, totalMs || 20000)));
+  const hintFactor = Math.max(0.4, 1 - 0.2 * Math.max(0, hintsUsedCount));
+  const base = Math.round(100 * hintFactor);
+  const speedBonus = Math.round(100 * ratio * hintFactor);
+  const firstBonus = isFirstCorrect ? FIRST_CORRECT_BONUS : 0;
+  const streakBonus = calcStreakBonus(streakAfter);
+  const catchUpBonus = calcCatchUpBonus({ leaderScore, playerScore, roundIndex });
+  const subtotal = base + speedBonus + firstBonus + streakBonus + catchUpBonus;
+  const climaxMult = isClimax ? CLIMAX_MULTIPLIER : 1;
+  const total = isClimax ? Math.round(subtotal * CLIMAX_MULTIPLIER) : subtotal;
+  return { total, base, speedBonus, firstBonus, streakBonus, catchUpBonus, climaxMult };
+}
+
+export function calcSpeedScore(params) {
+  return calcSpeedScoreBreakdown(params).total;
+}
+
+export function calcBuzzerScoreBreakdown({
+  correct,
+  streakAfter = 0,
+  hintsUsedCount = 0,
+  leaderScore = 0,
+  playerScore = 0,
+  roundIndex = 0,
+  isClimax = false,
+}) {
+  if (!correct) {
+    return {
+      total: -50,
+      base: -50,
+      speedBonus: 0,
+      firstBonus: 0,
+      streakBonus: 0,
+      catchUpBonus: 0,
+      climaxMult: 1,
+    };
+  }
   const hintFactor = Math.max(0.5, 1 - 0.2 * Math.max(0, hintsUsedCount));
-  const streakBonus = streakAfter >= 2 ? Math.min(75, (streakAfter - 1) * 15) : 0;
-  return Math.round(base * hintFactor) + streakBonus;
+  const base = Math.round(200 * hintFactor);
+  const streakBonus = calcStreakBonus(streakAfter);
+  const catchUpBonus = calcCatchUpBonus({ leaderScore, playerScore, roundIndex });
+  const subtotal = base + streakBonus + catchUpBonus;
+  const climaxMult = isClimax ? CLIMAX_MULTIPLIER : 1;
+  const total = isClimax ? Math.round(subtotal * CLIMAX_MULTIPLIER) : subtotal;
+  return { total, base, speedBonus: 0, firstBonus: 0, streakBonus, catchUpBonus, climaxMult };
+}
+
+export function calcBuzzerScore(params) {
+  return calcBuzzerScoreBreakdown(params).total;
 }
 
 export function sortStandings(players) {
@@ -246,7 +342,25 @@ export function computeAwards(players, roundRecaps = []) {
   if (!active.length) return [];
   const awards = [];
 
-  // 1. Fastest Sniper
+  // 1. First-Blood Sniper (or Fastest Sniper)
+  const firstCandidates = [...active]
+    .filter(p => (p.firstCorrectCount || 0) >= 2)
+    .sort((a, b) => b.firstCorrectCount - a.firstCorrectCount || b.score - a.score);
+  if (firstCandidates.length) {
+    const top = firstCandidates[0];
+    awards.push({
+      id: "first_blood",
+      icon: "🚀",
+      title: "首殺神槍手",
+      playerId: top.id,
+      nickname: top.nickname,
+      avatarId: top.avatarId,
+      customAvatar: top.customAvatar || null,
+      detail: `搶下 ${top.firstCorrectCount} 次全場第一個答對`,
+    });
+  }
+
+  // 2. Fastest Average Sniper
   const speedCandidates = active
     .filter(p => (p.correctCount || 0) >= 2 && (p.totalAnswerMs || 0) > 0)
     .map(p => ({ p, avgMs: Math.round(p.totalAnswerMs / p.correctCount) }))
@@ -260,11 +374,12 @@ export function computeAwards(players, roundRecaps = []) {
       playerId: top.p.id,
       nickname: top.p.nickname,
       avatarId: top.p.avatarId,
+      customAvatar: top.p.customAvatar || null,
       detail: `平均 ${(top.avgMs / 1000).toFixed(2)} 秒答對`,
     });
   }
 
-  // 2. Unstoppable Streak
+  // 3. Unstoppable Streak
   const streakCandidates = [...active]
     .filter(p => (p.maxStreak || 0) >= 2)
     .sort((a, b) => b.maxStreak - a.maxStreak || b.score - a.score);
@@ -277,11 +392,12 @@ export function computeAwards(players, roundRecaps = []) {
       playerId: top.id,
       nickname: top.nickname,
       avatarId: top.avatarId,
+      customAvatar: top.customAvatar || null,
       detail: `最高連續答對 ${top.maxStreak} 題`,
     });
   }
 
-  // 3. Lone Wolf (only player correct in a round)
+  // 4. Lone Wolf (only player correct in a round)
   const loneCandidates = [...active]
     .filter(p => (p.soloCorrectCount || 0) >= 1)
     .sort((a, b) => b.soloCorrectCount - a.soloCorrectCount || b.score - a.score);
@@ -294,11 +410,12 @@ export function computeAwards(players, roundRecaps = []) {
       playerId: top.id,
       nickname: top.nickname,
       avatarId: top.avatarId,
+      customAvatar: top.customAvatar || null,
       detail: `${top.soloCorrectCount} 題全場唯獨答對`,
     });
   }
 
-  // 4. Highest Accuracy / Encyclopedia
+  // 5. Highest Accuracy / Encyclopedia
   const totalRounds = Math.max(1, roundRecaps.length);
   const accCandidates = [...active]
     .filter(p => (p.correctCount || 0) >= 1)
@@ -313,6 +430,7 @@ export function computeAwards(players, roundRecaps = []) {
       playerId: top.id,
       nickname: top.nickname,
       avatarId: top.avatarId,
+      customAvatar: top.customAvatar || null,
       detail: `答對 ${top.correctCount}/${totalRounds} 題（${pct}%）`,
     });
   }

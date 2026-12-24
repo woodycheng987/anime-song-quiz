@@ -15,7 +15,7 @@ import { initSettingsDrawer, closeSettingsDrawer } from "./ui/settings-drawer.js
 import { initLobbyView, renderLobby } from "./ui/lobby-view.js";
 import { initPodiumView, renderPodium } from "./ui/podium-view.js";
 
-let currentView = "home"; // "home" | "yt" | "lobby" | "stage" | "podium"
+let currentView = "solo"; // "solo" | "party" | "yt" | "lobby" | "stage" | "podium"
 let stageOwner = "solo";  // "solo" | "multi"
 let themePref = "auto";   // "auto" | "light" | "dark"
 const colorSchemeMq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
@@ -51,11 +51,14 @@ function showView(view, owner = stageOwner) {
   if (view === "stage") stageOwner = owner;
   if (view !== "stage" || owner !== "solo") closeSettingsDrawer();
 
-  el("view-home").classList.toggle("hidden", view !== "home");
+  el("view-solo-hub").classList.toggle("hidden", view !== "solo");
+  el("view-party-hub").classList.toggle("hidden", view !== "party");
   el("view-yt-studio").classList.toggle("hidden", view !== "yt");
   el("view-lobby").classList.toggle("hidden", view !== "lobby");
   el("view-stage").classList.toggle("hidden", view !== "stage");
   el("view-podium").classList.toggle("hidden", view !== "podium");
+
+  document.body.classList.toggle("in-stage", view === "stage");
 
   const inSoloGame = view === "stage" && stageOwner === "solo";
   const inSoloYtGame = inSoloGame && S.cfg.mode === "yt_playlist";
@@ -68,14 +71,11 @@ function showView(view, owner = stageOwner) {
 
   if (!inRoom) {
     const isYtActive = view === "yt" || inSoloYtGame;
+    const isPartyActive = view === "party";
+    const isSoloActive = !isYtActive && !isPartyActive;
+    el("nav-solo").classList.toggle("active", isSoloActive);
+    el("nav-party").classList.toggle("active", isPartyActive);
     el("nav-yt").classList.toggle("active", isYtActive);
-    if (isYtActive) {
-      el("nav-solo").classList.remove("active");
-      el("nav-party").classList.remove("active");
-    } else if (view !== "home") {
-      el("nav-solo").classList.add("active");
-      el("nav-party").classList.remove("active");
-    }
   }
 }
 
@@ -85,14 +85,26 @@ function goHome() {
     multiEngine.leaveRoom();
     return;
   }
+  openSoloHub();
+}
+
+function openSoloHub() {
+  if (multiEngine.active) return;
   soloEngine.stop();
   document.body.dataset.mode = S.uiMode || "audio";
   document.body.classList.toggle("mode-video", S.uiMode === "video");
-  el("nav-solo").classList.add("active");
-  el("nav-party").classList.remove("active");
-  el("nav-yt").classList.remove("active");
-  showView("home");
+  showView("solo");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function openPartyHub() {
+  if (multiEngine.active) return;
+  soloEngine.stop();
+  document.body.dataset.mode = "mix";
+  document.body.classList.remove("mode-video");
+  showView("party");
   refreshServerStatus();
+  window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
 function openYtStudio() {
@@ -103,21 +115,6 @@ function openYtStudio() {
   showView("yt");
   refreshYtStudioView();
   window.scrollTo({ top: 0, behavior: "smooth" });
-}
-
-function focusHomeSection(which) {
-  if (currentView !== "home") {
-    if (multiEngine.active) return;
-    soloEngine.stop();
-    document.body.dataset.mode = S.uiMode || "audio";
-    document.body.classList.toggle("mode-video", S.uiMode === "video");
-    showView("home");
-  }
-  el("nav-solo").classList.toggle("active", which === "solo");
-  el("nav-party").classList.toggle("active", which === "party");
-  el("nav-yt").classList.remove("active");
-  const target = which === "party" ? el("home-party-card") : el("home-solo-card");
-  if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 function bootstrap() {
@@ -143,10 +140,10 @@ function bootstrap() {
     if (soundFx.enabled) soundFx.click();
   };
 
-  // 2. Topbar nav
+  // 2. Topbar nav (3 distinct top-level entry hubs)
   el("brand-home-btn").onclick = goHome;
-  el("nav-solo").onclick = () => focusHomeSection("solo");
-  el("nav-party").onclick = () => focusHomeSection("party");
+  el("nav-solo").onclick = openSoloHub;
+  el("nav-party").onclick = openPartyHub;
   el("nav-yt").onclick = openYtStudio;
   el("topbar-room-pill").onclick = async () => {
     if (!roomStore.roomCode) return;
@@ -166,8 +163,7 @@ function bootstrap() {
     onRenderLobby: () => renderLobby(),
     onRenderPodium: data => renderPodium(data),
     onLeftRoom: () => {
-      showView("home");
-      refreshServerStatus();
+      openPartyHub();
     },
   });
 
@@ -192,9 +188,11 @@ function bootstrap() {
   });
 
   if (inviteRoomCode) {
-    focusHomeSection("party");
-    showToast(`已帶入邀請房號 ${inviteRoomCode}，輸入暱稱後按「加入」即可進房！`, "info", 4500);
+    openPartyHub();
+    showToast(`已帶入邀請房號 ${inviteRoomCode}，確認暱稱與頭像後按「加入」即可進房！`, "info", 4500);
     setTimeout(() => el("mp-nickname").focus(), 150);
+  } else {
+    showView("solo");
   }
 
   // 5. Global keyboard shortcuts

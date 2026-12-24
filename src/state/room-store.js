@@ -2,7 +2,7 @@
  * Multiplayer Room Reactive Store & Player Profile Persistence
  * ========================================================================= */
 
-import { AVATARS } from "../ui/dom.js";
+import { AVATARS, isSafeAvatarDataUrl } from "../ui/dom.js";
 
 const PROFILE_KEY = "tanime_profile_v1";
 const SESSION_KEY_PREFIX = "tanime_room_session_";
@@ -12,9 +12,11 @@ function loadProfile() {
     const raw = JSON.parse(localStorage.getItem(PROFILE_KEY) || "{}");
     const nickname = typeof raw.nickname === "string" ? raw.nickname.trim().slice(0, 16) : "";
     const avatarId = AVATARS.some(a => a.id === raw.avatarId) ? raw.avatarId : AVATARS[0].id;
-    return { nickname, avatarId };
+    const savedCustomAvatar = isSafeAvatarDataUrl(raw.savedCustomAvatar) ? raw.savedCustomAvatar : null;
+    const useCustomAvatar = Boolean(raw.useCustomAvatar && savedCustomAvatar);
+    return { nickname, avatarId, savedCustomAvatar, useCustomAvatar };
   } catch (_) {
-    return { nickname: "", avatarId: AVATARS[0].id };
+    return { nickname: "", avatarId: AVATARS[0].id, savedCustomAvatar: null, useCustomAvatar: false };
   }
 }
 
@@ -45,14 +47,48 @@ class RoomStore {
     this.emit("reset");
   }
 
-  saveProfile(nickname, avatarId) {
-    const cleanName = String(nickname || "").trim().slice(0, 16);
-    const cleanAv = AVATARS.some(a => a.id === avatarId) ? avatarId : this.profile.avatarId;
-    this.profile = { nickname: cleanName, avatarId: cleanAv };
+  _persistProfile() {
     try {
       localStorage.setItem(PROFILE_KEY, JSON.stringify(this.profile));
     } catch (_) {}
     this.emit("profile");
+  }
+
+  getActiveCustomAvatar() {
+    return (this.profile.useCustomAvatar && isSafeAvatarDataUrl(this.profile.savedCustomAvatar))
+      ? this.profile.savedCustomAvatar
+      : null;
+  }
+
+  setNickname(nickname) {
+    const cleanName = String(nickname || "").slice(0, 16);
+    if (this.profile.nickname === cleanName) return;
+    this.profile = { ...this.profile, nickname: cleanName };
+    this._persistProfile();
+  }
+
+  selectPresetAvatar(avatarId) {
+    const cleanAv = AVATARS.some(a => a.id === avatarId) ? avatarId : this.profile.avatarId;
+    this.profile = { ...this.profile, avatarId: cleanAv, useCustomAvatar: false };
+    this._persistProfile();
+  }
+
+  setCustomAvatar(dataUrl) {
+    if (!isSafeAvatarDataUrl(dataUrl)) return;
+    this.profile = { ...this.profile, savedCustomAvatar: dataUrl, useCustomAvatar: true };
+    this._persistProfile();
+  }
+
+  clearCustomAvatar() {
+    this.profile = { ...this.profile, savedCustomAvatar: null, useCustomAvatar: false };
+    this._persistProfile();
+  }
+
+  saveProfile(nickname, avatarId) {
+    const cleanName = String(nickname || "").trim().slice(0, 16);
+    const cleanAv = AVATARS.some(a => a.id === avatarId) ? avatarId : this.profile.avatarId;
+    this.profile = { ...this.profile, nickname: cleanName, avatarId: cleanAv };
+    this._persistProfile();
   }
 
   saveRoomSession(roomCode, playerId, reconnectToken) {

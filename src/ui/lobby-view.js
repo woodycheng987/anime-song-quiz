@@ -11,8 +11,8 @@ import { roomClient } from "../net/room-client.js";
 import { soundFx } from "../net/sound-fx.js";
 
 const RULE_DESCS = {
-  speed: "全體獨立作答，越快答對分數越高（基礎 100＋速度最高 +100＋連對加成）；全員作答完畢立即提前揭曉！",
-  buzzer: "搶按 🔔 搶答獲得 5 秒專屬作答權！答對獨得 200 分＋連對加成；答錯或超時扣 50 分並由其餘玩家續搶！",
+  speed: "全體獨立作答：基礎 100＋速度最高 +100＋⚡首位答對 +40（連勝微幅 +5/題封頂 +25）；落後享🔥追分加成（最高 +75）且終盤衝刺 ×1.5 倍！",
+  buzzer: "搶按 🔔 搶答取得 5 秒專屬權！答對 200 分（連勝微幅 +5 封頂 +25），落後享🔥追分（最高 +75）＋終盤 ×1.5 倍；答錯扣 50 分由他人續搶！",
 };
 
 function getInviteUrl(roomCode) {
@@ -241,7 +241,7 @@ export function renderLobby() {
     }
 
     roster.appendChild(h("div", { class: cardCls }, [
-      renderAvatarEl(p.avatarId),
+      renderAvatarEl(p.avatarId, "", p.customAvatar),
       h("div", { class: "player-meta" }, [
         h("div", { class: "player-name", text: p.nickname + (pIsMe ? "（你）" : "") }),
         h("div", { class: "player-sub", text: statusTag }),

@@ -198,6 +198,8 @@ class MultiEngine {
       el("mp-round-counter").textContent = `第 ${msg.roundIndex + 1} / ${msg.totalRounds} 題`;
       el("mp-mode-badge").textContent = getModeBadgeText(msg.mode);
       el("mp-rule-badge").textContent = msg.rulePreset === "buzzer" ? "🔔 極速搶答" : "⚡ 競速積分";
+      const climaxBadge = el("mp-climax-badge");
+      if (climaxBadge) climaxBadge.classList.toggle("hidden", !msg.isClimax);
       el("mp-progress-badge").textContent = "⏳ 同步緩衝中…";
       el("mp-timer-text").textContent = `${msg.answerSeconds}.0s`;
       el("mp-timer-text").classList.remove("urgent");
@@ -333,7 +335,7 @@ class MultiEngine {
       status.classList.remove("hidden");
       clear(status);
       status.append(
-        renderAvatarEl(msg.avatarId, "sm"),
+        renderAvatarEl(msg.avatarId, "sm", msg.customAvatar),
         h("span", { text: isMe ? "⚡ 你搶到了答題權！請在 5 秒內作答！" : `⚡ ${msg.nickname} 搶到了答題權！` })
       );
       el("mp-progress-badge").textContent = `🔔 ${msg.nickname} 作答中`;
@@ -399,7 +401,16 @@ class MultiEngine {
       const myRes = msg.roundResults && msg.roundResults[roomStore.myPlayerId];
       if (myRes) {
         if (myRes.correct) {
-          el("verdict").textContent = `答對了！ +${myRes.delta} 分`;
+          const parts = [];
+          const bd = myRes.breakdown;
+          if (bd) {
+            if (bd.firstBonus > 0) parts.push(`⚡首殺+${bd.firstBonus}`);
+            if (bd.catchUpBonus > 0) parts.push(`🔥追分+${bd.catchUpBonus}`);
+            if (bd.streakBonus > 0) parts.push(`連勝+${bd.streakBonus}`);
+            if (bd.climaxMult > 1) parts.push(`×${bd.climaxMult}終盤`);
+          }
+          const detail = parts.length ? `（${parts.join(" · ")}）` : "";
+          el("verdict").textContent = `${myRes.isFirstCorrect ? "⚡ 首殺答對！" : "答對了！"} +${myRes.delta} 分${detail}`;
           el("verdict").className = "verdict good";
           soundFx.correct();
         } else if (myRes.delta < 0) {
@@ -434,7 +445,7 @@ class MultiEngine {
           for (const pid of voters) {
             const p = playersById.get(pid);
             if (!p) continue;
-            const av = renderAvatarEl(p.avatarId, "sm");
+            const av = renderAvatarEl(p.avatarId, "sm", p.customAvatar);
             av.title = p.nickname;
             bubbleWrap.appendChild(av);
           }
@@ -442,7 +453,12 @@ class MultiEngine {
       });
 
       const mode = this.currentRound ? this.currentRound.mode : "audio";
-      renderRevealDetails(msg.answer, mode, msg.answer.ytIds && msg.answer.ytIds[msg.answer.ytIdx || 0]);
+      renderRevealDetails(
+        msg.answer,
+        mode,
+        msg.answer.ytIds && msg.answer.ytIds[msg.answer.ytIdx || 0],
+        { firstCorrectNickname: msg.firstCorrectNickname, isClimax: msg.isClimax },
+      );
       if (mode === "audio") {
         showCoverImage(msg.answer.cover, msg.answer.animeDisplay);
       }

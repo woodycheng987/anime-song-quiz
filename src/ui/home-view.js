@@ -7,7 +7,8 @@ import {
   getMultiplayerConfigInfo,
   setCustomMultiplayerUrl,
 } from "../config.js";
-import { el, clear, h, copyText, showToast, AVATARS, renderAvatarEl } from "./dom.js";
+import { el, copyText, showToast } from "./dom.js";
+import { mountProfilePicker } from "./avatar-picker.js";
 import { NOW_YEAR, CHOICES_BY_DIFF, SoloState as S } from "../state/solo-store.js";
 import { roomStore } from "../state/room-store.js";
 import { roomClient } from "../net/room-client.js";
@@ -143,24 +144,6 @@ function applyUrlQueryParams() {
   return inviteRoomCode;
 }
 
-function renderAvatarPicker() {
-  const grid = el("mp-avatar-grid");
-  clear(grid);
-  for (const av of AVATARS) {
-    const btn = h("button", {
-      type: "button",
-      class: `avatar-opt ${roomStore.profile.avatarId === av.id ? "selected" : ""}`,
-      title: av.id,
-      onClick: () => {
-        soundFx.click();
-        roomStore.saveProfile(el("mp-nickname").value || roomStore.profile.nickname, av.id);
-        renderAvatarPicker();
-      },
-    }, [renderAvatarEl(av.id)]);
-    grid.appendChild(btn);
-  }
-}
-
 export async function refreshServerStatus() {
   const dot = el("mp-server-dot");
   const txt = el("mp-server-text");
@@ -192,12 +175,12 @@ export async function refreshServerStatus() {
 
 function ensureProfileReady() {
   const nameInput = el("mp-nickname");
-  let nick = nameInput.value.trim();
+  let nick = (nameInput ? nameInput.value : roomStore.profile.nickname || "").trim();
   if (!nick) {
     nick = `玩家${Math.floor(100 + Math.random() * 900)}`;
-    nameInput.value = nick;
+    if (nameInput) nameInput.value = nick;
   }
-  roomStore.saveProfile(nick, roomStore.profile.avatarId);
+  roomStore.setNickname(nick);
   return roomStore.profile;
 }
 
@@ -248,12 +231,15 @@ export function initHomeView({ onEnterParty }) {
     showToast(ok ? "✅ 已複製單人題庫挑戰連結！" : "請直接複製瀏覽器網址列", ok ? "good" : "info");
   };
 
-  // Profile & Party Entry
-  el("mp-nickname").value = roomStore.profile.nickname || "";
-  el("mp-nickname").addEventListener("change", () => {
-    roomStore.saveProfile(el("mp-nickname").value, roomStore.profile.avatarId);
+  // Profile & Party Entry (synced across Party Hub & YT Studio with custom image upload!)
+  mountProfilePicker({
+    nicknameInputId: "mp-nickname",
+    avatarGridId: "mp-avatar-grid",
+    previewElId: "mp-avatar-preview",
+    uploadInputId: "mp-avatar-file",
+    uploadBtnId: "btn-mp-upload-avatar",
+    clearBtnId: "btn-mp-clear-avatar",
   });
-  renderAvatarPicker();
 
   el("btn-create-room").onclick = async () => {
     soundFx.unlock();

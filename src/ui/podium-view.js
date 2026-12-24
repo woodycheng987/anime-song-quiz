@@ -61,7 +61,7 @@ export function renderPodium(data) {
     const crown = place === 1 ? "👑" : (place === 2 ? "🥈" : "🥉");
     stage.appendChild(h("div", { class: `podium-slot place-${place}` }, [
       h("div", { class: "podium-crown", text: crown }),
-      renderAvatarEl(p.avatarId, place === 1 ? "xl" : "lg"),
+      renderAvatarEl(p.avatarId, place === 1 ? "xl" : "lg", p.customAvatar),
       h("div", { class: "podium-pname", text: p.nickname }),
       h("div", { class: "podium-pscore", text: `${p.score} 分 · 答對 ${p.correctCount} 題` }),
       h("div", { class: "podium-pedestal" }, [

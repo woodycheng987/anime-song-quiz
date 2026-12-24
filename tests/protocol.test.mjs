@@ -4,10 +4,15 @@ import assert from "node:assert/strict";
 import {
   sanitizeSettings,
   sanitizeCustomPlaylist,
+  sanitizeCustomAvatar,
   sanitizeNickname,
   sanitizeRoomCode,
   generateRoomCode,
+  isClimaxRound,
+  calcStreakBonus,
+  calcCatchUpBonus,
   calcSpeedScore,
+  calcSpeedScoreBreakdown,
   calcBuzzerScore,
   planMixModeSequence,
   computeAwards,
@@ -67,25 +72,69 @@ test("sanitizeNickname and sanitizeRoomCode clean inputs safely", () => {
   assert.equal(sanitizeRoomCode("ab"), "");
 });
 
-test("calcSpeedScore rewards speed, streaks, and applies hint penalty", () => {
+test("calcSpeedScore rewards speed, first-blood (+40), weakened streaks (+5 cap +25), catch-up & climax x1.5", () => {
   assert.equal(calcSpeedScore({ correct: false, remainingMs: 15000, totalMs: 20000 }), 0);
 
   const instant = calcSpeedScore({ correct: true, remainingMs: 20000, totalMs: 20000, streakAfter: 1 });
   assert.equal(instant, 200);
 
+  // Weakened streak: 3-streak = (3-1)*5 = +10; 10-streak capped at +25!
+  assert.equal(calcStreakBonus(1), 0);
+  assert.equal(calcStreakBonus(3), 10);
+  assert.equal(calcStreakBonus(10), 25);
+
   const halfTimeWithStreak = calcSpeedScore({ correct: true, remainingMs: 10000, totalMs: 20000, streakAfter: 3 });
-  // 100 + 50 + 30 (2 * 15) = 180
-  assert.equal(halfTimeWithStreak, 180);
+  // 100 + 50 + 10 = 160
+  assert.equal(halfTimeWithStreak, 160);
+
+  // First-blood (+40) + Catch-up (+35 for 300 gap on roundIndex >= 1) + Climax x1.5
+  const comebackFirst = calcSpeedScoreBreakdown({
+    correct: true,
+    remainingMs: 10000,
+    totalMs: 20000,
+    streakAfter: 2,
+    isFirstCorrect: true,
+    leaderScore: 500,
+    playerScore: 200,
+    roundIndex: 8,
+    isClimax: true,
+  });
+  // base 100 + speed 50 + first 40 + streak 5 + catchUp 35 = 230 * 1.5 = 345
+  assert.equal(comebackFirst.firstBonus, 40);
+  assert.equal(comebackFirst.streakBonus, 5);
+  assert.equal(comebackFirst.catchUpBonus, 35);
+  assert.equal(comebackFirst.total, 345);
+
+  // Catch-up disabled on round 0, tiered & capped at +75
+  assert.equal(calcCatchUpBonus({ leaderScore: 800, playerScore: 0, roundIndex: 0 }), 0);
+  assert.equal(calcCatchUpBonus({ leaderScore: 800, playerScore: 0, roundIndex: 3 }), 75);
+
+  // Climax rounds detection
+  assert.equal(isClimaxRound(7, 10), false);
+  assert.equal(isClimaxRound(8, 10), true);
+  assert.equal(isClimaxRound(9, 10), true);
+  assert.equal(isClimaxRound(4, 5), true);
 
   const withHint = calcSpeedScore({ correct: true, remainingMs: 20000, totalMs: 20000, streakAfter: 1, hintsUsedCount: 2 });
-  // (200 * 0.6) = 120
+  // (100*0.6 + 100*0.6) = 120
   assert.equal(withHint, 120);
 });
 
-test("calcBuzzerScore awards 200+streak on correct and -50 on wrong", () => {
+test("calcBuzzerScore awards 200+weakened streak+catchup on correct and -50 on wrong", () => {
   assert.equal(calcBuzzerScore({ correct: false }), -50);
   assert.equal(calcBuzzerScore({ correct: true, streakAfter: 1 }), 200);
-  assert.equal(calcBuzzerScore({ correct: true, streakAfter: 4 }), 245);
+  // 4-streak -> +15 (weakened from +45!)
+  assert.equal(calcBuzzerScore({ correct: true, streakAfter: 4 }), 215);
+  // Catch-up +55 on 450 gap + Climax x1.5: (200 + 55) * 1.5 = 383
+  assert.equal(calcBuzzerScore({ correct: true, streakAfter: 1, leaderScore: 450, playerScore: 0, roundIndex: 9, isClimax: true }), 383);
+});
+
+test("sanitizeCustomAvatar allows safe compressed data URLs and blocks unsafe schemes", () => {
+  const okUrl = "data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=";
+  assert.equal(sanitizeCustomAvatar(okUrl), okUrl);
+  assert.equal(sanitizeCustomAvatar("data:image/svg+xml;base64,PHN2Zz4="), null);
+  assert.equal(sanitizeCustomAvatar("https://evil.example/a.png"), null);
+  assert.equal(sanitizeCustomAvatar("data:image/png;base64," + "A".repeat(40000)), null);
 });
 
 test("planMixModeSequence balances modes across rounds", () => {

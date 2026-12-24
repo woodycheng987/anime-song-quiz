@@ -22,10 +22,13 @@ import {
   createDefaultSettings,
   sanitizeNickname,
   sanitizeAvatar,
+  sanitizeCustomAvatar,
   sanitizeChatText,
   sanitizeSettings,
   sanitizeCustomPlaylist,
-  calcSpeedScore,
+  isClimaxRound,
+  calcSpeedScoreBreakdown,
+  calcBuzzerScoreBreakdown,
   calcBuzzerScore,
   sortStandings,
   computeAwards,
@@ -216,6 +219,7 @@ export class QuizRoomCore {
         reconnectToken,
         nickname,
         avatarId,
+        customAvatar: null,
         spectator: wantsSpectator || joinedMidMatch,
         ready: false,
         connected: true,
@@ -225,6 +229,7 @@ export class QuizRoomCore {
         streak: 0,
         maxStreak: 0,
         correctCount: 0,
+        firstCorrectCount: 0,
         totalAnswerMs: 0,
         soloCorrectCount: 0,
         lastDelta: 0,
@@ -408,6 +413,28 @@ export class QuizRoomCore {
         this._broadcastRoomState();
         return;
 
+      case "set_profile":
+        {
+          let changed = false;
+          if (msg.customAvatar !== undefined) {
+            player.customAvatar = msg.customAvatar ? sanitizeCustomAvatar(msg.customAvatar) : null;
+            changed = true;
+          }
+          if (msg.avatarId !== undefined) {
+            player.avatarId = sanitizeAvatar(msg.avatarId);
+            changed = true;
+          }
+          if (msg.nickname !== undefined && (s.phase === "LOBBY" || s.phase === "PODIUM")) {
+            player.nickname = sanitizeNickname(msg.nickname);
+            changed = true;
+          }
+          if (changed) {
+            this._saveState();
+            this._broadcastRoomState();
+          }
+        }
+        return;
+
       case "kick_player":
         if (s.hostId !== playerId || !msg.targetId || msg.targetId === playerId) return;
         this._kickPlayer(msg.targetId);
@@ -585,6 +612,7 @@ export class QuizRoomCore {
       playerId: player.id,
       nickname: player.nickname,
       avatarId: player.avatarId,
+      customAvatar: player.customAvatar || null,
       reactionId,
     });
   }
@@ -637,6 +665,7 @@ export class QuizRoomCore {
         p.streak = 0;
         p.maxStreak = 0;
         p.correctCount = 0;
+        p.firstCorrectCount = 0;
         p.totalAnswerMs = 0;
         p.soloCorrectCount = 0;
         p.lastDelta = 0;
@@ -688,6 +717,7 @@ export class QuizRoomCore {
       answerSeconds: s.settings.answerSeconds,
       rulePreset: s.settings.rulePreset,
       hintsMode: s.settings.hintsMode,
+      isClimax: isClimaxRound(roundIndex, s.deck.length),
       prepareDeadlineAt: s.round ? s.round.prepareDeadlineAt : this.now() + PREPARE_TIMEOUT_MS,
       readyIds: s.round ? s.round.readyIds : [],
       expectedReadyCount: this._getConnectedActivePlayers().length,
@@ -851,6 +881,7 @@ export class QuizRoomCore {
       playerId: player.id,
       nickname: player.nickname,
       avatarId: player.avatarId,
+      customAvatar: player.customAvatar || null,
       endsAt: s.round.activeBuzzer.endsAt,
       pausedRemainingMs: s.round.pausedRemainingMs,
     });
@@ -878,15 +909,29 @@ export class QuizRoomCore {
       s.round.answers[player.id] = { choiceId, answeredAt: now, elapsedMs, correct };
 
       if (correct) {
+        const activePlayers = s.players.filter(p => !p.spectator);
+        const leaderScore = Math.max(0, ...activePlayers.map(p => p.score || 0));
+        const climax = isClimaxRound(s.roundIndex, s.deck.length);
         player.streak++;
         if (player.streak > player.maxStreak) player.maxStreak = player.streak;
-        const delta = calcBuzzerScore({ correct: true, streakAfter: player.streak, hintsUsedCount: hintsUsed });
+        const breakdown = calcBuzzerScoreBreakdown({
+          correct: true,
+          streakAfter: player.streak,
+          hintsUsedCount: hintsUsed,
+          leaderScore,
+          playerScore: player.score || 0,
+          roundIndex: s.roundIndex,
+          isClimax: climax,
+        });
+        const delta = breakdown.total;
         player.score += delta;
         player.correctCount++;
+        player.firstCorrectCount = (player.firstCorrectCount || 0) + 1;
         player.totalAnswerMs += elapsedMs;
         player.lastDelta = delta;
         player.lastAnswerMs = elapsedMs;
         s.round.buzzerWinnerId = player.id;
+        s.round.buzzerBreakdown = breakdown;
         this._saveState();
         this._revealRound();
         return;
@@ -1041,8 +1086,32 @@ export class QuizRoomCore {
     for (const c of q.choices) voteMap[String(c.id)] = [];
 
     const correctPlayerIds = [];
+    const climax = isClimaxRound(s.roundIndex, s.deck.length);
+    let firstCorrectIds = [];
+    let firstCorrectNickname = null;
 
     if (s.settings.rulePreset === "speed") {
+      // Snapshot pre-round leader score so underdog catch-up is evaluated fairly before adding points
+      const leaderScore = Math.max(0, ...activePlayers.map(p => p.score || 0));
+
+      // Identify fastest correct player(s) for First-Blood bonus when >= 2 active players compete
+      let minCorrectMs = Infinity;
+      for (const p of activePlayers) {
+        const ans = s.round.answers[p.id];
+        if (ans && ans.choiceId === String(q.correctId)) {
+          if (ans.elapsedMs < minCorrectMs) minCorrectMs = ans.elapsedMs;
+        }
+      }
+      if (activePlayers.length >= 2 && Number.isFinite(minCorrectMs)) {
+        for (const p of activePlayers) {
+          const ans = s.round.answers[p.id];
+          if (ans && ans.choiceId === String(q.correctId) && ans.elapsedMs === minCorrectMs) {
+            firstCorrectIds.push(p.id);
+            if (!firstCorrectNickname) firstCorrectNickname = p.nickname;
+          }
+        }
+      }
+
       for (const p of activePlayers) {
         const ans = s.round.answers[p.id];
         const hintsUsed = (s.round.usedHintsByPlayer[p.id] || []).length;
@@ -1050,22 +1119,38 @@ export class QuizRoomCore {
           if (voteMap[ans.choiceId]) voteMap[ans.choiceId].push(p.id);
           const correct = ans.choiceId === String(q.correctId);
           if (correct) {
+            const preScore = p.score || 0;
+            const isFirstCorrect = firstCorrectIds.includes(p.id);
             p.streak++;
             if (p.streak > p.maxStreak) p.maxStreak = p.streak;
-            const delta = calcSpeedScore({
+            if (isFirstCorrect) p.firstCorrectCount = (p.firstCorrectCount || 0) + 1;
+            const breakdown = calcSpeedScoreBreakdown({
               correct: true,
               remainingMs: ans.remainingMs,
               totalMs,
               streakAfter: p.streak,
               hintsUsedCount: hintsUsed,
+              isFirstCorrect,
+              leaderScore,
+              playerScore: preScore,
+              roundIndex: s.roundIndex,
+              isClimax: climax,
             });
+            const delta = breakdown.total;
             p.score += delta;
             p.correctCount++;
             p.totalAnswerMs += ans.elapsedMs;
             p.lastDelta = delta;
             p.lastAnswerMs = ans.elapsedMs;
             correctPlayerIds.push(p.id);
-            roundResults[p.id] = { correct: true, delta, elapsedMs: ans.elapsedMs, choiceId: ans.choiceId };
+            roundResults[p.id] = {
+              correct: true,
+              delta,
+              elapsedMs: ans.elapsedMs,
+              choiceId: ans.choiceId,
+              isFirstCorrect,
+              breakdown,
+            };
           } else {
             p.streak = 0;
             p.lastDelta = 0;
@@ -1087,11 +1172,15 @@ export class QuizRoomCore {
         const isWinner = s.round.buzzerWinnerId === p.id;
         if (isWinner) {
           correctPlayerIds.push(p.id);
+          firstCorrectIds = [p.id];
+          firstCorrectNickname = p.nickname;
           roundResults[p.id] = {
             correct: true,
             delta: p.lastDelta,
             elapsedMs: p.lastAnswerMs,
             choiceId: ans ? ans.choiceId : String(q.correctId),
+            isFirstCorrect: true,
+            breakdown: s.round.buzzerBreakdown || null,
           };
         } else {
           if (!ans) p.streak = 0;
@@ -1148,6 +1237,9 @@ export class QuizRoomCore {
       },
       voteMap,
       roundResults,
+      firstCorrectIds,
+      firstCorrectNickname,
+      isClimax: climax,
       revealEndsAt: s.round.revealEndsAt,
       isLastRound,
     };
@@ -1358,6 +1450,7 @@ export class QuizRoomCore {
       id: p.id,
       nickname: p.nickname,
       avatarId: p.avatarId,
+      customAvatar: p.customAvatar || null,
       spectator: Boolean(p.spectator),
       ready: Boolean(p.ready),
       connected: Boolean(p.connected),

@@ -54,26 +54,25 @@
       </div>
     </header>
 
-    <!-- ==================== VIEW 1: HOME HUB ==================== -->
-    <main id="view-home">
-      <section class="home-hero">
+    <!-- ==================== VIEW 1A: SOLO PRACTICE HUB ==================== -->
+    <main id="view-solo-hub">
+      <section class="home-hero solo-hero">
         <div class="deco-note" id="hero-note" aria-hidden="true">♪</div>
         <div class="home-hero-badge">
-          <span class="badge">✨ 全模式支援單人練習 ＆ 好友線上開房對戰</span>
+          <span class="badge">👤 單人無限練歌 · 跨局 200 題去重 · 跨回合零重複選項</span>
         </div>
-        <h1 id="hero-title">動漫 OP/ED &amp; VOCALOID <span class="hl">即時猜歌舞台</span></h1>
+        <h1 id="hero-title">動漫 OP/ED &amp; VOCALOID <span class="hl">單人猜歌練功房</span></h1>
         <p id="hero-desc">
-          從 AnimeThemes 與 VocaDB 即時真隨機抽題：支援「聽歌猜動畫」、「看影片猜動畫」、「VOCALOID 猜歌」與多人限定「派對混搭」；無論獨自刷榜或揪朋友開房競速搶答，即點即玩！
+          從 AnimeThemes、AniList 熱門／當季榜與 VocaDB 即時真隨機抽題：自由切換「聽歌猜動畫」、「看影片猜動畫」、「VOCALOID 猜歌」，獨自挑戰最高連對與歷史高分！
         </p>
       </section>
 
-      <div class="home-grid">
-        <!-- LEFT: SOLO STUDIO CARD -->
+      <div class="solo-hub-wrap">
         <section class="card hub-card solo-card" id="home-solo-card">
           <div class="hub-card-head">
             <div>
               <h2>👤 單人無限練習</h2>
-              <p>自由挑選模式與年份區間，內建跨局 200 題去重與影片波次預下載</p>
+              <p>自由挑選模式、熱門榜單與年份區間，進場即享全畫面免捲動對戰操作台</p>
             </div>
             <span class="badge neutral" id="home-best-badge">最高 0 分</span>
           </div>
@@ -199,31 +198,78 @@
             <button type="button" class="hint-link" id="howto">出題與快捷鍵說明</button>
           </div>
           <div id="howbox" class="hidden field-hint">
-            系統內建跨局防重複記憶（最近 200 題）與真隨機抽樣。進場後設定面板自動收合至右上角「⚙️ 題庫設定」，讓音樂與劇院影片享有滿版大空間！
+            系統內建跨局防重複記憶（最近 200 題）與真隨機抽樣。進場後設定面板自動收合至右上角「⚙️ 題庫設定」，所有媒體與選項直接一頁免捲動操作！
           </div>
         </section>
+      </div>
+    </main>
 
-        <!-- RIGHT: MULTIPLAYER PARTY CARD -->
-        <section class="card hub-card party-card" id="home-party-card">
+    <!-- ==================== VIEW 1B: MULTIPLAYER PARTY HUB ==================== -->
+    <section id="view-party-hub" class="hidden">
+      <section class="home-hero party-hero">
+        <div class="deco-note" aria-hidden="true">👥</div>
+        <div class="home-hero-badge">
+          <span class="badge party">⚡ 首殺 +40 · 🔥 落後追分最高 +75 · 終盤衝刺 ×1.5 · 最多 12 人同房</span>
+        </div>
+        <h1>好友多人 <span class="hl">即時派對大廳</span></h1>
+        <p>
+          免註冊 3 秒開房！設定你的派對暱稱與專屬頭像（支援自行上傳圖片），支援聽歌、看影片、VOCALOID、派對混搭與 YT 自訂歌單，揪朋友線上競速或極速搶答！
+        </p>
+      </section>
+
+      <div class="home-grid">
+        <!-- LEFT: PARTY PROFILE & CUSTOM AVATAR -->
+        <section class="card hub-card party-card" id="home-party-profile-card">
           <div class="hub-card-head">
             <div>
-              <h2>👥 好友多人派對</h2>
-              <p>最多 12 人同房！支援聽歌、看影片、VOCALOID 與派對混搭，免註冊 3 秒開局</p>
+              <h2>🎭 設定你的派對名片</h2>
+              <p>暱稱與自訂圖片頭像會自動同步到「📺 YT 歌單」與所有多人房間</p>
             </div>
             <span class="badge party">LIVE</span>
           </div>
 
           <div class="sub-block">
-            <h4>🎭 設定你的派對名片</h4>
-            <label class="field-label" for="mp-nickname">暱稱（1～16 字）</label>
-            <input type="text" id="mp-nickname" class="full" maxlength="16" placeholder="輸入你的暱稱（例如：動漫博士）">
-            <label class="field-label" style="margin-top:11px">選擇頭像</label>
+            <div class="profile-preview-row">
+              <div id="mp-avatar-preview" class="profile-preview-slot"></div>
+              <div class="grow">
+                <label class="field-label" for="mp-nickname">暱稱（1～16 字）</label>
+                <input type="text" id="mp-nickname" class="full" maxlength="16" placeholder="輸入你的暱稱（例如：動漫博士）">
+              </div>
+            </div>
+
+            <div class="row-between" style="margin-top:12px;margin-bottom:8px">
+              <label class="field-label" style="margin:0">選擇內建頭像或上傳圖片</label>
+              <div class="row" style="gap:6px">
+                <input type="file" id="mp-avatar-file" accept="image/*" class="hidden">
+                <button type="button" class="btn btn-secondary sm" id="btn-mp-upload-avatar">📷 上傳圖片</button>
+                <button type="button" class="btn btn-ghost sm hidden" id="btn-mp-clear-avatar">✕ 移除自訂圖</button>
+              </div>
+            </div>
             <div class="avatar-grid" id="mp-avatar-grid"></div>
+            <div class="field-hint">支援 JPG / PNG / WebP 圖片，自動裁切為正方形並壓縮後即時同步給房內所有好友。</div>
+          </div>
+
+          <div class="server-status-bar">
+            <div class="row" style="gap:8px">
+              <span class="status-dot" id="mp-server-dot"></span>
+              <span id="mp-server-text">檢查對戰伺服器連線中…</span>
+            </div>
+            <button type="button" class="btn btn-ghost sm" id="btn-server-config">⚙️ 伺服器</button>
+          </div>
+        </section>
+
+        <!-- RIGHT: CREATE OR JOIN ROOM -->
+        <section class="card hub-card party-card" id="home-party-card">
+          <div class="hub-card-head">
+            <div>
+              <h2>🚀 建立或加入好友房間</h2>
+              <p>分享 6 碼房號或邀請連結，朋友點擊即可免註冊進房同樂</p>
+            </div>
           </div>
 
           <div class="sub-block accent-block hidden" id="mp-invite-banner">
             <h4>💌 收到好友房間邀請！</h4>
-            <div class="field-hint" id="mp-invite-banner-text" style="margin-top:0">確認暱稱後，點擊下方「加入」即可立即進房！</div>
+            <div class="field-hint" id="mp-invite-banner-text" style="margin-top:0">確認左側暱稱與頭像後，點擊下方「加入」即可立即進房！</div>
           </div>
 
           <div class="sub-block accent-block" id="mp-create-block">
@@ -253,17 +299,9 @@
               <input type="checkbox" id="mp-join-spectator"> 以觀戰席身份加入（不計分，可看題＆發彈幕）
             </label>
           </div>
-
-          <div class="server-status-bar">
-            <div class="row" style="gap:8px">
-              <span class="status-dot" id="mp-server-dot"></span>
-              <span id="mp-server-text">檢查對戰伺服器連線中…</span>
-            </div>
-            <button type="button" class="btn btn-ghost sm" id="btn-server-config">⚙️ 伺服器</button>
-          </div>
         </section>
       </div>
-    </main>
+    </section>
 
     <!-- ==================== VIEW 1.5: YOUTUBE CUSTOM PLAYLIST STUDIO ==================== -->
     <section id="view-yt-studio" class="hidden">
@@ -379,23 +417,37 @@
                 </select>
               </div>
             </div>
-            <div class="two-col" style="margin-top:10px">
-              <div>
-                <label class="field-label" for="yt-mp-rounds">👥 多人房預設題數</label>
-                <select id="yt-mp-rounds" class="full">
-                  <option value="5">5 題（快速局）</option>
-                  <option value="10" selected>10 題（標準局）</option>
-                  <option value="15">15 題（熱戰局）</option>
-                  <option value="20">20 題（長局）</option>
-                  <option value="30">30 題（馬拉松）</option>
-                  <option value="50">50 題（超長耐久戰）</option>
-                </select>
-              </div>
-              <div>
-                <label class="field-label" for="yt-mp-nickname">🎭 你的派對暱稱</label>
+            <div style="margin-top:10px">
+              <label class="field-label" for="yt-mp-rounds">👥 多人房預設題數</label>
+              <select id="yt-mp-rounds" class="full">
+                <option value="5">5 題（快速局）</option>
+                <option value="10" selected>10 題（標準局）</option>
+                <option value="15">15 題（熱戰局）</option>
+                <option value="20">20 題（長局）</option>
+                <option value="30">30 題（馬拉松）</option>
+                <option value="50">50 題（超長耐久戰）</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="sub-block">
+            <h4>🎭 派對名片與頭像（開房與好友派對同步）</h4>
+            <div class="profile-preview-row">
+              <div id="yt-avatar-preview" class="profile-preview-slot"></div>
+              <div class="grow">
+                <label class="field-label" for="yt-mp-nickname">你的派對暱稱</label>
                 <input type="text" id="yt-mp-nickname" class="full" maxlength="16" placeholder="輸入暱稱（開房用）">
               </div>
             </div>
+            <div class="row-between" style="margin-top:10px;margin-bottom:6px">
+              <span class="field-label" style="margin:0">派對頭像（可選內建或上傳圖片）</span>
+              <div class="row" style="gap:6px">
+                <input type="file" id="yt-avatar-file" accept="image/*" class="hidden">
+                <button type="button" class="btn btn-secondary sm" id="btn-yt-upload-avatar">📷 上傳圖片</button>
+                <button type="button" class="btn btn-ghost sm hidden" id="btn-yt-clear-avatar">✕ 移除</button>
+              </div>
+            </div>
+            <div class="avatar-grid compact" id="yt-avatar-grid"></div>
           </div>
 
           <button type="button" class="btn btn-primary full" id="btn-yt-play-solo" disabled>
@@ -674,6 +726,7 @@
             <span class="round-counter" id="mp-round-counter">第 1 / 10 題</span>
             <span class="badge" id="mp-mode-badge">🎵 聽歌猜動畫</span>
             <span class="badge neutral" id="mp-rule-badge">⚡ 競速積分</span>
+            <span class="badge warn hidden" id="mp-climax-badge">🔥 終盤衝刺 ×1.5</span>
             <span class="badge neutral" id="mp-progress-badge">等待開始</span>
           </div>
           <div class="row" style="gap:10px">
@@ -712,148 +765,154 @@
             </div>
             <div id="error" class="hidden" role="alert"></div>
 
-            <!-- Active Question -->
-            <div id="question" class="hidden">
-              <!-- MAIN VISUAL MEDIA SHELL (Reactions float directly inside here, NEVER over choices!) -->
-              <div class="stage-media-shell" id="stage-media-shell">
-                <div class="reaction-layer" id="reaction-layer" aria-hidden="true"></div>
+            <!-- Active Question (Zero-Scroll 2-Zone Responsive Cockpit) -->
+            <div id="question" class="hidden stage-cockpit">
+              <!-- ZONE A: MEDIA STAGE + SPOTLIGHT HINTS + TRANSPORT + REACTIONS -->
+              <div class="cockpit-media">
+                <!-- MAIN VISUAL MEDIA SHELL (Reactions float directly inside here, NEVER over choices!) -->
+                <div class="stage-media-shell" id="stage-media-shell">
+                  <div class="reaction-layer" id="reaction-layer" aria-hidden="true"></div>
 
-                <!-- VIDEO STAGE -->
-                <div class="video-stage hidden" id="video-stage">
-                  <div class="video-frame" id="video-frame">
-                    <video id="video-a" class="active" playsinline preload="auto" referrerpolicy="no-referrer"></video>
-                    <video id="video-b" playsinline preload="auto" referrerpolicy="no-referrer"></video>
-                    <video id="video-c" playsinline preload="auto" referrerpolicy="no-referrer"></video>
-                    <video id="video-d" playsinline preload="auto" referrerpolicy="no-referrer"></video>
-                    <div class="video-mask" id="video-mask">
-                      <div class="spinner"></div>
-                      <div id="video-mask-msg">🎲 正在隨機抽取片段…</div>
+                  <!-- VIDEO STAGE -->
+                  <div class="video-stage hidden" id="video-stage">
+                    <div class="video-frame" id="video-frame">
+                      <video id="video-a" class="active" playsinline preload="auto" referrerpolicy="no-referrer"></video>
+                      <video id="video-b" playsinline preload="auto" referrerpolicy="no-referrer"></video>
+                      <video id="video-c" playsinline preload="auto" referrerpolicy="no-referrer"></video>
+                      <video id="video-d" playsinline preload="auto" referrerpolicy="no-referrer"></video>
+                      <div class="video-mask" id="video-mask">
+                        <div class="spinner"></div>
+                        <div id="video-mask-msg">🎲 正在隨機抽取片段…</div>
+                      </div>
+                      <div class="video-hud">
+                        <span class="vbadge" id="video-badge">🎬 隨機片段</span>
+                        <div class="video-hud-right">
+                          <span class="vbadge preload-ok hidden" id="video-preload-pill">⚡ 已預載 0/3 題</span>
+                          <button type="button" class="vbadge action hidden" id="video-unmute-pill">🔇 靜音盲猜中 · 點此開聲</button>
+                          <button type="button" class="vbadge action" id="video-fs-btn" title="切換全螢幕 (F)" aria-label="切換全螢幕">⛶ 全螢幕</button>
+                        </div>
+                      </div>
                     </div>
-                    <div class="video-hud">
-                      <span class="vbadge" id="video-badge">🎬 隨機片段</span>
-                      <div class="video-hud-right">
-                        <span class="vbadge preload-ok hidden" id="video-preload-pill">⚡ 已預載 0/3 題</span>
-                        <button type="button" class="vbadge action hidden" id="video-unmute-pill">🔇 靜音盲猜中 · 點此開聲</button>
-                        <button type="button" class="vbadge action" id="video-fs-btn" title="切換全螢幕 (F)" aria-label="切換全螢幕">⛶ 全螢幕</button>
+                  </div>
+
+                  <!-- VOCALOID / YT PLAYLIST STAGE -->
+                  <div class="video-stage hidden" id="yt-stage">
+                    <div class="video-frame yt-frame loading" id="yt-frame">
+                      <div id="yt-holder"></div>
+                      <div class="video-mask yt-mask" id="yt-mask" title="播放/暫停 (Space)">
+                        <div class="spinner"></div>
+                        <div class="yt-note" id="yt-note-ico" aria-hidden="true">🎤</div>
+                        <div id="yt-mask-msg">正在載入 VOCALOID 曲目…</div>
+                      </div>
+                      <div class="video-hud">
+                        <span class="vbadge" id="yt-badge">🎤 VOCALOID · 只聽聲音猜曲名</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- AUDIO STUDIO COVER + PEEKING VINYL DISC + HEADING -->
+                  <div class="play-area" id="play-area">
+                    <div class="cover-wrap" id="cover-wrap">
+                      <div class="vinyl-peek" aria-hidden="true"></div>
+                      <button type="button" class="cover" id="cover" aria-label="點擊顯示封面提示">
+                        <div class="eq-bars" id="cover-eq" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+                        <div class="q">?</div>
+                        <div class="cap">封面（提示）</div>
+                      </button>
+                    </div>
+                    <div class="qinfo">
+                      <div class="qinfo-head">
+                        <div class="sub" id="qtype">???</div>
+                        <h2 id="qtitle">???</h2>
                       </div>
                     </div>
                   </div>
                 </div>
 
-                <!-- VOCALOID STAGE -->
-                <div class="video-stage hidden" id="yt-stage">
-                  <div class="video-frame yt-frame loading" id="yt-frame">
-                    <div id="yt-holder"></div>
-                    <div class="video-mask yt-mask" id="yt-mask" title="播放/暫停 (Space)">
-                      <div class="spinner"></div>
-                      <div class="yt-note" id="yt-note-ico" aria-hidden="true">🎤</div>
-                      <div id="yt-mask-msg">正在載入 VOCALOID 曲目…</div>
+                <!-- BIG SPOTLIGHT HINTS BAR (Prominently visible right below media stage!) -->
+                <div class="hints-bar" id="hints-bar">
+                  <div class="hint-card" id="fact-year" data-hint="year">
+                    <div class="hint-card-top">
+                      <span class="hint-label">📅 <span id="fl-year">播出年份</span></span>
+                      <button type="button" class="tip" id="tip-year">💡 點擊提示</button>
                     </div>
-                    <div class="video-hud">
-                      <span class="vbadge" id="yt-badge">🎤 VOCALOID · 只聽聲音猜曲名</span>
+                    <div class="hint-val" id="f-year">？？？</div>
+                  </div>
+                  <div class="hint-card" id="fact-song" data-hint="song">
+                    <div class="hint-card-top">
+                      <span class="hint-label" id="fl-song-wrap">🎵 <span id="fl-song">歌曲名稱</span></span>
+                      <button type="button" class="tip" id="tip-song">💡 點擊提示</button>
                     </div>
+                    <div class="hint-val" id="f-song">？？？</div>
                   </div>
-                </div>
-
-                <!-- AUDIO STUDIO COVER + PEEKING VINYL DISC + HEADING -->
-                <div class="play-area" id="play-area">
-                  <div class="cover-wrap" id="cover-wrap">
-                    <div class="vinyl-peek" aria-hidden="true"></div>
-                    <button type="button" class="cover" id="cover" aria-label="點擊顯示封面提示">
-                      <div class="eq-bars" id="cover-eq" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
-                      <div class="q">?</div>
-                      <div class="cap">封面（提示）</div>
-                    </button>
-                  </div>
-                  <div class="qinfo">
-                    <div class="qinfo-head">
-                      <div class="sub" id="qtype">???</div>
-                      <h2 id="qtitle">???</h2>
+                  <div class="hint-card" id="fact-artist" data-hint="artist">
+                    <div class="hint-card-top">
+                      <span class="hint-label" id="fl-artist-wrap">🎤 <span id="fl-artist">演唱歌手</span></span>
+                      <button type="button" class="tip" id="tip-artist">💡 點擊提示</button>
                     </div>
+                    <div class="hint-val" id="f-artist">？？？</div>
                   </div>
+                </div>
+
+                <!-- UNIFIED MEDIA BAR -->
+                <div class="audiobar">
+                  <audio id="audio" preload="auto"></audio>
+                  <audio id="preload-audio" preload="auto" muted class="hidden"></audio>
+                  <div class="seekrow">
+                    <span id="cur">00:00</span>
+                    <input type="range" id="seek" min="0" max="100" value="0" step="0.1" aria-label="播放進度">
+                    <span id="dur">00:00</span>
+                  </div>
+                  <div class="controls">
+                    <div class="vol">
+                      <button type="button" class="mutebtn" id="mutebtn" title="靜音切換 (M)" aria-label="靜音切換">🔊</button>
+                      <input type="range" id="vol" min="0" max="1" value="0.8" step="0.01" aria-label="音量">
+                    </div>
+                    <div class="transport">
+                      <button type="button" class="iconbtn" id="back10" title="倒退10秒 (←)" aria-label="倒退10秒">⏪</button>
+                      <button type="button" class="playbtn" id="playbtn" title="播放/暫停 (Space)" aria-label="播放或暫停">▶</button>
+                      <button type="button" class="iconbtn" id="fwd10" title="快轉10秒 (→)" aria-label="快轉10秒">⏩</button>
+                    </div>
+                    <button type="button" class="chorusbtn" id="chorusbtn" title="跳至副歌精華 0:45 (C)">🔥 跳至副歌</button>
+                  </div>
+                  <div id="bufmsg" class="bufmsg" aria-live="polite"></div>
+                </div>
+
+                <!-- MULTIPLAYER QUICK REACTIONS DOCK -->
+                <div class="reaction-dock hidden" id="reaction-dock">
+                  <span style="font-size:12px;color:var(--ink-muted);font-weight:700">表情：</span>
                 </div>
               </div>
 
-              <!-- BIG SPOTLIGHT HINTS BAR (Prominently visible right below media stage!) -->
-              <div class="hints-bar" id="hints-bar">
-                <div class="hint-card" id="fact-year" data-hint="year">
-                  <div class="hint-card-top">
-                    <span class="hint-label">📅 <span id="fl-year">播出年份</span></span>
-                    <button type="button" class="tip" id="tip-year">💡 點擊提示</button>
-                  </div>
-                  <div class="hint-val" id="f-year">？？？</div>
+              <!-- ZONE B: BUZZER + CHOICES + REVEAL + ACTION CONTROLS -->
+              <div class="cockpit-controls">
+                <!-- MULTIPLAYER BUZZER BAR (shown only in Buzzer rule) -->
+                <div class="buzzer-panel hidden" id="buzzer-panel">
+                  <button type="button" class="buzzer-btn" id="buzzer-btn">🔔 按下搶答！(Space)</button>
+                  <div class="buzzer-status hidden" id="buzzer-status"></div>
                 </div>
-                <div class="hint-card" id="fact-song" data-hint="song">
-                  <div class="hint-card-top">
-                    <span class="hint-label" id="fl-song-wrap">🎵 <span id="fl-song">歌曲名稱</span></span>
-                    <button type="button" class="tip" id="tip-song">💡 點擊提示</button>
-                  </div>
-                  <div class="hint-val" id="f-song">？？？</div>
+
+                <!-- CHOICES -->
+                <div class="choices" id="choices"></div>
+
+                <!-- REVEAL BOX -->
+                <div class="reveal" id="reveal">
+                  <div class="rtitle" id="r-title"></div>
+                  <div class="rmeta" id="r-meta"></div>
                 </div>
-                <div class="hint-card" id="fact-artist" data-hint="artist">
-                  <div class="hint-card-top">
-                    <span class="hint-label" id="fl-artist-wrap">🎤 <span id="fl-artist">演唱歌手</span></span>
-                    <button type="button" class="tip" id="tip-artist">💡 點擊提示</button>
-                  </div>
-                  <div class="hint-val" id="f-artist">？？？</div>
+
+                <!-- ACTION ROW -->
+                <div class="actionrow">
+                  <span class="verdict" id="verdict" aria-live="polite"></span>
+                  <div style="flex:1"></div>
+                  <button type="button" class="btn btn-ghost sm hidden" id="retrybtn">🔄 重新載入影片</button>
+                  <button type="button" class="btn btn-ghost sm" id="skipbtn">略過</button>
+                  <button type="button" class="btn btn-primary sm hidden" id="nextbtn">下一題 ▸</button>
+                  <button type="button" class="btn btn-primary sm hidden" id="mp-host-next-btn">下一題 ▸</button>
+                  <button type="button" class="btn btn-ghost sm hidden" id="mp-host-lobby-btn">回到等候室</button>
                 </div>
-              </div>
 
-              <!-- UNIFIED MEDIA BAR -->
-              <div class="audiobar">
-                <audio id="audio" preload="auto"></audio>
-                <audio id="preload-audio" preload="auto" muted class="hidden"></audio>
-                <div class="seekrow">
-                  <span id="cur">00:00</span>
-                  <input type="range" id="seek" min="0" max="100" value="0" step="0.1" aria-label="播放進度">
-                  <span id="dur">00:00</span>
-                </div>
-                <div class="controls">
-                  <div class="vol">
-                    <button type="button" class="mutebtn" id="mutebtn" title="靜音切換 (M)" aria-label="靜音切換">🔊</button>
-                    <input type="range" id="vol" min="0" max="1" value="0.8" step="0.01" aria-label="音量">
-                  </div>
-                  <div class="transport">
-                    <button type="button" class="iconbtn" id="back10" title="倒退10秒 (←)" aria-label="倒退10秒">⏪</button>
-                    <button type="button" class="playbtn" id="playbtn" title="播放/暫停 (Space)" aria-label="播放或暫停">▶</button>
-                    <button type="button" class="iconbtn" id="fwd10" title="快轉10秒 (→)" aria-label="快轉10秒">⏩</button>
-                  </div>
-                  <button type="button" class="chorusbtn" id="chorusbtn" title="跳至副歌精華 0:45 (C)">🔥 跳至副歌</button>
-                </div>
-                <div id="bufmsg" class="bufmsg" aria-live="polite"></div>
-              </div>
-
-              <!-- MULTIPLAYER BUZZER BAR (shown only in Buzzer rule) -->
-              <div class="buzzer-panel hidden" id="buzzer-panel">
-                <button type="button" class="buzzer-btn" id="buzzer-btn">🔔 按下搶答！(Space)</button>
-                <div class="buzzer-status hidden" id="buzzer-status"></div>
-              </div>
-
-              <!-- CHOICES -->
-              <div class="choices" id="choices"></div>
-
-              <div class="kbd-bar" id="kbd-bar"></div>
-
-              <!-- REVEAL BOX -->
-              <div class="reveal" id="reveal">
-                <div class="rtitle" id="r-title"></div>
-                <div class="rmeta" id="r-meta"></div>
-              </div>
-
-              <!-- ACTION ROW -->
-              <div class="actionrow">
-                <span class="verdict" id="verdict" aria-live="polite"></span>
-                <div style="flex:1"></div>
-                <button type="button" class="btn btn-ghost sm hidden" id="retrybtn">🔄 重新載入影片</button>
-                <button type="button" class="btn btn-ghost sm" id="skipbtn">略過</button>
-                <button type="button" class="btn btn-primary sm hidden" id="nextbtn">下一題 ▸</button>
-                <button type="button" class="btn btn-primary sm hidden" id="mp-host-next-btn">下一題 ▸</button>
-                <button type="button" class="btn btn-ghost sm hidden" id="mp-host-lobby-btn">回到等候室</button>
-              </div>
-
-              <!-- MULTIPLAYER QUICK REACTIONS DOCK -->
-              <div class="reaction-dock hidden" id="reaction-dock">
-                <span style="font-size:12px;color:var(--ink-muted);font-weight:700">表情：</span>
+                <div class="kbd-bar" id="kbd-bar"></div>
               </div>
             </div>
           </section>

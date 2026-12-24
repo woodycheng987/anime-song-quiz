@@ -433,3 +433,55 @@ test("Custom YouTube Playlist multiplayer room: anti-cheat summary, playback & e
   assert.ok(prep2);
   assert.notEqual(prep2.ytIds[0], firstYtId);
 });
+
+test("Speed Race first-blood bonus (+40), underdog catch-up, and custom avatar profile sync", async () => {
+  const h = createMockHarness(async () => sampleDeck());
+  h.core.initRoom("TESTSC", { mode: "mix", rounds: 5, answerSeconds: 20, revealSeconds: 5 });
+
+  const alice = await h.join("Alice");
+  const bob = await h.join("Bob");
+
+  // Upload custom avatar via set_profile and verify broadcast to other players
+  const safeAvatar = "data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=";
+  bob.clearInbox();
+  await alice.send({ type: "set_profile", customAvatar: safeAvatar });
+  const stateMsg = bob.inbox.find(m => m.type === "room_state");
+  assert.ok(stateMsg);
+  assert.equal(stateMsg.players.find(p => p.id === alice.playerId).customAvatar, safeAvatar);
+
+  // Start match -> Round 1: Alice gets it right first (+40 first-blood), Bob gets it wrong
+  await alice.send({ type: "start_match" });
+  await alice.send({ type: "client_ready", roundIndex: 0 });
+  await bob.send({ type: "client_ready", roundIndex: 0 });
+
+  alice.clearInbox();
+  bob.clearInbox();
+  await h.advanceTime(2000);
+  await alice.send({ type: "submit_answer", roundIndex: 0, choiceId: "100" });
+  await h.advanceTime(1000);
+  await bob.send({ type: "submit_answer", roundIndex: 0, choiceId: "101" });
+
+  const rev1 = alice.inbox.find(m => m.type === "round_reveal");
+  assert.equal(rev1.firstCorrectNickname, "Alice");
+  assert.equal(rev1.roundResults[alice.playerId].isFirstCorrect, true);
+  assert.equal(rev1.roundResults[alice.playerId].breakdown.firstBonus, 40);
+  // Alice now leads by 230 pts (100 + 90 + 40)
+
+  // Round 2: Bob answers right first (trailing by 230 -> gets +40 first-blood AND +20 underdog catch-up!)
+  await h.advanceTime(6000);
+  await alice.send({ type: "client_ready", roundIndex: 1 });
+  await bob.send({ type: "client_ready", roundIndex: 1 });
+
+  bob.clearInbox();
+  await h.advanceTime(2000);
+  await bob.send({ type: "submit_answer", roundIndex: 1, choiceId: "vdb2" });
+  await h.advanceTime(2000);
+  await alice.send({ type: "submit_answer", roundIndex: 1, choiceId: "vdb2" });
+
+  const rev2 = bob.inbox.find(m => m.type === "round_reveal");
+  assert.equal(rev2.firstCorrectNickname, "Bob");
+  assert.equal(rev2.roundResults[bob.playerId].breakdown.firstBonus, 40);
+  assert.equal(rev2.roundResults[bob.playerId].breakdown.catchUpBonus, 20);
+  assert.equal(rev2.roundResults[alice.playerId].breakdown.firstBonus, 0);
+  assert.equal(rev2.roundResults[alice.playerId].breakdown.streakBonus, 5); // weakened streak!
+});

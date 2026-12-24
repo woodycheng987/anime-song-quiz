@@ -6,6 +6,7 @@
  * ========================================================================= */
 
 import { el, clear, h, showToast } from "./dom.js";
+import { mountProfilePicker } from "./avatar-picker.js";
 import {
   loadYtApiKey,
   saveYtApiKey,
@@ -27,6 +28,7 @@ let playlists = [];
 let selectedPlaylistId = null;
 let trackSearchQuery = "";
 let importAbort = null;
+let profilePicker = null;
 
 function getSelectedPlaylist() {
   if (!playlists.length) return null;
@@ -191,8 +193,7 @@ function renderSelectedPreview() {
 export function refreshYtStudioView() {
   playlists = loadSavedPlaylists();
   syncApiKeyUi();
-  const nickInput = el("yt-mp-nickname");
-  if (nickInput) nickInput.value = roomStore.profile.nickname || "";
+  if (profilePicker) profilePicker.refresh();
   renderSavedPlaylists();
   renderSelectedPreview();
 }
@@ -309,12 +310,13 @@ export function initYtStudioView({ onEnterParty, onOpenServerModal }) {
 
   el("yt-difficulty").onchange = () => renderSelectedPreview();
 
-  const nickInput = el("yt-mp-nickname");
-  nickInput.value = roomStore.profile.nickname || "";
-  nickInput.addEventListener("change", () => {
-    roomStore.saveProfile(nickInput.value, roomStore.profile.avatarId);
-    const homeNick = el("mp-nickname");
-    if (homeNick) homeNick.value = roomStore.profile.nickname;
+  profilePicker = mountProfilePicker({
+    nicknameInputId: "yt-mp-nickname",
+    avatarGridId: "yt-avatar-grid",
+    previewElId: "yt-avatar-preview",
+    uploadInputId: "yt-avatar-file",
+    uploadBtnId: "btn-yt-upload-avatar",
+    clearBtnId: "btn-yt-clear-avatar",
   });
 
   // Launch Solo Custom YT Game
@@ -342,14 +344,12 @@ export function initYtStudioView({ onEnterParty, onOpenServerModal }) {
     soundFx.unlock();
     soundFx.click();
 
-    let nick = nickInput.value.trim() || roomStore.profile.nickname || "";
+    const nickInput = el("yt-mp-nickname");
+    let nick = (nickInput ? nickInput.value : "").trim() || roomStore.profile.nickname || "";
     if (!nick) {
       nick = `玩家${Math.floor(100 + Math.random() * 900)}`;
     }
-    nickInput.value = nick;
-    roomStore.saveProfile(nick, roomStore.profile.avatarId);
-    const homeNick = el("mp-nickname");
-    if (homeNick) homeNick.value = nick;
+    roomStore.setNickname(nick);
 
     const btn = el("btn-yt-create-room");
     btn.disabled = true;

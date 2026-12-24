@@ -154,7 +154,7 @@ export function renderChoices(choices, onSelect, { disabled = false } = {}) {
   });
 }
 
-export function renderRevealDetails(answer, mode, activeYtId = null) {
+export function renderRevealDetails(answer, mode, activeYtId = null, extraMeta = null) {
   el("qtype").textContent = answer.year ? `${answer.type} · ${answer.year}` : answer.type;
   el("qtitle").textContent = answer.animeDisplay;
   if (answer.year) el("f-year").textContent = String(answer.year);
@@ -223,6 +223,17 @@ export function renderRevealDetails(answer, mode, activeYtId = null) {
     meta.appendChild(h("div", { text: `演唱：${answer.artists || "（無資料）"}` }));
   }
 
+  if (extraMeta && (extraMeta.firstCorrectNickname || extraMeta.isClimax)) {
+    const badges = [];
+    if (extraMeta.firstCorrectNickname) {
+      badges.push(h("span", { class: "badge good", text: `⚡ 首殺：${extraMeta.firstCorrectNickname}` }));
+    }
+    if (extraMeta.isClimax) {
+      badges.push(h("span", { class: "badge warn", text: "🔥 終盤衝刺 ×1.5" }));
+    }
+    meta.appendChild(h("div", { class: "row", style: { marginTop: "6px", gap: "6px" } }, badges));
+  }
+
   el("reveal").classList.add("show");
 }
 
@@ -280,7 +291,7 @@ export function renderLeaderboard(container, players, myPlayerId, { showDelta = 
 
     container.appendChild(h("div", { class: rowCls }, [
       h("div", { class: "lb-rank", text: rankLabel }),
-      renderAvatarEl(p.avatarId, "sm"),
+      renderAvatarEl(p.avatarId, "sm", p.customAvatar),
       h("div", { class: "lb-info" }, [
         h("div", { class: "lb-name", text: p.nickname + (p.id === myPlayerId ? "（你）" : "") }),
         h("div", { class: "lb-sub", text: subBits.join(" · ") }),
@@ -374,7 +385,7 @@ export function revealHintCard(hintType, value, badgeLabel = "✨ 已揭示") {
   }
 }
 
-export function spawnFloatingReaction({ nickname, avatarId, reactionId }) {
+export function spawnFloatingReaction({ nickname, avatarId, customAvatar, reactionId }) {
   const layer = el("reaction-layer");
   if (!layer) return;
   const meta = REACTION_ITEMS.find(r => r.id === reactionId);
@@ -383,7 +394,7 @@ export function spawnFloatingReaction({ nickname, avatarId, reactionId }) {
   // Spread across horizontal lanes directly inside the main media canvas!
   const leftPct = 6 + Math.floor(Math.random() * 58);
   const children = [];
-  if (avatarId) children.push(renderAvatarEl(avatarId, "sm"));
+  if (avatarId || customAvatar) children.push(renderAvatarEl(avatarId, "sm", customAvatar));
   children.push(h("span", { class: "fr-emoji", text: meta.emoji }));
   children.push(h("span", { text: meta.label }));
   if (nickname) children.push(h("span", { class: "fr-name", text: nickname }));
@@ -400,8 +411,8 @@ export function initReactionDock(onSend) {
   const dock = el("reaction-dock");
   clear(dock);
   dock.appendChild(h("span", {
-    style: { fontSize: "12.5px", color: "var(--ink-soft)", fontWeight: "900", width: "100%", marginBottom: "2px" },
-    text: "🎉 快速反應（點擊後直接飄在主畫面上，不擋選項！）",
+    style: { fontSize: "11.5px", color: "var(--ink-soft)", fontWeight: "900", width: "100%", marginBottom: "1px" },
+    text: "🎉 快速反應（飄在主畫面上，不擋選項）",
   }));
   for (const item of REACTION_ITEMS) {
     dock.appendChild(h("button", {

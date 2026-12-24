@@ -108,11 +108,27 @@ export const AVATARS = [
   { id: "crown", emoji: "👾", bg: "linear-gradient(135deg, #0ea5e9, #6366f1)" },
 ];
 
+export const CUSTOM_AVATAR_RE = /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/;
+
+export function isSafeAvatarDataUrl(raw) {
+  return typeof raw === "string" && raw.length <= 32000 && CUSTOM_AVATAR_RE.test(raw);
+}
+
 export function getAvatar(id) {
   return AVATARS.find(a => a.id === id) || AVATARS[0];
 }
 
-export function renderAvatarEl(avatarId, sizeClass = "") {
+export function renderAvatarEl(avatarId, sizeClass = "", customAvatar = null) {
+  if (isSafeAvatarDataUrl(customAvatar)) {
+    const img = document.createElement("img");
+    img.src = customAvatar;
+    img.alt = "";
+    img.decoding = "async";
+    return h("span", {
+      class: `avatar has-img ${sizeClass}`.trim(),
+      "aria-hidden": "true",
+    }, [img]);
+  }
   const av = getAvatar(avatarId);
   return h("span", {
     class: `avatar ${sizeClass}`.trim(),

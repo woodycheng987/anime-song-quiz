@@ -14,6 +14,77 @@ body.mode-video .app-shell {
   max-width: min(1720px, 97vw);
 }
 
+/* Compact Zero-Scroll Shell While Actively Playing on Stage */
+body.in-stage .app-shell {
+  max-width: min(1760px, 98vw);
+  padding: 8px clamp(10px, 1.4vw, 18px) 12px;
+}
+
+body.in-stage header.topbar {
+  margin-bottom: 8px;
+  padding: 6px 12px;
+  border-radius: 16px;
+}
+
+body.in-stage footer.app-footer {
+  display: none;
+}
+
+.solo-hub-wrap {
+  max-width: 960px;
+  margin: 0 auto;
+}
+
+.solo-hero::before {
+  background: var(--accent);
+}
+
+.party-hero::before {
+  background: var(--party);
+}
+
+.party-hero h1 .hl {
+  color: var(--party);
+  text-decoration-color: var(--party-border);
+}
+
+.party-hero .deco-note {
+  color: var(--party);
+}
+
+.profile-preview-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.profile-preview-slot {
+  flex-shrink: 0;
+}
+
+.avatar-grid.compact {
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+}
+
+.avatar-grid.compact .avatar-opt {
+  padding: 4px;
+  border-radius: 11px;
+}
+
+.avatar-grid.compact .avatar {
+  width: 32px;
+  height: 32px;
+  font-size: 16px;
+  border-radius: 9px;
+}
+
+@media (max-width: 560px) {
+  .avatar-grid.compact {
+    grid-template-columns: repeat(5, 1fr);
+  }
+}
+
 /* ---- Top Navigation Bar ---- */
 header.topbar {
   display: flex;
@@ -459,6 +530,9 @@ header.topbar {
 }
 
 @media (max-width: 520px) {
+  .nav-center {
+    width: 100%;
+  }
   .nav-tabs {
     width: 100%;
     justify-content: center;

@@ -7,40 +7,47 @@
 .stage-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 18px;
+  gap: 14px;
   align-items: start;
 }
 
 .stage-layout.is-solo {
-  max-width: 1120px;
+  max-width: 1520px;
   margin: 0 auto;
 }
 
 body.mode-video .stage-layout.is-solo {
-  max-width: 1480px;
+  max-width: 1640px;
 }
 
 .stage-layout.is-multi {
-  grid-template-columns: minmax(0, 1fr) 338px;
+  grid-template-columns: minmax(0, 1fr) 295px;
+  gap: 12px;
 }
 
-@media (max-width: 980px) {
+@media (max-width: 1179px) {
+  .stage-layout.is-multi {
+    grid-template-columns: minmax(0, 1fr) 260px;
+  }
+}
+
+@media (max-width: 959px) {
   .stage-layout.is-multi {
     grid-template-columns: 1fr;
   }
 }
 
-/* ---- Match Top HUD Bar (Multiplayer) ---- */
+/* ---- Match Top HUD Bar (Compact Zero-Scroll Friendly) ---- */
 .match-hud {
   background: var(--surface-1);
   border: 2px solid var(--border);
-  border-radius: 20px;
-  padding: 13px 18px;
+  border-radius: 16px;
+  padding: 8px 14px;
   box-shadow: var(--shadow-sm);
-  margin-bottom: 14px;
+  margin-bottom: 10px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 6px;
 }
 
 .match-hud-top {
@@ -148,29 +155,387 @@ body.mode-video .stage-layout.is-solo {
   border-radius: 18px;
 }
 
-/* ---- Cinema Video & VOCALOID Frame (Stays crisp dark cinema for best contrast!) ---- */
+/* ---- Cinema Video & VOCALOID Frame (Aspect-Ratio Safe Viewport Fit) ---- */
 .video-stage {
-  margin-bottom: 12px;
+  margin-bottom: 8px;
   position: relative;
 }
 
 .video-frame {
+  --stage-media-max-h: clamp(200px, 46dvh, 460px);
   position: relative;
   isolation: isolate;
-  width: 100%;
+  width: min(100%, calc(var(--stage-media-max-h) * 16 / 9));
   margin: 0 auto;
   aspect-ratio: 16 / 9;
-  max-height: clamp(240px, 60vh, 720px);
+  max-height: var(--stage-media-max-h);
   background: #111317;
-  border-radius: 18px;
+  border-radius: 16px;
   overflow: hidden;
   border: 2px solid var(--border-strong);
   box-shadow: 0 4px 0 var(--lip-soft);
 }
 
-@media (max-width: 620px) {
-  .video-frame {
-    max-height: none;
+.stage-layout.is-multi .video-frame {
+  --stage-media-max-h: clamp(165px, 34dvh, 345px);
+}
+
+@media (max-width: 959px) {
+  .video-frame,
+  .stage-layout.is-multi .video-frame {
+    --stage-media-max-h: clamp(180px, 32dvh, 320px);
+    width: 100%;
+  }
+}
+
+/* ---- Zero-Scroll Two-Zone Stage Cockpit ---- */
+.stage-cockpit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.cockpit-media,
+.cockpit-controls {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.cockpit-controls {
+  gap: 9px;
+}
+
+/* Desktop Landscape: Side-by-Side Media (Left) + Choices & Controls (Right) -> ZERO SCROLL! */
+@media (min-width: 960px) {
+  .stage-card {
+    padding: 15px 18px;
+  }
+
+  .stage-layout.is-solo .stage-cockpit {
+    grid-template-columns: minmax(0, 1.16fr) minmax(0, 0.84fr);
+    gap: 18px;
+  }
+
+  .stage-layout.is-solo .cockpit-controls .choices {
+    grid-template-columns: 1fr;
+    margin-top: 0;
+    gap: 9px;
+  }
+
+  .stage-layout.is-solo .play-area:not(.compact) {
+    grid-template-columns: 168px 1fr;
+    gap: 18px;
+    padding: 8px 0;
+  }
+
+  .stage-layout.is-solo .cover-wrap {
+    width: 146px;
+    height: 146px;
+  }
+
+  .stage-layout.is-solo .cover {
+    width: 146px;
+    height: 146px;
+  }
+
+  .stage-layout.is-solo .vinyl-peek {
+    width: 134px;
+    height: 134px;
+    top: 6px;
+  }
+
+  .stage-layout.is-solo .hints-bar {
+    margin-top: 10px;
+    gap: 9px;
+  }
+
+  .stage-layout.is-solo .hint-card {
+    min-height: 62px;
+    padding: 8px 11px;
+    gap: 4px;
+  }
+
+  .stage-layout.is-solo .hint-val {
+    font-size: 16px;
+  }
+
+  .stage-layout.is-solo .hint-card.revealed .hint-val {
+    font-size: 16.5px;
+  }
+
+  .stage-layout.is-solo .audiobar {
+    margin-top: 10px;
+    padding: 10px 13px;
+  }
+
+  .stage-layout.is-solo .controls {
+    margin-top: 7px;
+    grid-template-columns: 130px 1fr auto;
+  }
+
+  .stage-layout.is-solo .vol {
+    width: 130px;
+  }
+
+  .stage-layout.is-solo .playbtn {
+    width: 44px;
+    height: 44px;
+    font-size: 18px;
+  }
+
+  .stage-layout.is-solo .choice {
+    padding: 12px 14px;
+    font-size: 14.5px;
+  }
+
+  .stage-layout.is-solo .reveal {
+    margin-top: 0;
+    padding: 11px 14px;
+  }
+
+  .stage-layout.is-solo .actionrow {
+    margin-top: 2px;
+  }
+
+  .stage-layout.is-solo .kbd-bar {
+    margin-top: 2px;
+  }
+}
+
+/* Wide Desktop Multiplayer (>= 1180px): 3-Zone Cockpit (Media+Hints+Reactions | Choices+Actions | Leaderboard+Chat) */
+@media (min-width: 1180px) {
+  .stage-layout.is-multi .stage-cockpit {
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+    gap: 14px;
+  }
+
+  .stage-layout.is-multi .cockpit-controls .choices {
+    grid-template-columns: 1fr;
+    margin-top: 0;
+    gap: 8px;
+  }
+
+  .stage-layout.is-multi .play-area:not(.compact) {
+    grid-template-columns: 152px 1fr;
+    gap: 14px;
+    padding: 6px 0;
+  }
+
+  .stage-layout.is-multi .cover-wrap,
+  .stage-layout.is-multi .cover {
+    width: 136px;
+    height: 136px;
+  }
+
+  .stage-layout.is-multi .vinyl-peek {
+    width: 124px;
+    height: 124px;
+    top: 6px;
+  }
+
+  .stage-layout.is-multi .hints-bar {
+    margin-top: 8px;
+    gap: 7px;
+  }
+
+  .stage-layout.is-multi .hint-card {
+    min-height: 56px;
+    padding: 7px 9px;
+    gap: 3px;
+  }
+
+  .stage-layout.is-multi .hint-label {
+    font-size: 11.5px;
+  }
+
+  .stage-layout.is-multi .hint-val,
+  .stage-layout.is-multi .hint-card.revealed .hint-val {
+    font-size: 15px;
+  }
+
+  .stage-layout.is-multi .hint-card .tip {
+    font-size: 11px;
+    padding: 2px 7px;
+  }
+
+  .stage-layout.is-multi .audiobar {
+    margin-top: 8px;
+    padding: 8px 11px;
+  }
+
+  .stage-layout.is-multi .controls {
+    margin-top: 6px;
+    grid-template-columns: 115px 1fr auto;
+    gap: 6px;
+  }
+
+  .stage-layout.is-multi .vol {
+    width: 115px;
+  }
+
+  .stage-layout.is-multi .playbtn {
+    width: 40px;
+    height: 40px;
+    font-size: 16px;
+  }
+
+  .stage-layout.is-multi .iconbtn {
+    width: 34px;
+    height: 34px;
+    font-size: 15px;
+  }
+
+  .stage-layout.is-multi .reaction-dock {
+    margin-top: 8px;
+    padding-top: 8px;
+    gap: 5px;
+  }
+
+  .stage-layout.is-multi .react-btn {
+    padding: 4px 9px;
+    font-size: 12px;
+  }
+
+  .stage-layout.is-multi .react-btn .rb-ico {
+    font-size: 15px;
+  }
+
+  .stage-layout.is-multi .choice {
+    padding: 10px 12px;
+    font-size: 14px;
+  }
+
+  .stage-layout.is-multi .buzzer-panel {
+    margin-top: 0;
+    padding: 10px;
+  }
+
+  .stage-layout.is-multi .buzzer-btn {
+    padding: 12px 18px;
+    font-size: 17px;
+  }
+
+  .stage-layout.is-multi .reveal {
+    margin-top: 0;
+    padding: 10px 12px;
+  }
+
+  .stage-layout.is-multi .reveal .rtitle {
+    font-size: 16px;
+    margin-bottom: 3px;
+  }
+
+  .stage-layout.is-multi .reveal .rmeta {
+    font-size: 12.5px;
+    line-height: 1.55;
+  }
+
+  .stage-layout.is-multi .actionrow {
+    margin-top: 2px;
+  }
+
+  .stage-layout.is-multi .kbd-bar {
+    margin-top: 2px;
+    font-size: 11px;
+  }
+
+  .stage-layout.is-multi .mp-sidebar {
+    max-height: calc(100dvh - 134px);
+    overflow: hidden;
+  }
+}
+
+/* Medium Landscape (960–1179px) Multiplayer compact single-col inside stage */
+@media (min-width: 960px) and (max-width: 1179px) {
+  .stage-layout.is-multi .video-frame {
+    --stage-media-max-h: clamp(140px, 26dvh, 240px);
+  }
+  .stage-layout.is-multi .hints-bar {
+    margin-top: 7px;
+    gap: 7px;
+  }
+  .stage-layout.is-multi .hint-card {
+    min-height: 52px;
+    padding: 6px 9px;
+  }
+  .stage-layout.is-multi .audiobar {
+    margin-top: 7px;
+    padding: 7px 10px;
+  }
+  .stage-layout.is-multi .choices {
+    margin-top: 0;
+    gap: 7px;
+  }
+  .stage-layout.is-multi .choice {
+    padding: 9px 11px;
+    font-size: 13.5px;
+  }
+  .stage-layout.is-multi .reaction-dock {
+    margin-top: 6px;
+    padding-top: 6px;
+    gap: 5px;
+  }
+  .stage-layout.is-multi .react-btn {
+    padding: 4px 8px;
+    font-size: 11.5px;
+  }
+}
+
+/* Short Landscape Laptop Screens (e.g. 1366x768, 1280x720) — Guarantees Zero Scroll! */
+@media (min-width: 960px) and (max-height: 820px) {
+  .stage-card {
+    padding: 11px 14px;
+  }
+
+  .stage-layout.is-solo .video-frame {
+    --stage-media-max-h: clamp(165px, 38dvh, 305px);
+  }
+
+  .stage-layout.is-multi .video-frame {
+    --stage-media-max-h: clamp(140px, 29dvh, 235px);
+  }
+
+  .hints-bar {
+    margin-top: 6px !important;
+    gap: 6px !important;
+  }
+
+  .hint-card {
+    min-height: 48px !important;
+    padding: 6px 8px !important;
+  }
+
+  .hint-val,
+  .hint-card.revealed .hint-val {
+    font-size: 14px !important;
+  }
+
+  .audiobar {
+    margin-top: 6px !important;
+    padding: 6px 10px !important;
+  }
+
+  .playbtn {
+    width: 38px !important;
+    height: 38px !important;
+    font-size: 15px !important;
+  }
+
+  .choice {
+    padding: 8px 11px !important;
+    font-size: 13.5px !important;
+  }
+
+  .reaction-dock {
+    margin-top: 6px !important;
+    padding-top: 6px !important;
+  }
+
+  .react-btn {
+    padding: 3px 8px !important;
+    font-size: 11.5px !important;
   }
 }
 
@@ -882,8 +1247,11 @@ input[type="range"]:disabled {
   color: var(--accent);
   font-weight: 800;
   font-size: 12.5px;
-  min-height: 18px;
-  margin-top: 6px;
+  margin-top: 4px;
+}
+
+.bufmsg:empty {
+  display: none;
 }
 
 /* ---- Physical Arcade Buzzer Button ---- */

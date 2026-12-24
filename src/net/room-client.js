@@ -161,6 +161,10 @@ export class RoomClient {
         if (Number.isFinite(msg.serverTime)) {
           roomStore.clockOffsetMs = Math.round(msg.serverTime - Date.now());
         }
+        const activeCustomAvatar = roomStore.getActiveCustomAvatar();
+        if (activeCustomAvatar) {
+          this.setProfile({ customAvatar: activeCustomAvatar });
+        }
         if (this.pendingPlaylist) {
           const pl = this.pendingPlaylist;
           this.pendingPlaylist = null;
@@ -257,6 +261,7 @@ export class RoomClient {
   // ---- Typed Action Helpers ----
   updateSettings(settings) { return this.send("update_settings", { settings }); }
   setCustomPlaylist(playlist, switchMode = true) { return this.send("set_custom_playlist", { playlist, switchMode }); }
+  setProfile(profile) { return this.send("set_profile", profile); }
   setReady(ready) { return this.send("set_ready", { ready: Boolean(ready) }); }
   setSpectator(spectator) { return this.send("set_spectator", { spectator: Boolean(spectator) }); }
   startMatch() { return this.send("start_match"); }

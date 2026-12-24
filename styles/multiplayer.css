@@ -166,11 +166,38 @@
 .mp-sidebar {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
+  min-height: 0;
 }
 
 .leaderboard-card {
-  padding: 16px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+@media (min-width: 960px) {
+  .mp-sidebar > .leaderboard-card:first-child {
+    flex: 0 1 auto;
+    max-height: 46%;
+  }
+
+  .mp-sidebar > .leaderboard-card.chat-box {
+    flex: 1 1 0;
+    min-height: 180px;
+  }
+
+  .mp-sidebar .leaderboard-list {
+    overflow-y: auto;
+    padding-right: 2px;
+  }
+
+  .mp-sidebar .chat-feed {
+    flex: 1 1 0;
+    min-height: 88px;
+    height: auto;
+  }
 }
 
 .leaderboard-list {
