@@ -178,25 +178,20 @@
 }
 
 @media (min-width: 960px) {
-  .mp-sidebar > .leaderboard-card:first-child {
-    flex: 0 1 auto;
-    max-height: 46%;
-  }
-
-  .mp-sidebar > .leaderboard-card.chat-box {
-    flex: 1 1 0;
-    min-height: 180px;
-  }
-
   .mp-sidebar .leaderboard-list {
+    max-height: clamp(140px, 28dvh, 270px);
     overflow-y: auto;
     padding-right: 2px;
   }
 
   .mp-sidebar .chat-feed {
-    flex: 1 1 0;
-    min-height: 88px;
-    height: auto;
+    height: clamp(112px, 21dvh, 210px);
+    min-height: 96px;
+    overflow-y: auto;
+  }
+
+  .mp-sidebar .chat-form {
+    flex-shrink: 0;
   }
 }
 

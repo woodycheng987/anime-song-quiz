@@ -162,12 +162,12 @@ body.mode-video .stage-layout.is-solo {
 }
 
 .video-frame {
-  --stage-media-max-h: clamp(200px, 46dvh, 460px);
+  --stage-media-max-h: clamp(200px, 44dvh, 440px);
   position: relative;
   isolation: isolate;
-  width: min(100%, calc(var(--stage-media-max-h) * 16 / 9));
+  width: 100%;
   margin: 0 auto;
-  aspect-ratio: 16 / 9;
+  height: var(--stage-media-max-h);
   max-height: var(--stage-media-max-h);
   background: #111317;
   border-radius: 16px;
@@ -177,13 +177,15 @@ body.mode-video .stage-layout.is-solo {
 }
 
 .stage-layout.is-multi .video-frame {
-  --stage-media-max-h: clamp(165px, 34dvh, 345px);
+  --stage-media-max-h: clamp(170px, 34dvh, 340px);
 }
 
 @media (max-width: 959px) {
   .video-frame,
   .stage-layout.is-multi .video-frame {
     --stage-media-max-h: clamp(180px, 32dvh, 320px);
+    height: auto;
+    aspect-ratio: 16 / 9;
     width: 100%;
   }
 }
@@ -225,24 +227,26 @@ body.mode-video .stage-layout.is-solo {
   }
 
   .stage-layout.is-solo .play-area:not(.compact) {
-    grid-template-columns: 168px 1fr;
-    gap: 18px;
+    grid-template-columns: 184px 1fr;
+    gap: 20px;
     padding: 8px 0;
   }
 
   .stage-layout.is-solo .cover-wrap {
-    width: 146px;
-    height: 146px;
+    --vinyl-shift: 26px;
+    width: 144px;
+    height: 144px;
+    margin: 0;
   }
 
   .stage-layout.is-solo .cover {
-    width: 146px;
-    height: 146px;
+    width: 144px;
+    height: 144px;
   }
 
   .stage-layout.is-solo .vinyl-peek {
-    width: 134px;
-    height: 134px;
+    width: 132px;
+    height: 132px;
     top: 6px;
   }
 
@@ -318,20 +322,26 @@ body.mode-video .stage-layout.is-solo {
   }
 
   .stage-layout.is-multi .play-area:not(.compact) {
-    grid-template-columns: 152px 1fr;
-    gap: 14px;
+    grid-template-columns: 170px 1fr;
+    gap: 18px;
     padding: 6px 0;
   }
 
-  .stage-layout.is-multi .cover-wrap,
+  .stage-layout.is-multi .cover-wrap {
+    --vinyl-shift: 24px;
+    width: 132px;
+    height: 132px;
+    margin: 0;
+  }
+
   .stage-layout.is-multi .cover {
-    width: 136px;
-    height: 136px;
+    width: 132px;
+    height: 132px;
   }
 
   .stage-layout.is-multi .vinyl-peek {
-    width: 124px;
-    height: 124px;
+    width: 120px;
+    height: 120px;
     top: 6px;
   }
 
@@ -367,12 +377,12 @@ body.mode-video .stage-layout.is-solo {
 
   .stage-layout.is-multi .controls {
     margin-top: 6px;
-    grid-template-columns: 115px 1fr auto;
+    grid-template-columns: 120px 1fr 120px;
     gap: 6px;
   }
 
   .stage-layout.is-multi .vol {
-    width: 115px;
+    width: 120px;
   }
 
   .stage-layout.is-multi .playbtn {
@@ -442,8 +452,7 @@ body.mode-video .stage-layout.is-solo {
   }
 
   .stage-layout.is-multi .mp-sidebar {
-    max-height: calc(100dvh - 134px);
-    overflow: hidden;
+    overflow: visible;
   }
 }
 
@@ -608,13 +617,11 @@ body.mode-video .stage-layout.is-solo {
   border: 0;
   z-index: 1;
   pointer-events: none;
-  opacity: 0.001;
-  transition: opacity 0.2s ease;
+  backface-visibility: hidden;
 }
 
 .yt-frame.revealed iframe {
   pointer-events: auto;
-  opacity: 1;
 }
 
 .yt-frame .yt-mask {
@@ -625,6 +632,12 @@ body.mode-video .stage-layout.is-solo {
   background-color: #161c1d;
   background-image: radial-gradient(rgba(28, 201, 173, 0.14) 1.5px, transparent 1.5px);
   background-size: 20px 20px;
+  transform: translateZ(0);
+}
+
+body[data-mode="yt_playlist"] .yt-frame .yt-mask {
+  background-color: #181416;
+  background-image: radial-gradient(rgba(239, 68, 68, 0.16) 1.5px, transparent 1.5px);
 }
 
 .yt-frame.revealed .yt-mask {
@@ -751,6 +764,7 @@ body.mode-video .stage-layout.is-solo {
 }
 
 .cover-wrap {
+  --vinyl-shift: 30px;
   position: relative;
   width: 186px;
   height: 186px;
@@ -778,13 +792,13 @@ body.mode-video .stage-layout.is-solo {
 }
 
 .cover-wrap.is-playing .vinyl-peek {
-  transform: translateX(34px);
+  transform: translateX(var(--vinyl-shift));
   animation: vinylSpin 7s linear infinite;
 }
 
 @keyframes vinylSpin {
-  from { transform: translateX(34px) rotate(0deg); }
-  to { transform: translateX(34px) rotate(360deg); }
+  from { transform: translateX(var(--vinyl-shift)) rotate(0deg); }
+  to { transform: translateX(var(--vinyl-shift)) rotate(360deg); }
 }
 
 .cover {
