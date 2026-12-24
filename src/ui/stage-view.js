@@ -321,9 +321,9 @@ export function resetHintCards({ isMultiplayer = false, hintsMode = "auto", canC
   el("fact-year").classList.toggle("hidden", !hasYear);
 
   const specs = [
-    ["fact-year", "f-year", "tip-year", "50% 時間自動公開"],
-    ["fact-song", "f-song", "tip-song", "揭曉時公開"],
-    ["fact-artist", "f-artist", "tip-artist", "25% 時間自動公開"],
+    ["fact-year", "f-year", "tip-year", "50%公開"],
+    ["fact-song", "f-song", "tip-song", "揭曉公開"],
+    ["fact-artist", "f-artist", "tip-artist", "25%公開"],
   ];
 
   for (const [cardId, valId, tipId, autoText] of specs) {
