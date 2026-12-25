@@ -965,7 +965,7 @@ body[data-mode="yt_playlist"] .yt-frame .yt-mask {
   user-select: none;
   -webkit-user-select: none;
   touch-action: manipulation;
-  transition: border-color 0.14s ease, background-color 0.14s ease, box-shadow 0.1s ease;
+  transition: transform 0.12s cubic-bezier(0.22, 1.3, 0.36, 1), border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.12s ease;
 }
 
 .hint-card.can-click {
@@ -973,14 +973,22 @@ body[data-mode="yt_playlist"] .yt-frame .yt-mask {
   background: var(--surface-1);
 }
 
+.hint-card.can-click::after {
+  content: "";
+  position: absolute;
+  inset: -4px 0;
+  border-radius: inherit;
+}
+
 .hint-card.can-click:hover {
   border-color: var(--accent);
-  background: var(--surface-elevated);
-  box-shadow: 0 4px 0 var(--accent-border);
+  transform: translateY(-2px);
+  box-shadow: 0 5px 0 var(--accent-border);
 }
 
 .hint-card.can-click:active {
-  box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.08), 0 1px 0 var(--lip-soft);
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--lip-soft);
 }
 
 .hint-card.revealed {
@@ -1290,6 +1298,7 @@ input[type="range"]:disabled {
 }
 
 .buzzer-btn {
+  position: relative;
   flex: 1;
   min-width: 220px;
   border: 2px solid rgba(255, 255, 255, 0.35);
@@ -1304,18 +1313,26 @@ input[type="range"]:disabled {
   -webkit-user-select: none;
   touch-action: manipulation;
   background: #e12d4b;
-  box-shadow: 0 6px 0 #97172d, 0 12px 24px rgba(225, 45, 75, 0.28);
-  transition: box-shadow 0.08s ease, background-color 0.12s ease, filter 0.08s ease;
+  box-shadow: 0 7px 0 #97172d, 0 12px 24px rgba(225, 45, 75, 0.28);
+  transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.12s ease;
+}
+
+.buzzer-btn::after {
+  content: "";
+  position: absolute;
+  inset: -6px 0;
+  border-radius: inherit;
 }
 
 .buzzer-btn:hover:not(:disabled) {
   background: #ee3353;
-  box-shadow: 0 7px 0 #97172d, 0 14px 28px rgba(225, 45, 75, 0.36);
+  transform: translateY(-2px);
+  box-shadow: 0 9px 0 #97172d, 0 14px 28px rgba(225, 45, 75, 0.34);
 }
 
 .buzzer-btn:active:not(:disabled) {
-  background: #cf2441;
-  box-shadow: inset 0 3px 0 rgba(0, 0, 0, 0.18), 0 2px 0 #97172d;
+  transform: translateY(5px);
+  box-shadow: 0 2px 0 #97172d;
 }
 
 .buzzer-btn:disabled {
@@ -1369,16 +1386,16 @@ input[type="range"]:disabled {
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
   box-shadow: 0 4px 0 var(--lip-soft);
-  transition: border-color 0.1s ease, background-color 0.1s ease, box-shadow 0.08s ease, opacity 0.12s ease;
+  transition: transform 0.1s cubic-bezier(0.22, 1.35, 0.36, 1), border-color 0.12s ease, background-color 0.12s ease, box-shadow 0.1s ease, opacity 0.12s ease;
   line-height: 1.4;
   word-break: break-word;
 }
 
-/* Invisible slight hit-buffer so fast edge clicks never miss */
+/* Non-overlapping 3px vertical hit-buffer keeps touch clicks rock-steady during 3D press physics */
 .choice::after {
   content: "";
   position: absolute;
-  inset: -2px 0;
+  inset: -3px 0;
   border-radius: inherit;
   pointer-events: auto;
 }
@@ -1394,13 +1411,13 @@ input[type="range"]:disabled {
 .choice:hover:not(:disabled) {
   border-color: var(--pad-color);
   background: var(--surface-elevated);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--pad-color) 28%, transparent), 0 4px 0 var(--lip-soft);
+  transform: translateY(-3px);
+  box-shadow: 0 7px 0 var(--lip-soft);
 }
 
 .choice:active:not(:disabled) {
-  border-color: var(--pad-color);
-  background: color-mix(in srgb, var(--pad-color) 11%, var(--surface-1));
-  box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.1), 0 1px 0 var(--lip-soft);
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--lip-soft);
 }
 
 .choice:disabled {
@@ -1449,10 +1466,25 @@ input[type="range"]:disabled {
   border-left-color: var(--party);
   background: var(--party-soft);
   box-shadow: 0 0 0 3px var(--party-border), 0 3px 0 var(--party-lip);
+  transform: translateY(-1px);
+  animation: padPressLock 0.22s cubic-bezier(0.22, 1.4, 0.36, 1);
 }
 
 .choice.locked.pending-lock {
-  opacity: 0.92;
+  opacity: 0.96;
+}
+
+@keyframes padPressLock {
+  0% {
+    transform: translateY(3px) scale(0.985);
+    box-shadow: 0 0 0 2px var(--party-border), 0 1px 0 var(--party-lip);
+  }
+  65% {
+    transform: translateY(-2px) scale(1.012);
+  }
+  100% {
+    transform: translateY(-1px) scale(1);
+  }
 }
 
 .choice.locked .kbd {
@@ -1658,6 +1690,7 @@ input[type="range"]:disabled {
 }
 
 .react-btn {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -1673,7 +1706,14 @@ input[type="range"]:disabled {
   -webkit-user-select: none;
   touch-action: manipulation;
   box-shadow: 0 3px 0 var(--lip-soft);
-  transition: border-color 0.1s ease, background-color 0.1s ease, box-shadow 0.08s ease;
+  transition: transform 0.1s cubic-bezier(0.22, 1.4, 0.36, 1), border-color 0.12s ease, background-color 0.12s ease, box-shadow 0.1s ease;
+}
+
+.react-btn::after {
+  content: "";
+  position: absolute;
+  inset: -4px 0;
+  border-radius: inherit;
 }
 
 .react-btn .rb-ico {
@@ -1685,11 +1725,13 @@ input[type="range"]:disabled {
   border-color: var(--party);
   background: var(--party-soft);
   color: var(--party);
-  box-shadow: 0 3px 0 var(--party-border);
+  transform: translateY(-3px);
+  box-shadow: 0 5px 0 var(--party-border);
 }
 
 .react-btn:active {
-  box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.08), 0 1px 0 var(--party-border);
+  transform: translateY(2px) scale(0.95);
+  box-shadow: none;
 }
 
 /* ---- Solo History ---- */

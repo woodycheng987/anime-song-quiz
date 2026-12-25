@@ -615,11 +615,12 @@ class MultiEngine {
   _applyChoiceLockVisual(choiceId, isPending = false) {
     document.querySelectorAll("#choices .choice").forEach(c => {
       c.disabled = true;
-      c.classList.remove("locked", "pending-lock", "dim");
       if (c.dataset.aid === String(choiceId)) {
+        c.classList.remove("dim");
         c.classList.add("locked");
-        if (isPending) c.classList.add("pending-lock");
+        c.classList.toggle("pending-lock", isPending);
       } else {
+        c.classList.remove("locked", "pending-lock");
         c.classList.add("dim");
       }
     });
