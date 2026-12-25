@@ -262,7 +262,7 @@ export function buildTitleFirstCharHint(title) {
   const clean = String(title || "").trim();
   if (!clean) return "（無資料）";
   const chars = [...clean];
-  return `「${chars[0]}…」・共 ${chars.length} 字`;
+  return `共 ${chars.length} 字`;
 }
 
 function formatYtApiError(status, body) {

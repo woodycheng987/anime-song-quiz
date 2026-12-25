@@ -264,7 +264,7 @@ test("buildCustomYtDeck generates zero-repeat choices and reserves spares", () =
     assert.equal(q.mode, "yt_playlist");
     assert.equal(q.choices.length, 4);
     assert.ok(q.ytRandomStartSec >= 25 && q.ytRandomStartSec <= 74);
-    assert.match(q.artists, /「S…」・共 \d+ 字/);
+    assert.match(q.artists, /^共 \d+ 字$/);
     for (const c of q.choices) {
       assert.equal(seenChoiceIds.has(c.id), false);
       seenChoiceIds.add(c.id);
@@ -287,7 +287,7 @@ test("parseYoutubePlaylistId, cleanYoutubeTrackTitle, and buildTitleFirstCharHin
 
   assert.equal(cleanYoutubeTrackTitle("YOASOBI「アイドル」 [Official Music Video] (4K)"), "YOASOBI「アイドル」");
   assert.equal(cleanYoutubeTrackTitle("米津玄師 - Lemon 【公式MV】"), "米津玄師 - Lemon");
-  assert.equal(buildTitleFirstCharHint("紅蓮華"), "「紅…」・共 3 字");
+  assert.equal(buildTitleFirstCharHint("紅蓮華"), "共 3 字");
 });
 
 test("Custom YouTube playlist supports up to 2,000 tracks end-to-end (50 rounds x 6 unique choices)", () => {

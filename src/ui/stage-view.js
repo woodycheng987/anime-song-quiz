@@ -26,7 +26,7 @@ export function applyStageModeLayout(mode, { isMultiplayer = false, rulePreset =
   const flYear = el("fl-year");
   if (flYear) flYear.textContent = isYtPl ? "上傳年份" : "播出年份";
   el("fl-song").textContent = isYtPl ? "頻道名稱" : (isVoca ? "P主名稱" : "歌曲名稱");
-  el("fl-artist").textContent = isYtPl ? "字數與首字" : (isVoca ? "VOCALOID 歌手" : "演唱歌手");
+  el("fl-artist").textContent = isYtPl ? "歌名字數" : (isVoca ? "VOCALOID 歌手" : "演唱歌手");
 
   const ytBadge = el("yt-badge");
   if (ytBadge) {

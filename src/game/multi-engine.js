@@ -780,7 +780,7 @@ class MultiEngine {
     const labelMap = {
       year: mode === "yt_playlist" ? "上傳年份" : "播出年份",
       song: mode === "yt_playlist" ? "頻道名稱" : (mode === "vocaloid" ? "P主名稱" : "歌曲名稱"),
-      artist: mode === "yt_playlist" ? "字數與首字" : (mode === "vocaloid" ? "VOCALOID 歌手" : "演唱歌手"),
+      artist: mode === "yt_playlist" ? "歌名字數" : (mode === "vocaloid" ? "VOCALOID 歌手" : "演唱歌手"),
     };
     const label = labelMap[hintType];
     if (!label) return;

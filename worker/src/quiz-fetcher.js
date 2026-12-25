@@ -816,12 +816,11 @@ export async function fetchMatchDeck(settings, fetchImpl = fetch, env = {}) {
   return { deck, vocaSpares };
 }
 
-function buildTitleFirstCharHint(title) {
+function buildTitleLengthHint(title) {
   const clean = String(title || "").trim();
   if (!clean) return "（無資料）";
   const chars = [...clean];
-  const first = chars[0] || "";
-  return `「${first}…」・共 ${chars.length} 字`;
+  return `共 ${chars.length} 字`;
 }
 
 /**
@@ -852,7 +851,7 @@ export function buildCustomYtDeck(playlist, settings) {
       year: tr.year || null,
       type: tr.source ? `YT 歌單 · ${tr.source}` : `YT 歌單 · ${playlist.title}`,
       songTitle: tr.channel || "（無頻道資料）",
-      artists: buildTitleFirstCharHint(tr.title),
+      artists: buildTitleLengthHint(tr.title),
       cover: null,
       ytIds: [tr.ytId],
       ytIdx: 0,
