@@ -228,7 +228,12 @@ export function sanitizeCustomPlaylist(raw) {
       .slice(0, 60) || "（無頻道資料）";
     const yr = parseInt(item.year, 10);
     const year = Number.isFinite(yr) && yr >= 1950 && yr <= nowY + 1 ? yr : null;
-    tracks.push({ ytId, title: tName, channel, year });
+    const source = typeof item.source === "string"
+      ? item.source.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 40)
+      : "";
+    const cleanTrack = { ytId, title: tName, channel, year };
+    if (source) cleanTrack.source = source;
+    tracks.push(cleanTrack);
     if (tracks.length >= MAX_CUSTOM_PLAYLIST_TRACKS) break;
   }
   if (!tracks.length) return null;

@@ -96,6 +96,118 @@ export function updateSavedPlaylistTracks(playlistId, tracks) {
   return savePlaylists(next);
 }
 
+export function removeTrackFromPlaylists(playlistIds, ytId) {
+  const idSet = new Set(Array.isArray(playlistIds) ? playlistIds : [playlistIds]);
+  const list = loadSavedPlaylists();
+  const next = list
+    .map(p => (idSet.has(p.id) ? { ...p, tracks: p.tracks.filter(x => x.ytId !== ytId) } : p))
+    .filter(p => Array.isArray(p.tracks) && p.tracks.length > 0);
+  return savePlaylists(next);
+}
+
+/**
+ * Merges 1 or more saved YouTube playlists into a single deduplicated playlist.
+ * When mixing 2+ playlists, tracks are interleaved round-robin across playlists
+ * so every selected playlist is fairly represented even when hitting the 2,000 cap,
+ * and each track carries its originating playlist name in `source`.
+ */
+export function mergeYoutubePlaylists(selectedList, { maxTracks = MAX_PLAYLIST_TRACKS } = {}) {
+  const valid = (Array.isArray(selectedList) ? selectedList : [])
+    .filter(p => p && Array.isArray(p.tracks) && p.tracks.length > 0);
+  if (!valid.length) return null;
+
+  const limit = Math.min(MAX_PLAYLIST_TRACKS, Math.max(10, Number(maxTracks) || MAX_PLAYLIST_TRACKS));
+
+  if (valid.length === 1) {
+    const only = valid[0];
+    const seen = new Set();
+    const tracks = [];
+    let duplicateCount = 0;
+    for (const tr of only.tracks) {
+      if (!tr || !YT_ID_RE.test(tr.ytId) || !tr.title) continue;
+      if (seen.has(tr.ytId)) {
+        duplicateCount++;
+        continue;
+      }
+      seen.add(tr.ytId);
+      tracks.push({ ytId: tr.ytId, title: tr.title, channel: tr.channel, year: tr.year ?? null });
+    }
+    const truncated = tracks.length > limit;
+    return {
+      id: only.id,
+      title: only.title,
+      tracks: truncated ? tracks.slice(0, limit) : tracks,
+      sourceCount: 1,
+      sourceTitles: [only.title],
+      duplicateCount,
+      truncated,
+    };
+  }
+
+  // Multi-playlist mix: deduplicate across all playlists while keeping per-playlist buckets
+  const seen = new Set();
+  const buckets = [];
+  let duplicateCount = 0;
+  let totalUnique = 0;
+
+  for (const pl of valid) {
+    const srcLabel = String(pl.title || "歌單").trim().slice(0, 40) || "歌單";
+    const bucket = [];
+    for (const tr of pl.tracks) {
+      if (!tr || !YT_ID_RE.test(tr.ytId) || !tr.title) continue;
+      if (seen.has(tr.ytId)) {
+        duplicateCount++;
+        continue;
+      }
+      seen.add(tr.ytId);
+      totalUnique++;
+      bucket.push({
+        ytId: tr.ytId,
+        title: tr.title,
+        channel: tr.channel,
+        year: tr.year ?? null,
+        source: srcLabel,
+      });
+    }
+    if (bucket.length) buckets.push(bucket);
+  }
+
+  if (!buckets.length) return null;
+
+  // Round-robin interleave so preview shows all playlists & 2,000 cap never starves any playlist
+  const merged = [];
+  const cursors = buckets.map(() => 0);
+  while (merged.length < limit) {
+    let progressed = false;
+    for (let i = 0; i < buckets.length && merged.length < limit; i++) {
+      if (cursors[i] < buckets[i].length) {
+        merged.push(buckets[i][cursors[i]++]);
+        progressed = true;
+      }
+    }
+    if (!progressed) break;
+  }
+
+  const names = valid.map(p => String(p.title || "歌單").trim()).filter(Boolean);
+  let title;
+  if (names.length === 2) {
+    title = `${names[0]} ＋ ${names[1]}`;
+  } else {
+    title = `${names[0]} ＋ ${names[1]} 等 ${names.length} 份歌單`;
+  }
+  title = title.slice(0, 60);
+
+  return {
+    id: `mix_${valid.map(p => p.id).join("_")}`,
+    title,
+    tracks: merged,
+    sourceCount: valid.length,
+    sourceTitles: names,
+    duplicateCount,
+    truncated: totalUnique > limit,
+  };
+}
+
 /**
  * Extracts a YouTube playlist ID from a full URL (youtube.com, music.youtube.com,
  * youtu.be) or a raw playlist ID string (PL..., OLAK5uy_..., UU..., etc.).
@@ -322,7 +434,7 @@ export function playlistToSoloQuestions(playlist) {
       animeDisplay: tr.title,
       animeRomaji: "",
       year: tr.year || null,
-      type: `YT 歌單 · ${plTitle}`,
+      type: tr.source ? `YT 歌單 · ${tr.source}` : `YT 歌單 · ${plTitle}`,
       songTitle: tr.channel || "YouTube 頻道",
       artists: buildTitleFirstCharHint(tr.title),
       ytIds: [tr.ytId],

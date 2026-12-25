@@ -850,7 +850,7 @@ export function buildCustomYtDeck(playlist, settings) {
       animeDisplay: tr.title,
       animeRomaji: null,
       year: tr.year || null,
-      type: `YT 歌單 · ${playlist.title}`,
+      type: tr.source ? `YT 歌單 · ${tr.source}` : `YT 歌單 · ${playlist.title}`,
       songTitle: tr.channel || "（無頻道資料）",
       artists: buildTitleFirstCharHint(tr.title),
       cover: null,

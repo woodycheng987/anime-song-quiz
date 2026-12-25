@@ -16,7 +16,7 @@
   </script>
   <link rel="stylesheet" href="styles/tokens.css?v=2">
   <link rel="stylesheet" href="styles/base.css?v=2">
-  <link rel="stylesheet" href="styles/layout.css?v=2">
+  <link rel="stylesheet" href="styles/layout.css?v=3">
   <link rel="stylesheet" href="styles/stage.css?v=3">
   <link rel="stylesheet" href="styles/multiplayer.css?v=2">
 </head>
@@ -323,7 +323,7 @@
         </div>
         <h1>YouTube 自訂歌單 <span class="hl">猜歌工作坊</span></h1>
         <p>
-          貼上你的 YouTube 或 YouTube Music 歌單連結，透過你自己的 YouTube Data API v3 金鑰直接於瀏覽器匯入（最多 2,000 首）。支援單人盲聽練歌，或一鍵建立多人派對房與朋友搶答——<strong>只有房主需要匯入歌單，朋友免設金鑰即可一起玩！</strong>
+          貼上你的 YouTube 或 YouTube Music 歌單連結，透過你自己的 YouTube Data API v3 金鑰直接於瀏覽器匯入，<strong>可同時勾選多份不同歌單自動去重混搭出題（合計最多 2,000 首）</strong>。支援單人盲聽練歌，或一鍵建立多人派對房與朋友搶答——<strong>只有房主需要匯入歌單，朋友免設金鑰即可一起玩！</strong>
         </p>
       </section>
 
@@ -373,9 +373,15 @@
           </div>
 
           <div class="sub-block">
-            <div class="row-between" style="margin-bottom:8px">
+            <div class="row-between" style="margin-bottom:6px;gap:8px;flex-wrap:wrap">
               <h4 style="margin:0">📚 本機已儲存歌單</h4>
-              <span class="badge neutral" id="yt-saved-count">0 份</span>
+              <div class="row" style="gap:6px">
+                <button type="button" class="btn btn-secondary sm hidden" id="btn-yt-select-all">🎲 全選混搭</button>
+                <span class="badge neutral" id="yt-saved-count">0 份</span>
+              </div>
+            </div>
+            <div class="field-hint hidden" id="yt-mix-tip" style="margin-top:0;margin-bottom:8px">
+              💡 可同時勾選 2 份以上歌單，自動合併去重、混搭抽題！
             </div>
             <div class="yt-saved-list" id="yt-saved-list"></div>
           </div>
@@ -402,7 +408,8 @@
                 </h4>
                 <span class="badge good" id="yt-selected-count">0 首</span>
               </div>
-              <input type="search" id="yt-track-search" class="full" placeholder="🔍 搜尋曲目或頻道（可點右側 ✕ 剔除不想考的影片）">
+              <div class="yt-mix-banner hidden" id="yt-mix-banner"></div>
+              <input type="search" id="yt-track-search" class="full" placeholder="🔍 搜尋曲目、頻道或來源歌單（可點右側 ✕ 剔除不想考的影片）">
               <div class="field-hint hidden" id="yt-track-min-warn" style="color:var(--bad-ink);font-weight:800"></div>
               <div class="yt-track-list" id="yt-track-list"></div>
             </div>
@@ -722,10 +729,13 @@
               尚未載入歌單
             </div>
             <div id="lobby-yt-host-controls" class="hidden" style="margin-top:10px">
-              <label class="field-label" for="lobby-yt-picker">從房主本機歌單挑選並同步到房間（朋友免金鑰）</label>
-              <div class="row">
-                <select id="lobby-yt-picker" class="grow"></select>
-                <button type="button" class="btn btn-primary sm" id="btn-lobby-yt-load">📤 載入</button>
+              <div class="row-between" style="margin-bottom:6px;gap:8px">
+                <span class="field-label" style="margin:0">勾選 1 份或多份本機歌單混搭同步（朋友免金鑰）</span>
+                <button type="button" class="btn btn-ghost sm hidden" id="btn-lobby-yt-select-all">🎲 全選混搭</button>
+              </div>
+              <div class="lobby-yt-checklist" id="lobby-yt-checklist"></div>
+              <div class="row" style="margin-top:8px">
+                <button type="button" class="btn btn-primary sm full" id="btn-lobby-yt-load">📤 同步所選歌單到房間</button>
               </div>
               <div class="field-hint" id="lobby-yt-empty-tip"></div>
             </div>

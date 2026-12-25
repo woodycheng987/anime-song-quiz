@@ -5,7 +5,7 @@
 
 import { el, clear, h, copyText, showToast, renderAvatarEl } from "./dom.js";
 import { NOW_YEAR, CHOICES_BY_DIFF } from "../state/solo-store.js";
-import { loadSavedPlaylists } from "../api/youtube-playlist.js";
+import { loadSavedPlaylists, mergeYoutubePlaylists } from "../api/youtube-playlist.js";
 import { roomStore } from "../state/room-store.js";
 import { roomClient } from "../net/room-client.js";
 import { soundFx } from "../net/sound-fx.js";
@@ -14,6 +14,65 @@ const RULE_DESCS = {
   speed: "全體獨立作答：基礎 100＋速度最高 +100＋⚡首位答對 +40（連勝微幅 +5/題封頂 +25）；落後享🔥追分加成（最高 +75）且終盤衝刺 ×1.5 倍！",
   buzzer: "搶按 🔔 搶答取得 5 秒專屬權！答對 200 分（連勝微幅 +5 封頂 +25），落後享🔥追分（最高 +75）＋終盤 ×1.5 倍；答錯扣 50 分由他人續搶！",
 };
+
+let lobbyYtPickedIds = new Set();
+let lobbyYtBootstrapped = false;
+
+function renderLobbyYtChecklist() {
+  const listEl = el("lobby-yt-checklist");
+  const loadBtn = el("btn-lobby-yt-load");
+  const selAllBtn = el("btn-lobby-yt-select-all");
+  const tipEl = el("lobby-yt-empty-tip");
+  if (!listEl) return;
+
+  const saved = loadSavedPlaylists();
+  const validIds = new Set(saved.map(p => p.id));
+  for (const id of [...lobbyYtPickedIds]) {
+    if (!validIds.has(id)) lobbyYtPickedIds.delete(id);
+  }
+  if (!lobbyYtBootstrapped && saved.length > 0 && lobbyYtPickedIds.size === 0) {
+    lobbyYtPickedIds.add(saved[0].id);
+    lobbyYtBootstrapped = true;
+  }
+
+  clear(listEl);
+  for (const pl of saved) {
+    const checked = lobbyYtPickedIds.has(pl.id);
+    const cb = h("input", {
+      type: "checkbox",
+      class: "yt-pl-check",
+      onChange: e => {
+        if (e.target.checked) lobbyYtPickedIds.add(pl.id);
+        else lobbyYtPickedIds.delete(pl.id);
+        soundFx.click();
+        renderLobbyYtChecklist();
+      },
+    });
+    cb.checked = checked;
+    listEl.appendChild(h("label", { class: `lobby-yt-check-item ${checked ? "checked" : ""}` }, [
+      cb,
+      h("span", { class: "lobby-yt-check-name", text: pl.title }),
+      h("span", { class: "lobby-yt-check-cnt", text: `${pl.tracks.length.toLocaleString()} 首` }),
+    ]));
+  }
+
+  const pickedCount = lobbyYtPickedIds.size;
+  if (selAllBtn) {
+    selAllBtn.classList.toggle("hidden", saved.length < 2);
+    selAllBtn.textContent = pickedCount === saved.length ? "☑️ 只選第一份" : "🎲 全選混搭";
+  }
+  if (loadBtn) {
+    loadBtn.disabled = saved.length === 0 || pickedCount === 0;
+    loadBtn.textContent = pickedCount > 1
+      ? `📤 同步這 ${pickedCount} 份混搭歌單到房間`
+      : "📤 同步所選歌單到房間";
+  }
+  if (tipEl) {
+    tipEl.textContent = saved.length === 0
+      ? "你尚未匯入任何 YouTube 歌單：請先離開房間到頂部「📺 YT 歌單」頁匯入，再一鍵開房！"
+      : "勾選 2 份以上歌單即可自動去重混搭，點擊上方「📤 同步」立即替換房間題庫。";
+  }
+}
 
 function getInviteUrl(roomCode) {
   const base = location.href.split("?")[0].split("#")[0];
@@ -121,18 +180,34 @@ export function initLobbyView({ onLeave }) {
   el("lobby-voca-pool").onchange = e => sendHostSettingsPatch({ vocaPool: e.target.value });
   el("lobby-voca-start").onchange = e => sendHostSettingsPatch({ vocaStartPoint: e.target.value });
   el("lobby-yt-start").onchange = e => sendHostSettingsPatch({ ytStartPoint: e.target.value });
+  const lobbySelAllBtn = el("btn-lobby-yt-select-all");
+  if (lobbySelAllBtn) {
+    lobbySelAllBtn.onclick = () => {
+      if (!roomStore.isHost()) return;
+      const saved = loadSavedPlaylists();
+      if (saved.length < 2) return;
+      soundFx.click();
+      if (lobbyYtPickedIds.size === saved.length) {
+        lobbyYtPickedIds = new Set([saved[0].id]);
+      } else {
+        lobbyYtPickedIds = new Set(saved.map(p => p.id));
+      }
+      renderLobbyYtChecklist();
+    };
+  }
   el("btn-lobby-yt-load").onclick = () => {
     if (!roomStore.isHost()) return;
-    const pickedId = el("lobby-yt-picker").value;
     const saved = loadSavedPlaylists();
-    const pl = saved.find(p => p.id === pickedId);
-    if (!pl) {
-      showToast("找不到選擇的本機歌單，請先在「📺 YT 歌單」工作坊匯入", "warn");
+    const picked = saved.filter(p => lobbyYtPickedIds.has(p.id));
+    const merged = mergeYoutubePlaylists(picked);
+    if (!merged) {
+      showToast("請至少勾選 1 份本機歌單，或先到「📺 YT 歌單」工作坊匯入", "warn");
       return;
     }
     soundFx.click();
-    roomClient.setCustomPlaylist({ title: pl.title, tracks: pl.tracks }, true);
-    showToast(`📤 正在同步歌單「${pl.title}」到房間…`, "good");
+    roomClient.setCustomPlaylist({ title: merged.title, tracks: merged.tracks }, true);
+    const kind = picked.length > 1 ? `混搭歌單「${merged.title}」` : `歌單「${merged.title}」`;
+    showToast(`📤 正在同步${kind}（${merged.tracks.length.toLocaleString()} 首）到房間…`, "good");
   };
 
   for (const btn of document.querySelectorAll("#lobby-year-presets .chip")) {
@@ -393,19 +468,7 @@ export function renderLobby() {
     const hostCtrl = el("lobby-yt-host-controls");
     hostCtrl.classList.toggle("hidden", !isHost);
     if (isHost) {
-      const saved = loadSavedPlaylists();
-      const picker = el("lobby-yt-picker");
-      const prevVal = picker.value;
-      clear(picker);
-      for (const pl of saved) {
-        picker.add(new Option(`${pl.title}（${pl.tracks.length} 首）`, pl.id));
-      }
-      if (prevVal && saved.some(p => p.id === prevVal)) picker.value = prevVal;
-      picker.disabled = saved.length === 0;
-      el("btn-lobby-yt-load").disabled = saved.length === 0;
-      el("lobby-yt-empty-tip").textContent = saved.length === 0
-        ? "你尚未匯入任何 YouTube 歌單：請先離開房間到頂部「📺 YT 歌單」頁匯入，再一鍵開房！"
-        : "若剛新增歌單，切換或點選「📤 載入」即可即時替換房間題庫。";
+      renderLobbyYtChecklist();
     }
   }
 

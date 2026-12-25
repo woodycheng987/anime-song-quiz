@@ -22,6 +22,8 @@ import {
 import { assignUniqueChoices, buildCustomYtDeck } from "../worker/src/quiz-fetcher.js";
 import {
   MAX_PLAYLIST_TRACKS,
+  mergeYoutubePlaylists,
+  playlistToSoloQuestions,
   parseYoutubePlaylistId,
   cleanYoutubeTrackTitle,
   buildTitleFirstCharHint,
@@ -316,4 +318,76 @@ test("Custom YouTube playlist supports up to 2,000 tracks end-to-end (50 rounds 
     }
   }
   assert.equal(seenChoiceIds.size, 300);
+});
+
+test("mergeYoutubePlaylists mixes multiple playlists with dedup, source tags, and fair 2,000 cap", () => {
+  const plA = {
+    id: "ytpl_A",
+    title: "西洋",
+    tracks: [
+      { ytId: "aaaaaaaaaa1", title: "Pop 1", channel: "Ch A", year: 2020 },
+      { ytId: "shared00001", title: "Shared Hit", channel: "Ch S", year: 2021 },
+      { ytId: "aaaaaaaaaa2", title: "Pop 2", channel: "Ch A", year: 2022 },
+    ],
+  };
+  const plB = {
+    id: "ytpl_B",
+    title: "宅宅歌單",
+    tracks: [
+      { ytId: "bbbbbbbbbb1", title: "Anime 1", channel: "Ch B", year: 2023 },
+      { ytId: "shared00001", title: "Shared Hit Dup", channel: "Ch S", year: 2021 },
+      { ytId: "bbbbbbbbbb2", title: "Anime 2", channel: "Ch B", year: 2024 },
+    ],
+  };
+
+  const mixed = mergeYoutubePlaylists([plA, plB]);
+  assert.ok(mixed);
+  assert.equal(mixed.title, "西洋 ＋ 宅宅歌單");
+  assert.equal(mixed.sourceCount, 2);
+  assert.equal(mixed.duplicateCount, 1);
+  assert.equal(mixed.truncated, false);
+  assert.equal(mixed.tracks.length, 5);
+  // Round-robin interleaved: A[0], B[0], A[1], B[1], A[2]
+  assert.equal(mixed.tracks[0].source, "西洋");
+  assert.equal(mixed.tracks[1].source, "宅宅歌單");
+
+  // Solo questions and Worker deck preserve per-track source label
+  const soloQs = playlistToSoloQuestions(mixed);
+  assert.equal(soloQs[0].type, "YT 歌單 · 西洋");
+  assert.equal(soloQs[1].type, "YT 歌單 · 宅宅歌單");
+
+  const sanitized = sanitizeCustomPlaylist({ title: mixed.title, tracks: mixed.tracks });
+  assert.equal(sanitized.tracks[0].source, "西洋");
+  const { deck } = buildCustomYtDeck(sanitized, { rounds: 5, difficulty: "easy" });
+  assert.ok(deck.some(q => q.type === "YT 歌單 · 西洋"));
+  assert.ok(deck.some(q => q.type === "YT 歌單 · 宅宅歌單"));
+
+  // Fair cap when combined tracks > 2,000: smaller playlist (500) is NOT starved by larger (1,800)
+  const bigA = {
+    id: "ytpl_bigA",
+    title: "超大歌單A",
+    tracks: Array.from({ length: 1800 }, (_, i) => ({
+      ytId: `a${String(i).padStart(10, "0")}`,
+      title: `Track A${i}`,
+      channel: "ChA",
+      year: 2020,
+    })),
+  };
+  const midB = {
+    id: "ytpl_midB",
+    title: "歌單B",
+    tracks: Array.from({ length: 500 }, (_, i) => ({
+      ytId: `b${String(i).padStart(10, "0")}`,
+      title: `Track B${i}`,
+      channel: "ChB",
+      year: 2021,
+    })),
+  };
+  const capped = mergeYoutubePlaylists([bigA, midB]);
+  assert.equal(capped.tracks.length, 2000);
+  assert.equal(capped.truncated, true);
+  const countB = capped.tracks.filter(t => t.source === "歌單B").length;
+  const countA = capped.tracks.filter(t => t.source === "超大歌單A").length;
+  assert.equal(countB, 500);
+  assert.equal(countA, 1500);
 });
