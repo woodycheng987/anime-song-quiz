@@ -125,7 +125,7 @@ export class YouTubeAudioAdapter extends EventTarget {
       start: String(Math.max(0, Math.floor(startSeconds || 0))),
       origin: location.origin,
     });
-    iframe.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(videoId)}?${params.toString()}`;
+    iframe.src = `https://www.youtube.com/embed/${encodeURIComponent(videoId)}?${params.toString()}`;
     this.holder.textContent = "";
     this.holder.appendChild(iframe);
 
