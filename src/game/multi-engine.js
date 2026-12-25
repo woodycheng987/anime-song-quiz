@@ -35,7 +35,11 @@ class MultiEngine {
     this.timerPaused = false;
     this.lastTickSec = -1;
     this.currentRound = null;
+    this.roundPhase = "IDLE";
     this.roundStartedServerMs = 0;
+    this.mediaPrepareInFlight = false;
+    this.pendingStartPlayback = null;
+    this.pendingSubmit = null;
     this.callbacks = {
       onViewChange: () => {},
       onRenderLobby: () => {},
@@ -59,7 +63,19 @@ class MultiEngine {
       mediaController.startSynchronizedPlayback(elapsedSec);
     };
 
-    el("buzzer-btn").onclick = () => this.triggerBuzz();
+    const buzzBtn = el("buzzer-btn");
+    let lastBuzzMouseDownAt = 0;
+    buzzBtn.addEventListener("pointerdown", e => {
+      if (buzzBtn.disabled || buzzBtn.classList.contains("hidden")) return;
+      if (e.pointerType === "mouse" && e.button === 0) {
+        lastBuzzMouseDownAt = Date.now();
+        this.triggerBuzz();
+      }
+    });
+    buzzBtn.onclick = e => {
+      if (e && e.detail > 0 && Date.now() - lastBuzzMouseDownAt < 500) return;
+      this.triggerBuzz();
+    };
     el("mp-host-next-btn").onclick = () => roomClient.nextRound();
     el("mp-host-lobby-btn").onclick = () => roomClient.returnToLobby();
     el("btn-match-leave").onclick = () => this.leaveRoom();
@@ -89,11 +105,15 @@ class MultiEngine {
 
   leaveRoom() {
     this._stopTimer();
+    this._clearPendingSubmit();
     mediaController.stopAll();
     roomClient.disconnect(true);
     roomStore.reset();
     this.active = false;
     this.currentRound = null;
+    this.roundPhase = "IDLE";
+    this.mediaPrepareInFlight = false;
+    this.pendingStartPlayback = null;
     this.callbacks.onLeftRoom();
   }
 
@@ -172,8 +192,15 @@ class MultiEngine {
 
     roomClient.on("round_prepare", async msg => {
       this._stopTimer();
+      // Preserve an in-flight submission only if this is a mid-round reconnect resync for the SAME round
+      if (!this.pendingSubmit || this.pendingSubmit.roundIndex !== msg.roundIndex) {
+        this._clearPendingSubmit();
+      }
       this.currentRound = msg;
+      this.roundPhase = "PREPARING";
       this.roundStartedServerMs = 0;
+      this.pendingStartPlayback = null;
+      this.mediaPrepareInFlight = true;
       roomStore.round = msg;
       roomStore.reveal = null;
       roomStore.mySelectedChoiceId = null;
@@ -256,8 +283,16 @@ class MultiEngine {
       });
 
       // Notify DO that our media is buffered and ready!
+      this.mediaPrepareInFlight = false;
       if (this.currentRound && this.currentRound.roundIndex === msg.roundIndex) {
-        roomClient.sendClientReady(msg.roundIndex);
+        if (this.pendingStartPlayback && this.pendingStartPlayback.roundIndex === msg.roundIndex) {
+          const startMsg = this.pendingStartPlayback;
+          this.pendingStartPlayback = null;
+          const elapsedSec = Math.max(0, (roomStore.getServerNow() - startMsg.serverStartTime) / 1000);
+          mediaController.startSynchronizedPlayback(elapsedSec);
+        } else if (this.roundPhase === "PREPARING") {
+          roomClient.sendClientReady(msg.roundIndex);
+        }
       }
     });
 
@@ -269,12 +304,17 @@ class MultiEngine {
 
     roomClient.on("round_start", msg => {
       if (!this.currentRound || msg.roundIndex !== this.currentRound.roundIndex) return;
+      this.roundPhase = "PLAYING";
       el("sync-overlay").classList.add("hidden");
       this.roundStartedServerMs = msg.serverStartTime;
       soundFx.roundStart();
 
-      const elapsedSec = Math.max(0, (roomStore.getServerNow() - msg.serverStartTime) / 1000);
-      mediaController.startSynchronizedPlayback(elapsedSec);
+      if (this.mediaPrepareInFlight) {
+        this.pendingStartPlayback = msg;
+      } else {
+        const elapsedSec = Math.max(0, (roomStore.getServerNow() - msg.serverStartTime) / 1000);
+        mediaController.startSynchronizedPlayback(elapsedSec);
+      }
 
       const amSpec = this._amSpectator();
       const isBuzzer = this.currentRound.rulePreset === "buzzer";
@@ -283,7 +323,11 @@ class MultiEngine {
         el("mp-progress-badge").textContent = "🔔 搶答進行中！";
         el("buzzer-btn").disabled = amSpec;
         this._setChoicesDisabled(true);
-      } else {
+      } else if (this.pendingSubmit && this.pendingSubmit.roundIndex === msg.roundIndex) {
+        // Re-deliver an in-flight choice after a transient reconnect
+        this._applyChoiceLockVisual(this.pendingSubmit.choiceId, true);
+        this._dispatchPendingSubmit();
+      } else if (!roomStore.mySelectedChoiceId) {
         const activeCount = this._activePlayerCount();
         el("mp-progress-badge").textContent = `已作答 0 / ${activeCount}`;
         this._setChoicesDisabled(amSpec);
@@ -309,14 +353,16 @@ class MultiEngine {
 
     roomClient.on("answer_locked", msg => {
       if (!this.currentRound || msg.roundIndex !== this.currentRound.roundIndex) return;
+      const alreadyPlayedLockFx = Boolean(
+        this.pendingSubmit
+        && this.pendingSubmit.roundIndex === msg.roundIndex
+        && this.pendingSubmit.soundPlayed
+      );
+      this._clearPendingSubmit();
       roomStore.mySelectedChoiceId = msg.choiceId;
       roomStore.myAnswerMs = msg.elapsedMs;
-      soundFx.lock();
-      document.querySelectorAll("#choices .choice").forEach(c => {
-        c.disabled = true;
-        if (c.dataset.aid === String(msg.choiceId)) c.classList.add("locked");
-        else c.classList.add("dim");
-      });
+      if (!alreadyPlayedLockFx) soundFx.lock();
+      this._applyChoiceLockVisual(msg.choiceId, false);
       el("verdict").textContent = `🔒 已鎖定（${(msg.elapsedMs / 1000).toFixed(2)}s），等待其他玩家…`;
       el("verdict").className = "verdict";
     });
@@ -328,6 +374,8 @@ class MultiEngine {
 
     roomClient.on("buzz_claimed", msg => {
       if (!this.currentRound || msg.roundIndex !== this.currentRound.roundIndex) return;
+      this.roundPhase = "BUZZING";
+      this._clearPendingSubmit();
       soundFx.buzz();
       const isMe = msg.playerId === roomStore.myPlayerId;
       el("buzzer-btn").classList.add("hidden");
@@ -353,6 +401,8 @@ class MultiEngine {
 
     roomClient.on("buzz_released", msg => {
       if (!this.currentRound || msg.roundIndex !== this.currentRound.roundIndex) return;
+      this.roundPhase = "PLAYING";
+      this._clearPendingSubmit();
       soundFx.wrong();
       const reasonText = msg.reason === "timeout" ? "超時" : "答錯";
       showToast(`${msg.nickname} 搶答${reasonText}（${msg.penalty} 分）！其餘玩家繼續搶答！`, "warn", 3200);
@@ -391,6 +441,8 @@ class MultiEngine {
 
     roomClient.on("round_reveal", msg => {
       this._stopTimer();
+      this._clearPendingSubmit();
+      this.roundPhase = "REVEAL";
       roomStore.reveal = msg;
       mediaController.setAnswered(true);
       el("sync-overlay").classList.add("hidden");
@@ -477,6 +529,8 @@ class MultiEngine {
 
     roomClient.on("match_finished", msg => {
       this._stopTimer();
+      this._clearPendingSubmit();
+      this.roundPhase = "PODIUM";
       mediaController.stopAll();
       roomStore.podium = msg;
       soundFx.podium();
@@ -558,10 +612,90 @@ class MultiEngine {
     }
   }
 
-  _onChoiceClicked(_btn, choiceId) {
+  _applyChoiceLockVisual(choiceId, isPending = false) {
+    document.querySelectorAll("#choices .choice").forEach(c => {
+      c.disabled = true;
+      c.classList.remove("locked", "pending-lock", "dim");
+      if (c.dataset.aid === String(choiceId)) {
+        c.classList.add("locked");
+        if (isPending) c.classList.add("pending-lock");
+      } else {
+        c.classList.add("dim");
+      }
+    });
+  }
+
+  _clearPendingSubmit({ unlockChoices = false } = {}) {
+    if (this.pendingSubmit && this.pendingSubmit.timer) {
+      clearTimeout(this.pendingSubmit.timer);
+    }
+    this.pendingSubmit = null;
+    if (unlockChoices) {
+      document.querySelectorAll("#choices .choice").forEach(c => {
+        c.classList.remove("locked", "pending-lock", "dim");
+        c.disabled = this._amSpectator();
+      });
+    }
+  }
+
+  _dispatchPendingSubmit() {
+    const p = this.pendingSubmit;
+    if (!p || !this.active || !this.currentRound || p.roundIndex !== this.currentRound.roundIndex) return;
+    if (roomStore.mySelectedChoiceId || roomStore.reveal) {
+      this._clearPendingSubmit();
+      return;
+    }
+
+    p.attempts++;
+    const sent = roomClient.submitAnswer(p.roundIndex, p.choiceId);
+
+    if (p.timer) clearTimeout(p.timer);
+    p.timer = setTimeout(() => {
+      if (this.pendingSubmit !== p) return;
+      if (roomStore.mySelectedChoiceId || roomStore.reveal) {
+        this._clearPendingSubmit();
+        return;
+      }
+      if (p.attempts < 4) {
+        this._dispatchPendingSubmit();
+      } else {
+        // Never leave choices permanently stuck if connection dropped mid-click
+        const stillPlayable = this.roundPhase === "PLAYING" || this.roundPhase === "BUZZING";
+        this._clearPendingSubmit({ unlockChoices: stillPlayable && this.currentRound?.rulePreset !== "buzzer" });
+        if (stillPlayable) {
+          el("verdict").textContent = "⚠️ 網路不穩，請再點選一次答案";
+          el("verdict").className = "verdict warn";
+          showToast("⚠️ 網路延遲導致送出逾時，請重新點選答案！", "warn", 3000);
+        }
+      }
+    }, sent ? 900 : 500);
+  }
+
+  _onChoiceClicked(btn, choiceId) {
     if (!this.active || !this.currentRound) return;
     if (this._amSpectator()) return;
-    roomClient.submitAnswer(this.currentRound.roundIndex, choiceId);
+    if (btn && btn.disabled) return;
+    if (roomStore.mySelectedChoiceId || roomStore.reveal) return;
+    const roundIndex = this.currentRound.roundIndex;
+    if (this.pendingSubmit && this.pendingSubmit.roundIndex === roundIndex) return;
+
+    // Optimistic 0ms visual lock + audio confirmation, with automatic retry until server acks!
+    this._applyChoiceLockVisual(choiceId, true);
+    soundFx.lock();
+    el("verdict").textContent = this.currentRound.rulePreset === "buzzer"
+      ? "⚡ 已送出搶答答案，判定中…"
+      : "🔒 已選取，傳送鎖定中…";
+    el("verdict").className = "verdict";
+
+    this.pendingSubmit = {
+      roundIndex,
+      choiceId: String(choiceId),
+      sentAt: Date.now(),
+      attempts: 0,
+      timer: null,
+      soundPlayed: true,
+    };
+    this._dispatchPendingSubmit();
   }
 
   triggerBuzz() {

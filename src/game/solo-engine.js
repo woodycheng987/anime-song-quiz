@@ -457,6 +457,7 @@ class SoloEngine {
     el("cur").textContent = "00:00";
     el("dur").textContent = "00:00";
     el("playbtn").textContent = "▶";
+    clear(el("choices"));
 
     if (S.cfg.mode === "video") {
       mediaController.loadSoloVideo(q);

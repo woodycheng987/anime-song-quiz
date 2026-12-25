@@ -139,12 +139,29 @@ export function renderChoices(choices, onSelect, { disabled = false } = {}) {
   const box = el("choices");
   clear(box);
   choices.forEach((o, idx) => {
+    const aid = String(o.id);
+    let lastMouseDownAt = 0;
+
     const b = h("button", {
       type: "button",
       class: "choice",
       disabled,
-      dataset: { aid: String(o.id) },
-      onClick: () => onSelect(b, String(o.id)),
+      dataset: { aid },
+      onPointerdown: e => {
+        // Trigger immediately on primary mouse/trackpad press so fast clicks or slight cursor
+        // drift during mouseup can NEVER cancel selection; touch/pen still uses click to avoid scroll misfires.
+        if (b.disabled) return;
+        if (e.pointerType === "mouse" && e.button === 0) {
+          lastMouseDownAt = Date.now();
+          onSelect(b, aid);
+        }
+      },
+      onClick: e => {
+        if (b.disabled) return;
+        // Skip the trailing synthetic click from a mouse pointerdown we just handled
+        if (e.detail > 0 && Date.now() - lastMouseDownAt < 500) return;
+        onSelect(b, aid);
+      },
     }, [
       h("span", { class: "kbd", text: String(idx + 1) }),
       h("span", { class: "choice-label", text: o.label }),

@@ -360,7 +360,17 @@ export class MediaController {
     if (frame) frame.classList.remove("revealed");
   }
 
+  _releaseIframeFocus() {
+    try {
+      if (document.activeElement && document.activeElement.tagName === "IFRAME") {
+        document.activeElement.blur();
+        window.focus();
+      }
+    } catch (_) {}
+  }
+
   stopActive() {
+    this._releaseIframeFocus();
     this.mediaToken = Symbol("stopped");
     this.clipRange = null;
     this._clearActiveRetry();
@@ -1393,6 +1403,7 @@ export class MediaController {
   }
 
   async startSynchronizedPlayback(elapsedSec = 0) {
+    this._releaseIframeFocus();
     const m = this.getActiveMedia();
     if (!m) return;
 

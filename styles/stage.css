@@ -962,7 +962,10 @@ body[data-mode="yt_playlist"] .yt-frame .yt-mask {
   justify-content: space-between;
   gap: 6px;
   box-shadow: 0 3px 0 var(--lip-soft);
-  transition: transform 0.12s cubic-bezier(0.22, 1.3, 0.36, 1), border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.12s ease;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  transition: border-color 0.14s ease, background-color 0.14s ease, box-shadow 0.1s ease;
 }
 
 .hint-card.can-click {
@@ -972,13 +975,12 @@ body[data-mode="yt_playlist"] .yt-frame .yt-mask {
 
 .hint-card.can-click:hover {
   border-color: var(--accent);
-  transform: translateY(-2px);
-  box-shadow: 0 5px 0 var(--accent-border);
+  background: var(--surface-elevated);
+  box-shadow: 0 4px 0 var(--accent-border);
 }
 
 .hint-card.can-click:active {
-  transform: translateY(2px);
-  box-shadow: 0 1px 0 var(--lip-soft);
+  box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.08), 0 1px 0 var(--lip-soft);
 }
 
 .hint-card.revealed {
@@ -1298,20 +1300,22 @@ input[type="range"]:disabled {
   letter-spacing: 0.5px;
   color: #fff;
   cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
   background: #e12d4b;
-  box-shadow: 0 7px 0 #97172d, 0 12px 24px rgba(225, 45, 75, 0.28);
-  transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.12s ease;
+  box-shadow: 0 6px 0 #97172d, 0 12px 24px rgba(225, 45, 75, 0.28);
+  transition: box-shadow 0.08s ease, background-color 0.12s ease, filter 0.08s ease;
 }
 
 .buzzer-btn:hover:not(:disabled) {
   background: #ee3353;
-  transform: translateY(-2px);
-  box-shadow: 0 9px 0 #97172d, 0 14px 28px rgba(225, 45, 75, 0.34);
+  box-shadow: 0 7px 0 #97172d, 0 14px 28px rgba(225, 45, 75, 0.36);
 }
 
 .buzzer-btn:active:not(:disabled) {
-  transform: translateY(5px);
-  box-shadow: 0 2px 0 #97172d;
+  background: #cf2441;
+  box-shadow: inset 0 3px 0 rgba(0, 0, 0, 0.18), 0 2px 0 #97172d;
 }
 
 .buzzer-btn:disabled {
@@ -1360,10 +1364,23 @@ input[type="range"]:disabled {
   color: var(--ink);
   cursor: pointer;
   text-align: left;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
   box-shadow: 0 4px 0 var(--lip-soft);
-  transition: transform 0.1s cubic-bezier(0.22, 1.35, 0.36, 1), border-color 0.12s ease, background-color 0.12s ease, box-shadow 0.1s ease;
+  transition: border-color 0.1s ease, background-color 0.1s ease, box-shadow 0.08s ease, opacity 0.12s ease;
   line-height: 1.4;
   word-break: break-word;
+}
+
+/* Invisible slight hit-buffer so fast edge clicks never miss */
+.choice::after {
+  content: "";
+  position: absolute;
+  inset: -2px 0;
+  border-radius: inherit;
+  pointer-events: auto;
 }
 
 /* Distinct Nintendo Party pad colors per slot 1–6 */
@@ -1377,17 +1394,21 @@ input[type="range"]:disabled {
 .choice:hover:not(:disabled) {
   border-color: var(--pad-color);
   background: var(--surface-elevated);
-  transform: translateY(-3px);
-  box-shadow: 0 7px 0 var(--lip-soft);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--pad-color) 28%, transparent), 0 4px 0 var(--lip-soft);
 }
 
 .choice:active:not(:disabled) {
-  transform: translateY(2px);
-  box-shadow: 0 1px 0 var(--lip-soft);
+  border-color: var(--pad-color);
+  background: color-mix(in srgb, var(--pad-color) 11%, var(--surface-1));
+  box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.1), 0 1px 0 var(--lip-soft);
 }
 
 .choice:disabled {
   cursor: default;
+}
+
+.choice:disabled::after {
+  pointer-events: none;
 }
 
 .choice .kbd {
@@ -1402,14 +1423,20 @@ input[type="range"]:disabled {
   display: inline-grid;
   place-items: center;
   box-shadow: 0 2px 0 rgba(0, 0, 0, 0.22);
+  pointer-events: none;
+  user-select: none;
 }
 
 .choice .choice-label {
   flex: 1;
   min-width: 0;
+  pointer-events: none;
+  user-select: none;
 }
 
 .choice .vote-bubbles {
+  position: relative;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   flex-wrap: wrap;
@@ -1422,7 +1449,10 @@ input[type="range"]:disabled {
   border-left-color: var(--party);
   background: var(--party-soft);
   box-shadow: 0 0 0 3px var(--party-border), 0 3px 0 var(--party-lip);
-  transform: translateY(-1px);
+}
+
+.choice.locked.pending-lock {
+  opacity: 0.92;
 }
 
 .choice.locked .kbd {
@@ -1639,8 +1669,11 @@ input[type="range"]:disabled {
   font-size: 13.5px;
   font-weight: 900;
   cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
   box-shadow: 0 3px 0 var(--lip-soft);
-  transition: transform 0.1s cubic-bezier(0.22, 1.4, 0.36, 1), border-color 0.12s ease, background-color 0.12s ease, box-shadow 0.1s ease;
+  transition: border-color 0.1s ease, background-color 0.1s ease, box-shadow 0.08s ease;
 }
 
 .react-btn .rb-ico {
@@ -1652,13 +1685,11 @@ input[type="range"]:disabled {
   border-color: var(--party);
   background: var(--party-soft);
   color: var(--party);
-  transform: translateY(-3px);
-  box-shadow: 0 5px 0 var(--party-border);
+  box-shadow: 0 3px 0 var(--party-border);
 }
 
 .react-btn:active {
-  transform: translateY(2px) scale(0.95);
-  box-shadow: none;
+  box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.08), 0 1px 0 var(--party-border);
 }
 
 /* ---- Solo History ---- */
