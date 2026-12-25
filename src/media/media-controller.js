@@ -1264,6 +1264,7 @@ export class MediaController {
         const finish = () => {
           if (done || this.mediaToken !== token) return;
           done = true;
+          try { this.audio.pause(); } catch (_) {}
           const dur = Number.isFinite(this.audio.duration) && this.audio.duration > 0 ? this.audio.duration : 90;
           const startSec = startPoint === "chorus"
             ? (dur < 60 ? Math.max(0, dur * 0.45) : 45)
@@ -1275,12 +1276,12 @@ export class MediaController {
           this.setBuffering(false, "");
           resolve(true);
         };
-        this.audio.addEventListener("canplay", finish, { once: true });
-        this.audio.addEventListener("loadedmetadata", () => {
-          if (this.audio.readyState >= 2) finish();
+        this.audio.addEventListener("canplaythrough", finish, { once: true });
+        this.audio.addEventListener("canplay", () => {
+          if (this.audio.readyState >= 3) finish();
         }, { once: true });
         this.audio.addEventListener("error", () => finish(), { once: true });
-        setTimeout(finish, 6000);
+        setTimeout(finish, 4500);
         this.audio.src = srcUrl;
         try { this.audio.load(); } catch (_) {}
       });
@@ -1326,6 +1327,7 @@ export class MediaController {
         const finish = () => {
           if (done || this.mediaToken !== token) return;
           done = true;
+          try { v.pause(); } catch (_) {}
           this.setBuffering(false, "");
           this.updateVideoHud();
           resolve(true);
@@ -1338,12 +1340,12 @@ export class MediaController {
           this.mpPreparedStartSec = win.start;
           this.updateVideoHud();
           v.addEventListener("seeked", finish, { once: true });
-          setTimeout(finish, 3000);
+          setTimeout(finish, 3500);
           try { v.currentTime = win.start; } catch (_) { finish(); }
         };
         v.addEventListener("loadedmetadata", onMeta, { once: true });
         v.addEventListener("error", finish, { once: true });
-        setTimeout(finish, 6500);
+        setTimeout(finish, 8000);
         v.preload = "auto";
         v.src = objUrl || mediaUrl;
       });
@@ -1380,9 +1382,10 @@ export class MediaController {
         };
         this.ytMedia.addEventListener("cued", finish, { once: true });
         this.ytMedia.addEventListener("error", finish, { once: true });
-        setTimeout(finish, 5000);
+        setTimeout(finish, 7500);
         this.ytMedia.volume = this.savedVol;
-        this.ytMedia.loadVideoId(targetId, { startSeconds: startSec, autoplay: false }).catch(finish);
+        // Silently pre-buffer real audio chunks before signalling client_ready!
+        this.ytMedia.loadVideoId(targetId, { startSeconds: startSec, autoplay: false, prebuffer: true }).catch(finish);
       });
     }
 
@@ -1449,8 +1452,8 @@ export class MediaController {
       );
       const target = (this.mpPreparedStartSec || 0) + Math.max(0, elapsedSec);
       try {
-        if (elapsedSec > 1.2) this.ytMedia.currentTime = target;
         await this.ytMedia.play();
+        if (elapsedSec > 1.2) this.ytMedia.currentTime = target;
       } catch (_) {
         this.hooks.onMpAutoplayBlocked();
       }

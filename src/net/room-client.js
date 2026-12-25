@@ -12,6 +12,8 @@ export class RoomClient {
     this.ws = null;
     this.handlers = new Map();
     this.pingTimer = null;
+    this.calibTimers = [];
+    this.bestRttMs = Infinity;
     this.reconnectTimer = null;
     this.reconnectAttempts = 0;
     this.manualLeave = false;
@@ -121,11 +123,16 @@ export class RoomClient {
     ws.onopen = () => {
       if (this.ws !== ws) return;
       this.reconnectAttempts = 0;
+      this.bestRttMs = Infinity;
       roomStore.connected = true;
       roomStore.reconnecting = false;
       roomStore.emit("connection");
       this._startPing();
+      // Rapid 3-sample NTP calibration burst so every player locks onto minimum-RTT clock offset
       this._sendPing();
+      this._clearCalibTimers();
+      this.calibTimers.push(setTimeout(() => this._sendPing(), 350));
+      this.calibTimers.push(setTimeout(() => this._sendPing(), 750));
       this._dispatch("connected", {});
     };
 
@@ -141,9 +148,16 @@ export class RoomClient {
         roomStore.latencyMs = Math.round(rtt / 2);
         if (Number.isFinite(msg.serverTime)) {
           const sampleOffset = msg.serverTime - (now - rtt / 2);
-          roomStore.clockOffsetMs = roomStore.clockOffsetMs
-            ? Math.round(roomStore.clockOffsetMs * 0.65 + sampleOffset * 0.35)
-            : Math.round(sampleOffset);
+          if (this.bestRttMs === Infinity) {
+            this.bestRttMs = rtt;
+            roomStore.clockOffsetMs = Math.round(sampleOffset);
+          } else if (rtt <= this.bestRttMs + 20) {
+            this.bestRttMs = Math.min(this.bestRttMs, rtt);
+            roomStore.clockOffsetMs = Math.round(roomStore.clockOffsetMs * 0.4 + sampleOffset * 0.6);
+          } else if (rtt <= this.bestRttMs + 80) {
+            roomStore.clockOffsetMs = Math.round(roomStore.clockOffsetMs * 0.8 + sampleOffset * 0.2);
+          }
+          // Ignore high-jitter outlier pings so synchronized 3-2-1-GO stays razor-accurate
         }
         roomStore.emit("latency");
         return;
@@ -212,7 +226,13 @@ export class RoomClient {
     this.pingTimer = setInterval(() => this._sendPing(), 12000);
   }
 
+  _clearCalibTimers() {
+    for (const t of this.calibTimers) clearTimeout(t);
+    this.calibTimers = [];
+  }
+
   _stopPing() {
+    this._clearCalibTimers();
     if (this.pingTimer) {
       clearInterval(this.pingTimer);
       this.pingTimer = null;

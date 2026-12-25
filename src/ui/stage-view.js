@@ -55,7 +55,7 @@ export function applyStageModeLayout(mode, { isMultiplayer = false, rulePreset =
   let items;
   if (isMultiplayer) {
     items = rulePreset === "buzzer"
-      ? [["Space", " 搶答 · "], ["1~6", " 搶到後選答案 · "], ["M", " 靜音 · "], ...(isVideo ? [["F", " 全螢幕 · "]] : []), ["H", " 提示"]]
+      ? [["1~6", " 直接搶選答案 · "], ["M", " 靜音 · "], ...(isVideo ? [["F", " 全螢幕 · "]] : []), ["H", " 提示"]]
       : [["1~6", " 快速選答案 · "], ["M", " 靜音 · "], ...(isVideo ? [["F", " 全螢幕 · "]] : []), ["H", " 提示"]];
   } else {
     items = isVideo
@@ -83,7 +83,6 @@ export function setStageKind(isMultiplayer) {
   } else {
     el("sync-overlay").classList.add("hidden");
     el("autoplay-overlay").classList.add("hidden");
-    el("buzzer-panel").classList.add("hidden");
     el("mp-host-next-btn").classList.add("hidden");
     el("mp-host-lobby-btn").classList.add("hidden");
   }

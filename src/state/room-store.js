@@ -41,6 +41,7 @@ class RoomStore {
     this.podium = null;
     this.chat = [];
     this.mySelectedChoiceId = null;
+    this.myBuzzerLockedOut = false;
     this.myAnswerMs = null;
     this.myUsedHints = new Set();
     this.myHintData = {};

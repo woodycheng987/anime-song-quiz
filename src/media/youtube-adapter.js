@@ -55,6 +55,8 @@ export class YouTubeAudioAdapter extends EventTarget {
     this._metaSent = false;
     this._pollTimer = null;
     this._pendingCueOnly = false;
+    this._prebufferState = "idle"; // "idle" | "buffering" | "parked"
+    this._prebufferStartSec = 0;
   }
 
   get src() { return this.videoId; }
@@ -101,7 +103,7 @@ export class YouTubeAudioAdapter extends EventTarget {
     } catch (_) {}
   }
 
-  async _createPlayer(videoId, { startSeconds = 0, autoplay = true } = {}) {
+  async _createPlayer(videoId, { startSeconds = 0, autoplay = true, prebuffer = false } = {}) {
     const YT = await loadYouTubeApi();
     const iframe = document.createElement("iframe");
     iframe.id = "yt-iframe";
@@ -109,9 +111,11 @@ export class YouTubeAudioAdapter extends EventTarget {
     iframe.tabIndex = -1;
     iframe.allow = "autoplay; encrypted-media";
     iframe.referrerPolicy = "strict-origin-when-cross-origin";
+    const shouldAutoplay = autoplay || prebuffer;
     const params = new URLSearchParams({
       enablejsapi: "1",
-      autoplay: autoplay ? "1" : "0",
+      autoplay: shouldAutoplay ? "1" : "0",
+      mute: prebuffer ? "1" : "0",
       controls: "0",
       disablekb: "1",
       fs: "0",
@@ -135,10 +139,18 @@ export class YouTubeAudioAdapter extends EventTarget {
               this._ready = true;
               if (this.videoId !== videoId) {
                 try { this.player.stopVideo(); } catch (_) {}
+              } else if (this._prebufferState === "buffering") {
+                // Keep muted while silently downloading & decoding audio buffer
+                try {
+                  this.player.mute();
+                  this.player.playVideo();
+                } catch (_) {}
               } else if (!autoplay) {
                 try { this.player.cueVideoById({ videoId, startSeconds: Math.max(0, startSeconds || 0) }); } catch (_) {}
+                this._applyAudioSettings();
+              } else {
+                this._applyAudioSettings();
               }
-              this._applyAudioSettings();
               resolve();
             },
             onStateChange: e => this._onState(e && e.data),
@@ -169,25 +181,34 @@ export class YouTubeAudioAdapter extends EventTarget {
     return false;
   }
 
-  async loadVideoId(videoId, { startSeconds = 0, autoplay = true } = {}) {
+  async loadVideoId(videoId, { startSeconds = 0, autoplay = true, prebuffer = false } = {}) {
     if (!YT_ID_RE.test(String(videoId || ""))) throw new Error("無效的 YouTube 影片 ID");
     const token = ++this._loadToken;
+    const cleanStart = Math.max(0, startSeconds || 0);
     this.videoId = videoId;
     this.lastErrorCode = 0;
     this._paused = true;
     this._duration = NaN;
     this._metaSent = false;
-    this._pendingCueOnly = !autoplay;
+    this._pendingCueOnly = !autoplay && !prebuffer;
+    this._prebufferState = prebuffer ? "buffering" : "idle";
+    this._prebufferStartSec = cleanStart;
     this._stopPoll();
 
-    const created = await this._ensurePlayer(videoId, { startSeconds, autoplay });
+    const created = await this._ensurePlayer(videoId, { startSeconds: cleanStart, autoplay, prebuffer });
     if (token !== this._loadToken) return;
     if (!created) {
-      this._applyAudioSettings();
-      if (autoplay) {
-        this.player.loadVideoById({ videoId, startSeconds: Math.max(0, startSeconds || 0) });
+      if (prebuffer) {
+        // Mute first, then trigger real stream download + decode before parking at startSeconds
+        try { this.player.mute(); } catch (_) {}
+        this.player.loadVideoById({ videoId, startSeconds: cleanStart });
       } else {
-        this.player.cueVideoById({ videoId, startSeconds: Math.max(0, startSeconds || 0) });
+        this._applyAudioSettings();
+        if (autoplay) {
+          this.player.loadVideoById({ videoId, startSeconds: cleanStart });
+        } else {
+          this.player.cueVideoById({ videoId, startSeconds: cleanStart });
+        }
       }
     }
     this._startPoll();
@@ -195,7 +216,9 @@ export class YouTubeAudioAdapter extends EventTarget {
 
   play() {
     this._pendingCueOnly = false;
+    this._prebufferState = "idle";
     if (!this.player || !this._ready || !this.videoId) return Promise.reject(new Error("尚未載入曲目"));
+    this._applyAudioSettings();
     try { this.player.playVideo(); } catch (err) { return Promise.reject(err); }
     return Promise.resolve();
   }
@@ -208,6 +231,7 @@ export class YouTubeAudioAdapter extends EventTarget {
   stop() {
     this._loadToken++;
     this._pendingCueOnly = false;
+    this._prebufferState = "idle";
     const wasPlaying = !this._paused;
     this.videoId = "";
     this._paused = true;
@@ -241,11 +265,33 @@ export class YouTubeAudioAdapter extends EventTarget {
     if (!this._isCurrentVideo()) return;
     if (state === 5) { // CUED
       this._refreshDuration();
+      if (this._prebufferState === "buffering") {
+        // Keep muted and force active buffering so audio chunks are actually decoded in memory
+        try {
+          this.player.mute();
+          this.player.playVideo();
+        } catch (_) {}
+        return;
+      }
       this.dispatchEvent(new Event("cued"));
     } else if (state === 1) { // PLAYING
-      if (this._pendingCueOnly) {
-        try { this.player.pauseVideo(); } catch (_) {}
+      if (this._prebufferState === "buffering") {
+        // Real audio stream is now decoded & hot in memory! Park silently at exact startSeconds.
+        this._prebufferState = "parked";
+        this._refreshDuration();
+        try {
+          this.player.pauseVideo();
+          const cur = this.player.getCurrentTime ? this.player.getCurrentTime() : 0;
+          if (Math.abs(cur - this._prebufferStartSec) > 0.25) {
+            this.player.seekTo(this._prebufferStartSec, true);
+          }
+        } catch (_) {}
         this.dispatchEvent(new Event("cued"));
+        return;
+      }
+      if (this._prebufferState === "parked" || this._pendingCueOnly) {
+        // Prevent seekTo() or stray resume from leaking sound before synchronized GO!
+        try { this.player.pauseVideo(); } catch (_) {}
         return;
       }
       this._refreshDuration();
@@ -260,6 +306,7 @@ export class YouTubeAudioAdapter extends EventTarget {
       }
       this.dispatchEvent(new Event("playing"));
     } else if (state === 2) { // PAUSED
+      if (this._prebufferState !== "idle") return;
       if (!this._paused) {
         this._paused = true;
         this.dispatchEvent(new Event("pause"));
@@ -270,7 +317,7 @@ export class YouTubeAudioAdapter extends EventTarget {
       if (wasPlaying) this.dispatchEvent(new Event("pause"));
       this.dispatchEvent(new Event("ended"));
     } else if (state === 3) { // BUFFERING
-      this.dispatchEvent(new Event("waiting"));
+      if (this._prebufferState === "idle") this.dispatchEvent(new Event("waiting"));
     }
   }
 

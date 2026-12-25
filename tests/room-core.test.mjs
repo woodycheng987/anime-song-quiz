@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { QuizRoomCore } from "../worker/src/room-core.js";
-import { HOST_DISCONNECT_GRACE_MS, BUZZ_LOCK_MS } from "../worker/src/protocol.js";
+import { HOST_DISCONNECT_GRACE_MS, ROUND_START_LEAD_MS } from "../worker/src/protocol.js";
 
 function createMockHarness(deckFactory) {
   let fakeNow = 1_700_000_000_000;
@@ -248,9 +248,16 @@ test("Speed Race full match lifecycle, anti-cheat payload, hints, podium, and re
   await bob.send({ type: "client_ready", roundIndex: 0 });
   assert.equal(h.core.state.phase, "PLAYING");
 
-  // Advance 10s -> auto hint #1 fires
+  // Synchronized 3-2-1-GO lead window: early click before GO! is rejected
+  const rs0 = alice.inbox.find(m => m.type === "round_start");
+  assert.ok(rs0);
+  assert.equal(rs0.serverStartTime - rs0.serverNow, ROUND_START_LEAD_MS);
+  await alice.send({ type: "submit_answer", roundIndex: 0, choiceId: "100" });
+  assert.equal(h.core.state.round.answers[alice.playerId], undefined);
+
+  // Advance past synchronized 1.5s countdown + 10s (50%) -> auto hint #1 fires
   alice.clearInbox();
-  await h.advanceTime(10000);
+  await h.advanceTime(ROUND_START_LEAD_MS + 10000);
   const autoHint = alice.inbox.find(m => m.type === "auto_hint");
   assert.ok(autoHint);
   assert.equal(autoHint.hintType, "year");
@@ -278,6 +285,7 @@ test("Speed Race full match lifecycle, anti-cheat payload, hints, podium, and re
   await alice.send({ type: "client_ready", roundIndex: 1 });
   await bob.send({ type: "client_ready", roundIndex: 1 });
   assert.equal(h.core.state.phase, "PLAYING");
+  await h.advanceTime(ROUND_START_LEAD_MS);
 
   // VOCALOID error voting: majority reports ytIdx=0 broken -> switches to fallback ytIdx=1
   alice.clearInbox();
@@ -305,7 +313,7 @@ test("Speed Race full match lifecycle, anti-cheat payload, hints, podium, and re
   assert.equal(h.core.state.players.length, 2);
 });
 
-test("First Buzzer rule: wrong buzz locks out & deducts -50, second player steals", async () => {
+test("Instant-Steal Buzzer rule (no bell): direct wrong pick locks out & deducts -50, second player steals directly", async () => {
   const h = createMockHarness(async () => ({ deck: [sampleDeck().deck[0]], vocaSpares: [] }));
   h.core.initRoom("TEST02", { rulePreset: "buzzer", answerSeconds: 20, revealSeconds: 5 });
 
@@ -316,29 +324,53 @@ test("First Buzzer rule: wrong buzz locks out & deducts -50, second player steal
   await bob.send({ type: "client_ready", roundIndex: 0 });
   assert.equal(h.core.state.phase, "PLAYING");
 
-  // Alice buzzes
-  await alice.send({ type: "buzz", roundIndex: 0 });
-  assert.equal(h.core.state.phase, "BUZZING");
+  // Early click before synchronized GO! is ignored
+  await alice.send({ type: "submit_answer", roundIndex: 0, choiceId: "100" });
+  assert.equal(h.core.state.phase, "PLAYING");
 
-  // Bob cannot submit while Alice holds buzzer
-  await bob.send({ type: "submit_answer", roundIndex: 0, choiceId: "100" });
-  assert.equal(h.core.state.phase, "BUZZING");
+  // Wait for synchronized 3-2-1-GO launch
+  await h.advanceTime(ROUND_START_LEAD_MS);
 
-  // Alice answers wrong -> locked out, returns to PLAYING
+  // Alice directly clicks wrong choice -> locked out, floored at 0, game keeps playing smoothly!
+  alice.clearInbox();
+  bob.clearInbox();
   await alice.send({ type: "submit_answer", roundIndex: 0, choiceId: "101" });
   assert.equal(h.core.state.phase, "PLAYING");
-  assert.equal(h.core.state.players.find(p => p.id === alice.playerId).score, 0); // floored at 0
+  assert.equal(h.core.state.players.find(p => p.id === alice.playerId).score, 0);
 
-  // Alice cannot buzz again this round
-  await alice.send({ type: "buzz", roundIndex: 0 });
+  // Alice receives wrongChoiceId; Bob does NOT (no free elimination spoiler!)
+  const aliceWrong = alice.inbox.find(m => m.type === "buzzer_wrong");
+  const bobWrong = bob.inbox.find(m => m.type === "buzzer_wrong");
+  assert.ok(aliceWrong && bobWrong);
+  assert.equal(aliceWrong.wrongChoiceId, "101");
+  assert.equal(bobWrong.wrongChoiceId, undefined);
+  assert.equal(bobWrong.remainingCount, 1);
+
+  // Alice cannot pick again this round
+  await alice.send({ type: "submit_answer", roundIndex: 0, choiceId: "100" });
   assert.equal(h.core.state.phase, "PLAYING");
 
-  // Bob buzzes and steals!
-  await bob.send({ type: "buzz", roundIndex: 0 });
-  assert.equal(h.core.state.phase, "BUZZING");
+  // Bob directly clicks right answer and steals +200 immediately!
   await bob.send({ type: "submit_answer", roundIndex: 0, choiceId: "100" });
   assert.equal(h.core.state.phase, "REVEAL");
   assert.equal(h.core.state.players.find(p => p.id === bob.playerId).score, 200);
+});
+
+test("Instant-Steal Buzzer rule: when all players miss, round immediately reveals", async () => {
+  const h = createMockHarness(async () => ({ deck: [sampleDeck().deck[0]], vocaSpares: [] }));
+  h.core.initRoom("TEST02B", { rulePreset: "buzzer", answerSeconds: 20, revealSeconds: 5 });
+
+  const alice = await h.join("Alice");
+  const bob = await h.join("Bob");
+  await alice.send({ type: "start_match" });
+  await alice.send({ type: "client_ready", roundIndex: 0 });
+  await bob.send({ type: "client_ready", roundIndex: 0 });
+  await h.advanceTime(ROUND_START_LEAD_MS);
+
+  await alice.send({ type: "submit_answer", roundIndex: 0, choiceId: "101" });
+  assert.equal(h.core.state.phase, "PLAYING");
+  await bob.send({ type: "submit_answer", roundIndex: 0, choiceId: "102" });
+  assert.equal(h.core.state.phase, "REVEAL");
 });
 
 test("Host disconnect grace period transfers host & mid-match reconnect restores session", async () => {
@@ -462,7 +494,7 @@ test("Speed Race first-blood bonus (+40), underdog catch-up, and custom avatar p
 
   alice.clearInbox();
   bob.clearInbox();
-  await h.advanceTime(2000);
+  await h.advanceTime(ROUND_START_LEAD_MS + 2000);
   await alice.send({ type: "submit_answer", roundIndex: 0, choiceId: "100" });
   await h.advanceTime(1000);
   await bob.send({ type: "submit_answer", roundIndex: 0, choiceId: "101" });
@@ -479,7 +511,7 @@ test("Speed Race first-blood bonus (+40), underdog catch-up, and custom avatar p
   await bob.send({ type: "client_ready", roundIndex: 1 });
 
   bob.clearInbox();
-  await h.advanceTime(2000);
+  await h.advanceTime(ROUND_START_LEAD_MS + 2000);
   await bob.send({ type: "submit_answer", roundIndex: 1, choiceId: "vdb2" });
   await h.advanceTime(2000);
   await alice.send({ type: "submit_answer", roundIndex: 1, choiceId: "vdb2" });

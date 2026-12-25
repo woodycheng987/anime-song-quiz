@@ -13,7 +13,7 @@
 import {
   MAX_PLAYERS,
   PREPARE_TIMEOUT_MS,
-  BUZZ_LOCK_MS,
+  ROUND_START_LEAD_MS,
   HOST_DISCONNECT_GRACE_MS,
   ROOM_IDLE_TTL_MS,
   EMPTY_ROOM_TTL_MS,
@@ -42,6 +42,7 @@ export class QuizRoomCore {
     this.ctx = ctx;
     this.env = env || {};
     this.now = deps.now || (() => Date.now());
+    this.roundStartLeadMs = Number.isFinite(deps.roundStartLeadMs) ? deps.roundStartLeadMs : ROUND_START_LEAD_MS;
     this.fetchDeck = deps.fetchDeck || ((settings) => fetchMatchDeck(settings, fetch, this.env));
     this.createWebSocketPair = deps.createWebSocketPair || (() => new WebSocketPair());
     this.state = null;
@@ -312,13 +313,14 @@ export class QuizRoomCore {
     const q = s.deck[s.roundIndex];
     if (!q) return;
 
-    if (s.phase === "PREPARING" || s.phase === "PLAYING" || s.phase === "BUZZING") {
+    if (s.phase === "PREPARING" || s.phase === "PLAYING") {
       this._sendTo(ws, this._buildRoundPreparePayload(s.roundIndex, q));
-      if (s.phase === "PLAYING" || s.phase === "BUZZING") {
+      if (s.phase === "PLAYING") {
         this._sendTo(ws, {
           type: "round_start",
           roundIndex: s.roundIndex,
           serverStartTime: s.round.startedAt,
+          serverNow: this.now(),
           endsAt: s.round.endsAt,
           totalMs: s.settings.answerSeconds * 1000,
           resync: true,
@@ -338,23 +340,29 @@ export class QuizRoomCore {
             hintsUsedCount: pHints.length,
           });
         }
-        // Resend lock if already answered
+        // Resend lock if already answered or locked out in buzzer mode
         const prevAns = s.round.answers && s.round.answers[playerId];
-        if (prevAns) {
+        if (s.settings.rulePreset === "buzzer" && (s.round.buzzLockedOut || []).includes(playerId)) {
+          const remainingCount = this._getConnectedActivePlayers().filter(
+            p => !(s.round.buzzLockedOut || []).includes(p.id)
+          ).length;
+          this._sendTo(ws, {
+            type: "buzzer_wrong",
+            roundIndex: s.roundIndex,
+            playerId,
+            nickname: (s.players.find(p => p.id === playerId) || {}).nickname || "玩家",
+            penalty: 0,
+            lockedOutIds: s.round.buzzLockedOut,
+            remainingCount,
+            wrongChoiceId: prevAns ? prevAns.choiceId : null,
+            resync: true,
+          });
+        } else if (prevAns && s.settings.rulePreset === "speed") {
           this._sendTo(ws, {
             type: "answer_locked",
             roundIndex: s.roundIndex,
             choiceId: prevAns.choiceId,
             elapsedMs: prevAns.elapsedMs,
-          });
-        }
-        if (s.phase === "BUZZING" && s.round.activeBuzzer) {
-          this._sendTo(ws, {
-            type: "buzz_claimed",
-            roundIndex: s.roundIndex,
-            playerId: s.round.activeBuzzer.playerId,
-            endsAt: s.round.activeBuzzer.endsAt,
-            pausedRemainingMs: s.round.pausedRemainingMs,
           });
         }
       }
@@ -492,10 +500,6 @@ export class QuizRoomCore {
 
       case "submit_answer":
         this._handleSubmitAnswer(ws, player, msg.roundIndex, String(msg.choiceId || ""));
-        return;
-
-      case "buzz":
-        this._handleBuzz(player, msg.roundIndex);
         return;
 
       case "use_hint":
@@ -825,18 +829,19 @@ export class QuizRoomCore {
     if (!s.round || s.phase !== "PREPARING") return;
     const now = this.now();
     const totalMs = s.settings.answerSeconds * 1000;
+    const startAt = now + Math.max(0, this.roundStartLeadMs || 0);
     s.phase = "PLAYING";
-    s.round.startedAt = now;
-    s.round.endsAt = now + totalMs;
+    s.round.startedAt = startAt;
+    s.round.endsAt = startAt + totalMs;
 
-    // Schedule auto progressive hints at 50% and 25% remaining
+    // Schedule auto progressive hints at 50% and 25% remaining from synchronized GO! time
     const q = s.deck[s.roundIndex];
     s.round.hintSchedule = [];
     if (s.settings.hintsMode === "auto" && q) {
       const firstType = q.year ? "year" : "song";
-      const secondType = q.year ? "artist" : "artist";
-      s.round.hintSchedule.push({ at: now + Math.round(totalMs * 0.5), hintType: firstType, sent: false });
-      s.round.hintSchedule.push({ at: now + Math.round(totalMs * 0.75), hintType: secondType, sent: false });
+      const secondType = "artist";
+      s.round.hintSchedule.push({ at: startAt + Math.round(totalMs * 0.5), hintType: firstType, sent: false });
+      s.round.hintSchedule.push({ at: startAt + Math.round(totalMs * 0.75), hintType: secondType, sent: false });
     }
 
     this._saveState();
@@ -845,7 +850,8 @@ export class QuizRoomCore {
     this._broadcast({
       type: "round_start",
       roundIndex: s.roundIndex,
-      serverStartTime: now,
+      serverStartTime: startAt,
+      serverNow: now,
       endsAt: s.round.endsAt,
       totalMs,
     });
@@ -862,10 +868,12 @@ export class QuizRoomCore {
   _handleUseHint(ws, player, roundIndex, hintType) {
     const s = this.state;
     if (s.settings.hintsMode !== "penalty") return;
-    if ((s.phase !== "PLAYING" && s.phase !== "BUZZING") || !s.round || roundIndex !== s.roundIndex) return;
+    if (s.phase !== "PLAYING" || !s.round || roundIndex !== s.roundIndex) return;
+    if (this.now() < (s.round.startedAt || 0) - 150) return;
     if (player.spectator) return;
     if (!["year", "song", "artist"].includes(hintType)) return;
     if (s.round.answers[player.id]) return;
+    if ((s.round.buzzLockedOut || []).includes(player.id)) return;
 
     const q = s.deck[s.roundIndex];
     if (!q) return;
@@ -884,54 +892,28 @@ export class QuizRoomCore {
     });
   }
 
-  _handleBuzz(player, roundIndex) {
-    const s = this.state;
-    if (s.settings.rulePreset !== "buzzer") return;
-    if (s.phase !== "PLAYING" || !s.round || roundIndex !== s.roundIndex) return;
-    if (player.spectator) return;
-    if (s.round.buzzLockedOut.includes(player.id)) return;
-
-    const now = this.now();
-    s.phase = "BUZZING";
-    s.round.pausedRemainingMs = Math.max(1000, (s.round.endsAt || now) - now);
-    s.round.activeBuzzer = {
-      playerId: player.id,
-      buzzedAt: now,
-      endsAt: now + BUZZ_LOCK_MS,
-    };
-
-    this._saveState();
-    this._scheduleNextAlarm();
-    this._broadcastRoomState();
-    this._broadcast({
-      type: "buzz_claimed",
-      roundIndex,
-      playerId: player.id,
-      nickname: player.nickname,
-      avatarId: player.avatarId,
-      customAvatar: player.customAvatar || null,
-      endsAt: s.round.activeBuzzer.endsAt,
-      pausedRemainingMs: s.round.pausedRemainingMs,
-    });
-  }
-
   _handleSubmitAnswer(ws, player, roundIndex, choiceId) {
     const s = this.state;
-    if (!s.round || roundIndex !== s.roundIndex) return;
+    if (s.phase !== "PLAYING" || !s.round || roundIndex !== s.roundIndex) return;
     if (player.spectator) return;
 
     const q = s.deck[s.roundIndex];
     if (!q || !q.choices.some(c => String(c.id) === choiceId)) return;
 
     const now = this.now();
+    // Reject answers submitted before the synchronized 3-2-1-GO launch (with 150ms clock tolerance)
+    if (now < (s.round.startedAt || 0) - 150) return;
 
-    // ---- Buzzer Rule ----
+    const totalMs = s.settings.answerSeconds * 1000;
+    const elapsedMs = Math.max(0, now - (s.round.startedAt || now));
+    const remainingMs = Math.min(totalMs, Math.max(0, (s.round.endsAt || now) - now));
+
+    // ---- Direct-Pick Sudden-Steal Buzzer Rule (No Bell!) ----
     if (s.settings.rulePreset === "buzzer") {
-      if (s.phase !== "BUZZING" || !s.round.activeBuzzer || s.round.activeBuzzer.playerId !== player.id) {
+      if ((s.round.buzzLockedOut || []).includes(player.id) || s.round.answers[player.id]) {
         return;
       }
       const correct = choiceId === String(q.correctId);
-      const elapsedMs = Math.max(0, s.round.activeBuzzer.buzzedAt - (s.round.startedAt || now));
       const hintsUsed = (s.round.usedHintsByPlayer[player.id] || []).length;
 
       s.round.answers[player.id] = { choiceId, answeredAt: now, elapsedMs, correct };
@@ -965,17 +947,55 @@ export class QuizRoomCore {
         return;
       }
 
-      // Wrong buzzer pick -> penalty -50, lock out player, resume main timer
-      this._releaseFailedBuzzer(player, "wrong");
+      // Wrong direct-pick -> -50 penalty, lock out this player for the rest of the round, others keep racing!
+      const penalty = calcBuzzerScore({ correct: false });
+      const actualDelta = Math.max(-player.score, penalty);
+      player.score = Math.max(0, player.score + penalty);
+      player.streak = 0;
+      player.lastDelta = actualDelta;
+      player.lastAnswerMs = elapsedMs;
+
+      if (!s.round.buzzLockedOut.includes(player.id)) {
+        s.round.buzzLockedOut.push(player.id);
+      }
+
+      const remainingEligible = this._getConnectedActivePlayers().filter(
+        p => !s.round.buzzLockedOut.includes(p.id)
+      );
+
+      if (remainingEligible.length === 0) {
+        this._saveState();
+        this._revealRound();
+        return;
+      }
+
+      this._saveState();
+      this._broadcastRoomState();
+
+      // Send wrongChoiceId ONLY to the player who missed so other racers don't get free elimination hints!
+      const baseEvent = {
+        type: "buzzer_wrong",
+        roundIndex: s.roundIndex,
+        playerId: player.id,
+        nickname: player.nickname,
+        penalty: actualDelta,
+        lockedOutIds: s.round.buzzLockedOut,
+        remainingCount: remainingEligible.length,
+      };
+      for (const sock of this.ctx.getWebSockets()) {
+        const att = sock.deserializeAttachment ? sock.deserializeAttachment() : null;
+        if (att && att.playerId === player.id) {
+          this._sendTo(sock, { ...baseEvent, wrongChoiceId: choiceId });
+        } else {
+          this._sendTo(sock, baseEvent);
+        }
+      }
       return;
     }
 
     // ---- Speed Race Rule ----
-    if (s.phase !== "PLAYING") return;
     if (s.round.answers[player.id]) return;
 
-    const elapsedMs = Math.max(0, now - (s.round.startedAt || now));
-    const remainingMs = Math.max(0, (s.round.endsAt || now) - now);
     s.round.answers[player.id] = { choiceId, answeredAt: now, elapsedMs, remainingMs };
 
     this._saveState();
@@ -994,54 +1014,6 @@ export class QuizRoomCore {
     if (active.length > 0 && answeredCount >= active.length) {
       this._revealRound();
     }
-  }
-
-  _releaseFailedBuzzer(player, reason) {
-    const s = this.state;
-    const now = this.now();
-    const penalty = calcBuzzerScore({ correct: false });
-    const actualDelta = Math.max(-player.score, penalty);
-    player.score = Math.max(0, player.score + penalty);
-    player.streak = 0;
-    player.lastDelta = actualDelta;
-
-    if (!s.round.buzzLockedOut.includes(player.id)) {
-      s.round.buzzLockedOut.push(player.id);
-    }
-    s.round.activeBuzzer = null;
-
-    const remainingEligible = this._getConnectedActivePlayers().filter(
-      p => !s.round.buzzLockedOut.includes(p.id)
-    );
-
-    if (remainingEligible.length === 0 || (s.round.pausedRemainingMs || 0) <= 500) {
-      this._saveState();
-      this._revealRound();
-      return;
-    }
-
-    s.phase = "PLAYING";
-    s.round.endsAt = now + (s.round.pausedRemainingMs || 5000);
-    s.round.pausedRemainingMs = null;
-
-    // Shift unsent auto hints forward by buzz duration
-    for (const hs of (s.round.hintSchedule || [])) {
-      if (!hs.sent) hs.at += BUZZ_LOCK_MS;
-    }
-
-    this._saveState();
-    this._scheduleNextAlarm();
-    this._broadcastRoomState();
-    this._broadcast({
-      type: "buzz_released",
-      roundIndex: s.roundIndex,
-      playerId: player.id,
-      nickname: player.nickname,
-      reason,
-      penalty: actualDelta,
-      resumedEndsAt: s.round.endsAt,
-      lockedOutIds: s.round.buzzLockedOut,
-    });
   }
 
   _handleYtError(player, roundIndex, ytIdx, code) {
@@ -1343,10 +1315,9 @@ export class QuizRoomCore {
       if (active.every(p => Boolean(s.round.answers[p.id]))) {
         this._revealRound();
       }
-    } else if (s.phase === "BUZZING" && s.round.activeBuzzer) {
-      const buzzer = s.players.find(p => p.id === s.round.activeBuzzer.playerId);
-      if (!buzzer || !buzzer.connected) {
-        if (buzzer) this._releaseFailedBuzzer(buzzer, "disconnect");
+    } else if (s.phase === "PLAYING" && s.settings.rulePreset === "buzzer") {
+      if (active.every(p => (s.round.buzzLockedOut || []).includes(p.id))) {
+        this._revealRound();
       }
     }
   }
@@ -1395,16 +1366,6 @@ export class QuizRoomCore {
       }
     }
 
-    if (s.phase === "BUZZING" && s.round && s.round.activeBuzzer && now >= s.round.activeBuzzer.endsAt) {
-      const buzzer = s.players.find(p => p.id === s.round.activeBuzzer.playerId);
-      if (buzzer) {
-        this._releaseFailedBuzzer(buzzer, "timeout");
-      } else {
-        this._revealRound();
-      }
-      return;
-    }
-
     if (s.phase === "REVEAL" && s.round && s.round.revealEndsAt && now >= s.round.revealEndsAt) {
       this._advanceAfterReveal();
       return;
@@ -1443,8 +1404,6 @@ export class QuizRoomCore {
         if (!hs.sent) candidates.push(hs.at);
       }
       if (s.round.endsAt) candidates.push(s.round.endsAt);
-    } else if (s.phase === "BUZZING" && s.round && s.round.activeBuzzer) {
-      candidates.push(s.round.activeBuzzer.endsAt);
     } else if (s.phase === "REVEAL" && s.round && s.round.revealEndsAt) {
       candidates.push(s.round.revealEndsAt);
     }
@@ -1465,9 +1424,8 @@ export class QuizRoomCore {
     if (s && s.round && !p.spectator) {
       if (s.phase === "PREPARING") {
         roundStatus = s.round.readyIds.includes(p.id) ? "ready" : "loading";
-      } else if (s.phase === "PLAYING" || s.phase === "BUZZING") {
-        if (s.round.activeBuzzer && s.round.activeBuzzer.playerId === p.id) roundStatus = "buzzing";
-        else if (s.round.buzzLockedOut && s.round.buzzLockedOut.includes(p.id)) roundStatus = "locked_out";
+      } else if (s.phase === "PLAYING") {
+        if (s.round.buzzLockedOut && s.round.buzzLockedOut.includes(p.id)) roundStatus = "locked_out";
         else if (s.round.answers && s.round.answers[p.id]) roundStatus = "locked";
         else roundStatus = "thinking";
       } else if (s.phase === "REVEAL") {

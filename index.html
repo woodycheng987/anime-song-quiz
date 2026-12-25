@@ -17,7 +17,7 @@
   <link rel="stylesheet" href="styles/tokens.css?v=2">
   <link rel="stylesheet" href="styles/base.css?v=2">
   <link rel="stylesheet" href="styles/layout.css?v=3">
-  <link rel="stylesheet" href="styles/stage.css?v=5">
+  <link rel="stylesheet" href="styles/stage.css?v=6">
   <link rel="stylesheet" href="styles/multiplayer.css?v=2">
 </head>
 <body data-mode="audio">
@@ -777,11 +777,12 @@
         <!-- LEFT / MAIN STAGE COLUMN -->
         <div>
           <section class="card stage-card" id="game">
-            <!-- Sync Ready Barrier Overlay (Multiplayer) -->
+            <!-- Sync Ready Barrier & Synchronized 3-2-1-GO Overlay (Multiplayer) -->
             <div class="sync-overlay hidden" id="sync-overlay">
-              <div class="spinner" style="margin:0"></div>
+              <div class="spinner" id="sync-spinner" style="margin:0"></div>
+              <div class="sync-go-count hidden" id="sync-go-count" aria-live="assertive">3</div>
               <h3 id="sync-overlay-title">正在與所有人同步載入題目…</h3>
-              <p id="sync-overlay-sub">全員緩衝完成後即同時起播倒數</p>
+              <p id="sync-overlay-sub">全員音源緩衝完成後，倒數 3-2-1 同步開播</p>
               <div class="sync-ready-chips" id="sync-ready-chips"></div>
             </div>
 
@@ -919,14 +920,8 @@
                 </div>
               </div>
 
-              <!-- ZONE B: BUZZER + CHOICES + REVEAL + ACTION CONTROLS -->
+              <!-- ZONE B: CHOICES + REVEAL + ACTION CONTROLS -->
               <div class="cockpit-controls">
-                <!-- MULTIPLAYER BUZZER BAR (shown only in Buzzer rule) -->
-                <div class="buzzer-panel hidden" id="buzzer-panel">
-                  <button type="button" class="buzzer-btn" id="buzzer-btn">🔔 按下搶答！(Space)</button>
-                  <div class="buzzer-status hidden" id="buzzer-status"></div>
-                </div>
-
                 <!-- CHOICES -->
                 <div class="choices" id="choices"></div>
 
