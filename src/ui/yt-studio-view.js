@@ -8,6 +8,8 @@
 import { el, clear, h, showToast } from "./dom.js";
 import { mountProfilePicker } from "./avatar-picker.js";
 import {
+  MAX_PLAYLIST_TRACKS,
+  consumeLastStorageNotice,
   loadYtApiKey,
   saveYtApiKey,
   clearYtApiKey,
@@ -270,20 +272,27 @@ export function initYtStudioView({ onEnterParty, onOpenServerModal }) {
         signal: importAbort.signal,
         onProgress: p => {
           if (p.stage === "items") {
-            statusEl.textContent = `📥 已讀取「${p.title}」第 ${p.page} 頁：${p.loaded} 首有效曲目${p.skipped ? `（略過 ${p.skipped} 首無效）` : ""}…`;
+            const totalNote = p.totalHint ? ` / 約 ${p.totalHint.toLocaleString()} 首` : "";
+            statusEl.textContent = `📥 已讀取「${p.title}」第 ${p.page} 頁：${p.loaded.toLocaleString()} 首有效曲目${totalNote}${p.skipped ? `（略過 ${p.skipped} 首無效）` : ""}…`;
           }
         },
       });
 
       playlists = upsertSavedPlaylist(pl);
+      const storageNotice = consumeLastStorageNotice();
+      if (storageNotice) {
+        showToast(storageNotice, "warn", 5200);
+      }
       selectedPlaylistId = pl.id;
       trackSearchQuery = "";
       if (el("yt-track-search")) el("yt-track-search").value = "";
       renderSavedPlaylists();
       renderSelectedPreview();
       soundFx.correct();
-      statusEl.textContent = `✅ 成功匯入「${pl.title}」！共 ${pl.tracks.length} 首曲目${pl.skippedCount ? `（已自動略過 ${pl.skippedCount} 首私人／已刪除影片）` : ""}。`;
-      showToast(`✅ 成功匯入「${pl.title}」（${pl.tracks.length} 首）！`, "good", 3600);
+      const capNote = pl.truncated ? `（已達 ${MAX_PLAYLIST_TRACKS.toLocaleString()} 首上限，略過後續曲目）` : "";
+      const skipNote = pl.skippedCount ? `（已自動略過 ${pl.skippedCount} 首私人／已刪除影片）` : "";
+      statusEl.textContent = `✅ 成功匯入「${pl.title}」！共 ${pl.tracks.length.toLocaleString()} 首曲目${skipNote}${capNote}。`;
+      showToast(`✅ 成功匯入「${pl.title}」（${pl.tracks.length.toLocaleString()} 首）！`, "good", 3600);
     } catch (err) {
       if (err && err.name === "AbortError") return;
       const msg = err && err.message ? err.message : "匯入失敗，請檢查金鑰與歌單網址";

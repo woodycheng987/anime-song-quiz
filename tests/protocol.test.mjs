@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  MAX_CUSTOM_PLAYLIST_TRACKS,
   sanitizeSettings,
   sanitizeCustomPlaylist,
   sanitizeCustomAvatar,
@@ -20,6 +21,7 @@ import {
 } from "../worker/src/protocol.js";
 import { assignUniqueChoices, buildCustomYtDeck } from "../worker/src/quiz-fetcher.js";
 import {
+  MAX_PLAYLIST_TRACKS,
   parseYoutubePlaylistId,
   cleanYoutubeTrackTitle,
   buildTitleFirstCharHint,
@@ -284,4 +286,34 @@ test("parseYoutubePlaylistId, cleanYoutubeTrackTitle, and buildTitleFirstCharHin
   assert.equal(cleanYoutubeTrackTitle("YOASOBI「アイドル」 [Official Music Video] (4K)"), "YOASOBI「アイドル」");
   assert.equal(cleanYoutubeTrackTitle("米津玄師 - Lemon 【公式MV】"), "米津玄師 - Lemon");
   assert.equal(buildTitleFirstCharHint("紅蓮華"), "「紅…」・共 3 字");
+});
+
+test("Custom YouTube playlist supports up to 2,000 tracks end-to-end (50 rounds x 6 unique choices)", () => {
+  assert.equal(MAX_PLAYLIST_TRACKS, 2000);
+  assert.equal(MAX_CUSTOM_PLAYLIST_TRACKS, 2000);
+
+  const rawTracks = Array.from({ length: 2150 }, (_, i) => ({
+    ytId: `yt${String(i).padStart(9, "0")}`,
+    title: `Mega Track #${i + 1}`,
+    channel: `Artist ${i % 50}`,
+    year: 2015 + (i % 10),
+  }));
+
+  const clean = sanitizeCustomPlaylist({ title: "2000 首超級歌單", tracks: rawTracks });
+  assert.ok(clean);
+  assert.equal(clean.tracks.length, 2000);
+
+  const { deck, vocaSpares } = buildCustomYtDeck(clean, { rounds: 50, difficulty: "hard" });
+  assert.equal(deck.length, 50);
+  assert.equal(vocaSpares.length, 6);
+
+  const seenChoiceIds = new Set();
+  for (const q of deck) {
+    assert.equal(q.choices.length, 6);
+    for (const c of q.choices) {
+      assert.equal(seenChoiceIds.has(c.id), false);
+      seenChoiceIds.add(c.id);
+    }
+  }
+  assert.equal(seenChoiceIds.size, 300);
 });

@@ -45,6 +45,7 @@ export class QuizRoomCore {
     this.fetchDeck = deps.fetchDeck || ((settings) => fetchMatchDeck(settings, fetch, this.env));
     this.createWebSocketPair = deps.createWebSocketPair || (() => new WebSocketPair());
     this.state = null;
+    this._customPlaylistCache = undefined;
     this.chatCooldown = new Map();
     this.reactionCooldown = new Map();
     this.loadingMatch = false;
@@ -88,6 +89,29 @@ export class QuizRoomCore {
     );
   }
 
+  _loadCustomPlaylist() {
+    if (this._customPlaylistCache !== undefined) return this._customPlaylistCache;
+    const rows = this.ctx.storage.sql.exec("SELECT value FROM room_kv WHERE key = ?", "custom_playlist").toArray();
+    if (rows.length && rows[0] && rows[0].value) {
+      try {
+        this._customPlaylistCache = JSON.parse(rows[0].value);
+        return this._customPlaylistCache;
+      } catch (_) {}
+    }
+    const legacy = this.state && this.state.customPlaylist ? this.state.customPlaylist : null;
+    this._customPlaylistCache = legacy;
+    return legacy;
+  }
+
+  _saveCustomPlaylist(clean) {
+    this._customPlaylistCache = clean;
+    this.ctx.storage.sql.exec(
+      "INSERT OR REPLACE INTO room_kv (key, value) VALUES (?, ?)",
+      "custom_playlist",
+      JSON.stringify(clean)
+    );
+  }
+
   _storeMediaTokens(questions) {
     const expiresAt = this.now() + 2 * 60 * 60 * 1000;
     for (const q of questions) {
@@ -128,7 +152,7 @@ export class QuizRoomCore {
       hostId: null,
       hostDisconnectedAt: null,
       settings: sanitizeSettings(initialSettings, createDefaultSettings()),
-      customPlaylist: null,
+      customPlaylistSummary: null,
       players: [],
       deck: [],
       vocaSpares: [],
@@ -138,6 +162,7 @@ export class QuizRoomCore {
       lastPodium: null,
       chatHistory: [],
     };
+    this._customPlaylistCache = null;
     this._saveState();
     this._scheduleNextAlarm();
     return { ok: true, roomCode };
@@ -388,7 +413,9 @@ export class QuizRoomCore {
             this._sendTo(ws, { type: "error", message: "歌單格式無效或沒有可用曲目" });
             return;
           }
-          s.customPlaylist = clean;
+          this._saveCustomPlaylist(clean);
+          s.customPlaylistSummary = { title: clean.title, trackCount: clean.tracks.length };
+          delete s.customPlaylist;
           if (msg.switchMode !== false) {
             s.settings = sanitizeSettings({ mode: "yt_playlist" }, s.settings);
           }
@@ -639,14 +666,15 @@ export class QuizRoomCore {
       let vocaSpares;
       if (s.settings.mode === "yt_playlist") {
         const minNeed = CHOICES_BY_DIFF[s.settings.difficulty] || 4;
-        if (!s.customPlaylist || !Array.isArray(s.customPlaylist.tracks) || s.customPlaylist.tracks.length < minNeed) {
+        const customPlaylist = this._loadCustomPlaylist();
+        if (!customPlaylist || !Array.isArray(customPlaylist.tracks) || customPlaylist.tracks.length < minNeed) {
           this._broadcast({
             type: "match_load_failed",
             message: `請房主先載入 YouTube 歌單（此難度至少需要 ${minNeed} 首有效曲目）。`,
           });
           return;
         }
-        const built = buildCustomYtDeck(s.customPlaylist, s.settings);
+        const built = buildCustomYtDeck(customPlaylist, s.settings);
         deck = built.deck;
         vocaSpares = built.vocaSpares;
       } else {
@@ -1392,6 +1420,7 @@ export class QuizRoomCore {
       this.ctx.storage.sql.exec("DELETE FROM room_kv");
       this.ctx.storage.sql.exec("DELETE FROM media_tokens");
       this.state = null;
+      this._customPlaylistCache = undefined;
       return;
     }
 
@@ -1472,9 +1501,10 @@ export class QuizRoomCore {
       phase: s.phase,
       hostId: s.hostId,
       settings: s.settings,
-      customPlaylistSummary: s.customPlaylist
-        ? { title: s.customPlaylist.title, trackCount: s.customPlaylist.tracks.length }
-        : null,
+      customPlaylistSummary: s.customPlaylistSummary
+        || (s.customPlaylist
+          ? { title: s.customPlaylist.title, trackCount: s.customPlaylist.tracks.length }
+          : null),
       roundIndex: s.roundIndex,
       totalRounds: s.deck.length,
       players: s.players.map(p => this._publicPlayer(p)),

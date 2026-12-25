@@ -8,7 +8,15 @@ export const YT_API_KEY_STORAGE = "tanime_yt_api_key_v1";
 export const YT_PLAYLISTS_STORAGE = "tanime_yt_playlists_v1";
 export const YT_ID_RE = /^[A-Za-z0-9_-]{11}$/;
 export const MAX_SAVED_PLAYLISTS = 15;
-export const MAX_PLAYLIST_TRACKS = 250;
+export const MAX_PLAYLIST_TRACKS = 2000;
+
+let lastStorageNotice = "";
+
+export function consumeLastStorageNotice() {
+  const msg = lastStorageNotice;
+  lastStorageNotice = "";
+  return msg;
+}
 
 export function loadYtApiKey() {
   try {
@@ -45,10 +53,26 @@ export function loadSavedPlaylists() {
 
 export function savePlaylists(list) {
   const trimmed = (Array.isArray(list) ? list : []).slice(0, MAX_SAVED_PLAYLISTS);
+  lastStorageNotice = "";
   try {
     localStorage.setItem(YT_PLAYLISTS_STORAGE, JSON.stringify(trimmed));
-  } catch (_) {}
-  return trimmed;
+    return trimmed;
+  } catch (_) {
+    // Gracefully evict oldest saved playlists when localStorage approaches its ~5 MB quota
+    const candidate = [...trimmed];
+    let evicted = 0;
+    while (candidate.length > 1) {
+      candidate.pop();
+      evicted++;
+      try {
+        localStorage.setItem(YT_PLAYLISTS_STORAGE, JSON.stringify(candidate));
+        lastStorageNotice = `本機儲存空間接近上限，已自動清理 ${evicted} 份較舊的本機歌單以保留最新匯入的歌單。`;
+        return candidate;
+      } catch (_) {}
+    }
+    lastStorageNotice = "瀏覽器本機儲存空間不足，本次匯入的歌單僅於目前分頁有效（重新整理後需重新匯入）。";
+    return trimmed;
+  }
 }
 
 export function upsertSavedPlaylist(playlist) {
@@ -196,6 +220,8 @@ export async function fetchYoutubePlaylist({
   const tracks = [];
   let skippedCount = 0;
   let pageToken = "";
+  let totalInPlaylist = 0;
+  let truncated = false;
 
   for (let page = 1; page <= maxPages && tracks.length < limit; page++) {
     const qs = new URLSearchParams({
@@ -210,6 +236,10 @@ export async function fetchYoutubePlaylist({
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       throw new Error(formatYtApiError(res.status, data));
+    }
+
+    if (!totalInPlaylist && data.pageInfo && Number(data.pageInfo.totalResults) > 0) {
+      totalInPlaylist = Number(data.pageInfo.totalResults);
     }
 
     const items = Array.isArray(data.items) ? data.items : [];
@@ -242,10 +272,24 @@ export async function fetchYoutubePlaylist({
       tracks.push({ ytId, title, channel, year });
     }
 
-    onProgress({ stage: "items", loaded: tracks.length, skipped: skippedCount, page, title: playlistTitle });
+    const totalHint = totalInPlaylist > 0 ? Math.min(limit, totalInPlaylist) : 0;
+    onProgress({
+      stage: "items",
+      loaded: tracks.length,
+      skipped: skippedCount,
+      page,
+      maxPages,
+      totalHint,
+      totalInPlaylist,
+      title: playlistTitle,
+    });
 
     pageToken = data.nextPageToken || "";
     if (!pageToken) break;
+    if (tracks.length >= limit) {
+      truncated = true;
+      break;
+    }
   }
 
   if (tracks.length < 3) {
@@ -258,6 +302,7 @@ export async function fetchYoutubePlaylist({
     title: playlistTitle,
     tracks,
     skippedCount,
+    truncated,
     importedAt: Date.now(),
   };
 }

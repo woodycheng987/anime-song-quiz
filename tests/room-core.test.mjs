@@ -393,7 +393,8 @@ test("Custom YouTube Playlist multiplayer room: anti-cheat summary, playback & e
 
   // Guest cannot upload playlist
   await guest.send({ type: "set_custom_playlist", playlist: { title: "Hack", tracks } });
-  assert.equal(h.core.state.customPlaylist, null);
+  assert.equal(h.core.state.customPlaylistSummary, null);
+  assert.equal(h.core._loadCustomPlaylist(), null);
 
   // Host uploads custom playlist
   guest.clearInbox();
@@ -403,6 +404,11 @@ test("Custom YouTube Playlist multiplayer room: anti-cheat summary, playback & e
   // Anti-cheat: room_state exposes only summary, NEVER full track list!
   assert.deepEqual(roomState.customPlaylistSummary, { title: "好友精選歌單", trackCount: 12 });
   assert.equal(roomState.customPlaylist, undefined);
+  assert.equal(h.core.state.customPlaylist, undefined);
+
+  // Simulate Durable Object hibernation before start_match to prove separate SQLite playlist row reloads cleanly
+  h.core.state = null;
+  h.core._customPlaylistCache = undefined;
 
   // Host starts match — uses local playlist deck, never calls external fetcher!
   host.clearInbox();

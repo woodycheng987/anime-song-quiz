@@ -475,8 +475,11 @@ class SoloEngine {
   async _buildSoloChoices(q, gen, signal) {
     const n = CHOICES_BY_DIFF[S.cfg.difficulty] || 4;
     const need = n - 1;
-    const upcomingIds = new Set(S.pool.map(item => String(item.animeId)));
-    const upcomingLabels = new Set(S.pool.map(item => (item.animeDisplay || "").trim().toLowerCase()).filter(Boolean));
+    // In large custom YT playlists (up to 2,000 tracks), S.pool holds the entire remaining playlist;
+    // only shield the next 20 upcoming songs from appearing early as distractors so the rest stay fresh!
+    const upcomingPool = S.cfg.mode === "yt_playlist" ? S.pool.slice(-20) : S.pool;
+    const upcomingIds = new Set(upcomingPool.map(item => String(item.animeId)));
+    const upcomingLabels = new Set(upcomingPool.map(item => (item.animeDisplay || "").trim().toLowerCase()).filter(Boolean));
     const curNorm = (q.animeDisplay || "").trim().toLowerCase();
 
     const collectFresh = () => {
@@ -525,7 +528,22 @@ class SoloEngine {
       picks.push({ id: c.id, label: c.label });
     }
 
-    // Fallback only if ultra-narrow year range truly exhausted all unused titles
+    // Tier 2 fallback: prefer unused titles (even if queued soon in smaller playlists) before repeating
+    if (picks.length < need) {
+      const unusedOthers = shuffle([...S.nameMap.entries()]);
+      for (const [id, disp] of unusedOthers) {
+        if (picks.length >= need) break;
+        const sid = String(id);
+        const norm = (disp || "").trim().toLowerCase();
+        if (!norm || roundUsedIds.has(sid) || roundUsedLabels.has(norm)) continue;
+        if (S.usedChoiceIds.has(sid) || S.usedChoiceLabels.has(norm)) continue;
+        roundUsedIds.add(sid);
+        roundUsedLabels.add(norm);
+        picks.push({ id, label: disp });
+      }
+    }
+
+    // Tier 3 fallback: only if ultra-narrow year range / tiny playlist truly exhausted all unused titles
     if (picks.length < need) {
       const others = shuffle([...S.nameMap.entries()]);
       for (const [id, disp] of others) {
