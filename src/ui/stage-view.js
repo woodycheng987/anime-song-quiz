@@ -239,13 +239,14 @@ export function renderRevealDetails(answer, mode, activeYtId = null, extraMeta =
     meta.appendChild(h("div", { text: `演唱：${answer.artists || "（無資料）"}` }));
   }
 
-  if (extraMeta && (extraMeta.firstCorrectNickname || extraMeta.isClimax)) {
+  if (extraMeta && (extraMeta.firstCorrectNickname || (extraMeta.roundMultiplier > 1) || extraMeta.isClimax)) {
     const badges = [];
     if (extraMeta.firstCorrectNickname) {
       badges.push(h("span", { class: "badge good", text: `⚡ 首殺：${extraMeta.firstCorrectNickname}` }));
     }
-    if (extraMeta.isClimax) {
-      badges.push(h("span", { class: "badge warn", text: "🔥 終盤衝刺 ×1.5" }));
+    const rMult = Number(extraMeta.roundMultiplier) || (extraMeta.isClimax ? 1.5 : 1);
+    if (rMult > 1) {
+      badges.push(h("span", { class: "badge warn", text: `🔥 最終翻盤題 ×${rMult}` }));
     }
     meta.appendChild(h("div", { class: "row", style: { marginTop: "6px", gap: "6px" } }, badges));
   }

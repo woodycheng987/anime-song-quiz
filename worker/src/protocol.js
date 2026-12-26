@@ -10,6 +10,9 @@ export const FIRST_CORRECT_BONUS = 40;
 export const STREAK_STEP_BONUS = 5;
 export const STREAK_MAX_BONUS = 25;
 export const CLIMAX_MULTIPLIER = 1.5;
+export const DEFAULT_FINAL_ROUND_MULTIPLIER = 2;
+export const MIN_FINAL_ROUND_MULTIPLIER = 1;
+export const MAX_FINAL_ROUND_MULTIPLIER = 20;
 export const PREPARE_TIMEOUT_MS = 12000;
 export const ROUND_START_LEAD_MS = 1500;
 export const BUZZ_LOCK_MS = 5000;
@@ -65,6 +68,7 @@ export function createDefaultSettings() {
     mixModes: ["audio", "video", "vocaloid"],
     rulePreset: "speed",
     rounds: 10,
+    finalRoundMultiplier: DEFAULT_FINAL_ROUND_MULTIPLIER,
     answerSeconds: 20,
     revealSeconds: 8,
     hintsMode: "auto",
@@ -150,6 +154,12 @@ export function sanitizeSettings(patch, current = createDefaultSettings()) {
 
   const r = Number(p.rounds);
   if (VALID_ROUNDS.includes(r)) base.rounds = r;
+
+  if (p.finalRoundMultiplier !== undefined) {
+    base.finalRoundMultiplier = sanitizeFinalRoundMultiplier(p.finalRoundMultiplier, base.finalRoundMultiplier);
+  } else {
+    base.finalRoundMultiplier = sanitizeFinalRoundMultiplier(base.finalRoundMultiplier, DEFAULT_FINAL_ROUND_MULTIPLIER);
+  }
 
   const a = Number(p.answerSeconds);
   if (VALID_ANSWER_SECS.includes(a)) base.answerSeconds = a;
@@ -241,6 +251,21 @@ export function sanitizeCustomPlaylist(raw) {
   return { title, tracks };
 }
 
+export function sanitizeFinalRoundMultiplier(raw, fallback = DEFAULT_FINAL_ROUND_MULTIPLIER) {
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return fallback;
+  const clamped = Math.min(MAX_FINAL_ROUND_MULTIPLIER, Math.max(MIN_FINAL_ROUND_MULTIPLIER, n));
+  return Math.round(clamped * 10) / 10;
+}
+
+export function getFinalRoundMultiplier(roundIndex, totalRounds, finalRoundMultiplier = DEFAULT_FINAL_ROUND_MULTIPLIER) {
+  const total = Number(totalRounds) || 0;
+  if (total >= 2 && roundIndex === total - 1) {
+    return sanitizeFinalRoundMultiplier(finalRoundMultiplier, DEFAULT_FINAL_ROUND_MULTIPLIER);
+  }
+  return 1;
+}
+
 export function getClimaxRoundCount(totalRounds) {
   const t = Number(totalRounds) || 0;
   if (t >= 20) return 3;
@@ -279,7 +304,11 @@ export function calcSpeedScoreBreakdown({
   playerScore = 0,
   roundIndex = 0,
   isClimax = false,
+  roundMultiplier = null,
 }) {
+  const mult = roundMultiplier != null
+    ? sanitizeFinalRoundMultiplier(roundMultiplier, 1)
+    : (isClimax ? CLIMAX_MULTIPLIER : 1);
   if (!correct) {
     return {
       total: 0,
@@ -288,7 +317,7 @@ export function calcSpeedScoreBreakdown({
       firstBonus: 0,
       streakBonus: 0,
       catchUpBonus: 0,
-      climaxMult: isClimax ? CLIMAX_MULTIPLIER : 1,
+      climaxMult: mult,
     };
   }
   const ratio = Math.min(1, Math.max(0, remainingMs / Math.max(1000, totalMs || 20000)));
@@ -299,9 +328,8 @@ export function calcSpeedScoreBreakdown({
   const streakBonus = calcStreakBonus(streakAfter);
   const catchUpBonus = calcCatchUpBonus({ leaderScore, playerScore, roundIndex });
   const subtotal = base + speedBonus + firstBonus + streakBonus + catchUpBonus;
-  const climaxMult = isClimax ? CLIMAX_MULTIPLIER : 1;
-  const total = isClimax ? Math.round(subtotal * CLIMAX_MULTIPLIER) : subtotal;
-  return { total, base, speedBonus, firstBonus, streakBonus, catchUpBonus, climaxMult };
+  const total = mult > 1 ? Math.round(subtotal * mult) : subtotal;
+  return { total, base, speedBonus, firstBonus, streakBonus, catchUpBonus, climaxMult: mult };
 }
 
 export function calcSpeedScore(params) {
@@ -316,7 +344,11 @@ export function calcBuzzerScoreBreakdown({
   playerScore = 0,
   roundIndex = 0,
   isClimax = false,
+  roundMultiplier = null,
 }) {
+  const mult = roundMultiplier != null
+    ? sanitizeFinalRoundMultiplier(roundMultiplier, 1)
+    : (isClimax ? CLIMAX_MULTIPLIER : 1);
   if (!correct) {
     return {
       total: -50,
@@ -333,9 +365,8 @@ export function calcBuzzerScoreBreakdown({
   const streakBonus = calcStreakBonus(streakAfter);
   const catchUpBonus = calcCatchUpBonus({ leaderScore, playerScore, roundIndex });
   const subtotal = base + streakBonus + catchUpBonus;
-  const climaxMult = isClimax ? CLIMAX_MULTIPLIER : 1;
-  const total = isClimax ? Math.round(subtotal * CLIMAX_MULTIPLIER) : subtotal;
-  return { total, base, speedBonus: 0, firstBonus: 0, streakBonus, catchUpBonus, climaxMult };
+  const total = mult > 1 ? Math.round(subtotal * mult) : subtotal;
+  return { total, base, speedBonus: 0, firstBonus: 0, streakBonus, catchUpBonus, climaxMult: mult };
 }
 
 export function calcBuzzerScore(params) {

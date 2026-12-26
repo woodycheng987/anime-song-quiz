@@ -26,7 +26,7 @@ import {
   sanitizeChatText,
   sanitizeSettings,
   sanitizeCustomPlaylist,
-  isClimaxRound,
+  getFinalRoundMultiplier,
   calcSpeedScoreBreakdown,
   calcBuzzerScoreBreakdown,
   calcBuzzerScore,
@@ -728,6 +728,7 @@ export class QuizRoomCore {
 
   _buildRoundPreparePayload(roundIndex, q) {
     const s = this.state;
+    const roundMultiplier = getFinalRoundMultiplier(roundIndex, s.deck.length, s.settings.finalRoundMultiplier);
     return {
       type: "round_prepare",
       roundIndex,
@@ -749,7 +750,9 @@ export class QuizRoomCore {
       answerSeconds: s.settings.answerSeconds,
       rulePreset: s.settings.rulePreset,
       hintsMode: s.settings.hintsMode,
-      isClimax: isClimaxRound(roundIndex, s.deck.length),
+      isFinalRound: roundIndex === s.deck.length - 1,
+      roundMultiplier,
+      isClimax: roundMultiplier > 1,
       prepareDeadlineAt: s.round ? s.round.prepareDeadlineAt : this.now() + PREPARE_TIMEOUT_MS,
       readyIds: s.round ? s.round.readyIds : [],
       expectedReadyCount: this._getConnectedActivePlayers().length,
@@ -921,7 +924,7 @@ export class QuizRoomCore {
       if (correct) {
         const activePlayers = s.players.filter(p => !p.spectator);
         const leaderScore = Math.max(0, ...activePlayers.map(p => p.score || 0));
-        const climax = isClimaxRound(s.roundIndex, s.deck.length);
+        const roundMultiplier = getFinalRoundMultiplier(s.roundIndex, s.deck.length, s.settings.finalRoundMultiplier);
         player.streak++;
         if (player.streak > player.maxStreak) player.maxStreak = player.streak;
         const breakdown = calcBuzzerScoreBreakdown({
@@ -931,7 +934,7 @@ export class QuizRoomCore {
           leaderScore,
           playerScore: player.score || 0,
           roundIndex: s.roundIndex,
-          isClimax: climax,
+          roundMultiplier,
         });
         const delta = breakdown.total;
         player.score += delta;
@@ -1086,7 +1089,7 @@ export class QuizRoomCore {
     for (const c of q.choices) voteMap[String(c.id)] = [];
 
     const correctPlayerIds = [];
-    const climax = isClimaxRound(s.roundIndex, s.deck.length);
+    const roundMultiplier = getFinalRoundMultiplier(s.roundIndex, s.deck.length, s.settings.finalRoundMultiplier);
     let firstCorrectIds = [];
     let firstCorrectNickname = null;
 
@@ -1134,7 +1137,7 @@ export class QuizRoomCore {
               leaderScore,
               playerScore: preScore,
               roundIndex: s.roundIndex,
-              isClimax: climax,
+              roundMultiplier,
             });
             const delta = breakdown.total;
             p.score += delta;
@@ -1239,7 +1242,8 @@ export class QuizRoomCore {
       roundResults,
       firstCorrectIds,
       firstCorrectNickname,
-      isClimax: climax,
+      roundMultiplier,
+      isClimax: roundMultiplier > 1,
       revealEndsAt: s.round.revealEndsAt,
       isLastRound,
     };

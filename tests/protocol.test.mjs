@@ -10,6 +10,7 @@ import {
   sanitizeRoomCode,
   generateRoomCode,
   isClimaxRound,
+  getFinalRoundMultiplier,
   calcStreakBonus,
   calcCatchUpBonus,
   calcSpeedScore,
@@ -118,6 +119,30 @@ test("calcSpeedScore rewards speed, first-blood (+40), weakened streaks (+5 cap 
   assert.equal(isClimaxRound(8, 10), true);
   assert.equal(isClimaxRound(9, 10), true);
   assert.equal(isClimaxRound(4, 5), true);
+
+  // Custom final-round multiplier validation & scoring (1..20x, strictly last round!)
+  assert.equal(sanitizeSettings({ finalRoundMultiplier: 5 }).finalRoundMultiplier, 5);
+  assert.equal(sanitizeSettings({ finalRoundMultiplier: 2.5 }).finalRoundMultiplier, 2.5);
+  assert.equal(sanitizeSettings({ finalRoundMultiplier: 0.2 }).finalRoundMultiplier, 1);
+  assert.equal(sanitizeSettings({ finalRoundMultiplier: 99 }).finalRoundMultiplier, 20);
+  assert.equal(getFinalRoundMultiplier(8, 10, 5), 1);
+  assert.equal(getFinalRoundMultiplier(9, 10, 5), 5);
+  assert.equal(getFinalRoundMultiplier(0, 1, 5), 1);
+
+  const megaComeback = calcSpeedScoreBreakdown({
+    correct: true,
+    remainingMs: 10000,
+    totalMs: 20000,
+    streakAfter: 1,
+    isFirstCorrect: true,
+    leaderScore: 600,
+    playerScore: 100,
+    roundIndex: 9,
+    roundMultiplier: 5,
+  });
+  // (100 + 50 + 40 + 0 + 55) * 5 = 1225
+  assert.equal(megaComeback.climaxMult, 5);
+  assert.equal(megaComeback.total, 1225);
 
   const withHint = calcSpeedScore({ correct: true, remainingMs: 20000, totalMs: 20000, streakAfter: 1, hintsUsedCount: 2 });
   // (100*0.6 + 100*0.6) = 120

@@ -518,8 +518,41 @@ test("Speed Race first-blood bonus (+40), underdog catch-up, and custom avatar p
 
   const rev2 = bob.inbox.find(m => m.type === "round_reveal");
   assert.equal(rev2.firstCorrectNickname, "Bob");
+  assert.equal(rev2.roundMultiplier, 2); // default 2x on the final round (2 of 2)!
   assert.equal(rev2.roundResults[bob.playerId].breakdown.firstBonus, 40);
   assert.equal(rev2.roundResults[bob.playerId].breakdown.catchUpBonus, 20);
+  assert.equal(rev2.roundResults[bob.playerId].breakdown.climaxMult, 2);
   assert.equal(rev2.roundResults[alice.playerId].breakdown.firstBonus, 0);
   assert.equal(rev2.roundResults[alice.playerId].breakdown.streakBonus, 5); // weakened streak!
+});
+
+test("Custom final-round multiplier (5x) allows trailing player to pull off last-question comeback", async () => {
+  const h = createMockHarness(async () => sampleDeck());
+  h.core.initRoom("TESTCB", { mode: "mix", rulePreset: "buzzer", rounds: 5, finalRoundMultiplier: 5, answerSeconds: 20, revealSeconds: 5 });
+
+  const alice = await h.join("Alice");
+  const bob = await h.join("Bob");
+
+  // Round 1 (not final -> 1x): Alice wins +200
+  await alice.send({ type: "start_match" });
+  await alice.send({ type: "client_ready", roundIndex: 0 });
+  await bob.send({ type: "client_ready", roundIndex: 0 });
+  await h.advanceTime(ROUND_START_LEAD_MS + 500);
+  await alice.send({ type: "submit_answer", roundIndex: 0, choiceId: "100" });
+  assert.equal(h.core.state.players.find(p => p.id === alice.playerId).score, 200);
+
+  // Round 2 (FINAL round of 2 -> 5x!): Bob steals right answer and overtakes Alice!
+  await h.advanceTime(6000);
+  bob.clearInbox();
+  await alice.send({ type: "client_ready", roundIndex: 1 });
+  await bob.send({ type: "client_ready", roundIndex: 1 });
+  await h.advanceTime(ROUND_START_LEAD_MS + 500);
+  await bob.send({ type: "submit_answer", roundIndex: 1, choiceId: "vdb2" });
+
+  const rev = bob.inbox.find(m => m.type === "round_reveal");
+  assert.equal(rev.roundMultiplier, 5);
+  // Bob: (200 base + 20 catchUp for 200 gap) * 5 = 1100!
+  const bobScore = h.core.state.players.find(p => p.id === bob.playerId).score;
+  assert.equal(bobScore, 1100);
+  assert.ok(bobScore > h.core.state.players.find(p => p.id === alice.playerId).score);
 });

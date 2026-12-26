@@ -595,6 +595,28 @@
             </div>
           </div>
 
+          <div class="sub-block accent-block">
+            <div class="row-between" style="margin-bottom:6px;gap:8px">
+              <h4 style="margin:0">🔥 最後一題翻盤倍率</h4>
+              <div class="row" style="gap:6px">
+                <span class="field-label" style="margin:0">自訂</span>
+                <input type="number" id="lobby-final-mult" min="1" max="20" step="0.5" value="2" style="width:76px;padding:4px 8px;text-align:center;font-weight:900" aria-label="最後一題翻盤倍率">
+                <span class="field-label" style="margin:0;font-weight:900">倍</span>
+              </div>
+            </div>
+            <div class="presets" id="lobby-final-mult-presets" style="margin-top:4px">
+              <button type="button" class="chip" data-mult="1">×1 關閉</button>
+              <button type="button" class="chip" data-mult="1.5">×1.5</button>
+              <button type="button" class="chip active" data-mult="2">×2 雙倍</button>
+              <button type="button" class="chip" data-mult="3">×3 逆轉</button>
+              <button type="button" class="chip" data-mult="5">×5 大翻盤</button>
+              <button type="button" class="chip" data-mult="10">×10 核彈</button>
+            </div>
+            <div class="field-hint" id="lobby-final-mult-hint">
+              🔥 最後第 10 題答對得分 ×2 倍，落後也能一發翻盤！
+            </div>
+          </div>
+
           <div class="two-col">
             <div class="sub-block">
               <label class="field-label" for="lobby-reveal-sec">揭曉停留時間</label>
@@ -761,7 +783,7 @@
             <span class="round-counter" id="mp-round-counter">第 1 / 10 題</span>
             <span class="badge" id="mp-mode-badge">🎵 聽歌猜動畫</span>
             <span class="badge neutral" id="mp-rule-badge">⚡ 競速積分</span>
-            <span class="badge warn hidden" id="mp-climax-badge">🔥 終盤衝刺 ×1.5</span>
+            <span class="badge warn hidden" id="mp-climax-badge">🔥 最終翻盤題 ×2</span>
             <span class="badge neutral" id="mp-progress-badge">等待開始</span>
           </div>
           <div class="row" style="gap:10px">

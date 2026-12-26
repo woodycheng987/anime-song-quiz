@@ -10,10 +10,14 @@ import { roomStore } from "../state/room-store.js";
 import { roomClient } from "../net/room-client.js";
 import { soundFx } from "../net/sound-fx.js";
 
-const RULE_DESCS = {
-  speed: "全體獨立作答：基礎 100＋速度最高 +100＋⚡首位答對 +40（連勝微幅 +5/題封頂 +25）；落後享🔥追分加成（最高 +75）且終盤衝刺 ×1.5 倍！",
-  buzzer: "無搶答鈴直接搶選！全員同步倒數開播，第一位答對立刻獨得 200 分（微幅連勝＋🔥追分＋終盤 ×1.5）並結束本題；選錯扣 50 分且本題禁選，其餘玩家繼續搶答！",
-};
+function formatRuleDesc(rulePreset, finalMult = 2) {
+  const m = Number(finalMult) || 1;
+  const finalNote = m > 1 ? `＋最後一題翻盤 ×${m} 倍` : "（最後一題正常計分）";
+  if (rulePreset === "buzzer") {
+    return `無搶答鈴直接搶選！全員同步倒數開播，第一位答對立刻獨得 200 分（微幅連勝＋🔥追分${finalNote}）並結束本題；選錯扣 50 分且本題禁選，其餘玩家繼續搶答！`;
+  }
+  return `全體獨立作答：基礎 100＋速度最高 +100＋⚡首位答對 +40（連勝微幅 +5/題封頂 +25）；落後享🔥追分加成（最高 +75）${finalNote}！`;
+}
 
 let lobbyYtPickedIds = new Set();
 let lobbyYtBootstrapped = false;
@@ -164,6 +168,24 @@ export function initLobbyView({ onLeave }) {
 
   // Select / checkbox controls
   el("lobby-rounds").onchange = e => sendHostSettingsPatch({ rounds: Number(e.target.value) });
+  const finalMultInput = el("lobby-final-mult");
+  if (finalMultInput) {
+    finalMultInput.onchange = e => {
+      if (!roomStore.isHost()) return;
+      const raw = Number(e.target.value);
+      const clamped = Number.isFinite(raw) ? Math.round(Math.min(20, Math.max(1, raw)) * 10) / 10 : 2;
+      e.target.value = String(clamped);
+      sendHostSettingsPatch({ finalRoundMultiplier: clamped });
+    };
+  }
+  for (const btn of document.querySelectorAll("#lobby-final-mult-presets .chip")) {
+    btn.onclick = () => {
+      if (!roomStore.isHost()) return;
+      soundFx.click();
+      const mult = Number(btn.dataset.mult) || 1;
+      sendHostSettingsPatch({ finalRoundMultiplier: mult });
+    };
+  }
   el("lobby-answer-sec").onchange = e => sendHostSettingsPatch({ answerSeconds: Number(e.target.value) });
   el("lobby-reveal-sec").onchange = e => sendHostSettingsPatch({ revealSeconds: Number(e.target.value) });
   el("lobby-hints-mode").onchange = e => sendHostSettingsPatch({ hintsMode: e.target.value });
@@ -388,7 +410,8 @@ export function renderLobby() {
     btn.classList.toggle("on", btn.dataset.rule === st.rulePreset);
     btn.disabled = !isHost;
   }
-  el("lobby-rule-desc").textContent = RULE_DESCS[st.rulePreset] || RULE_DESCS.speed;
+  const finalMult = Number.isFinite(Number(st.finalRoundMultiplier)) ? Number(st.finalRoundMultiplier) : 2;
+  el("lobby-rule-desc").textContent = formatRuleDesc(st.rulePreset, finalMult);
 
   const syncSelect = (id, val) => {
     const node = el(id);
@@ -404,6 +427,25 @@ export function renderLobby() {
   };
 
   syncSelect("lobby-rounds", st.rounds ?? 10);
+  const finalMultEl = el("lobby-final-mult");
+  if (finalMultEl) {
+    if (document.activeElement !== finalMultEl) finalMultEl.value = String(finalMult);
+    finalMultEl.disabled = !isHost;
+  }
+  for (const btn of document.querySelectorAll("#lobby-final-mult-presets .chip")) {
+    btn.disabled = !isHost;
+    btn.classList.toggle("active", Math.abs(Number(btn.dataset.mult) - finalMult) < 0.01);
+  }
+  const finalHintEl = el("lobby-final-mult-hint");
+  if (finalHintEl) {
+    const rTotal = st.rounds ?? 10;
+    if (finalMult <= 1) {
+      finalHintEl.textContent = `最後第 ${rTotal} 題維持正常計分（不加倍）；可點上方倍率或自訂 1～20 倍開啟翻盤機制！`;
+    } else {
+      const approxMax = Math.round((st.rulePreset === "buzzer" ? 260 : 280) * finalMult);
+      finalHintEl.textContent = `🔥 最後第 ${rTotal} 題答對得分 ×${finalMult} 倍！含首殺／追分最高可一題狂拿約 ${approxMax.toLocaleString()} 分逆轉翻盤！（搶答選錯仍僅扣 50 分）`;
+    }
+  }
   syncSelect("lobby-answer-sec", st.answerSeconds ?? 20);
   syncSelect("lobby-reveal-sec", st.revealSeconds ?? 8);
   syncSelect("lobby-hints-mode", st.hintsMode ?? "auto");

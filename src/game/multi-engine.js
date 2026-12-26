@@ -221,7 +221,11 @@ class MultiEngine {
       el("mp-mode-badge").textContent = getModeBadgeText(msg.mode);
       el("mp-rule-badge").textContent = msg.rulePreset === "buzzer" ? "🔔 極速搶答" : "⚡ 競速積分";
       const climaxBadge = el("mp-climax-badge");
-      if (climaxBadge) climaxBadge.classList.toggle("hidden", !msg.isClimax);
+      const rMult = Number(msg.roundMultiplier) || (msg.isClimax ? 1.5 : 1);
+      if (climaxBadge) {
+        climaxBadge.classList.toggle("hidden", !(rMult > 1));
+        if (rMult > 1) climaxBadge.textContent = `🔥 最終翻盤題 ×${rMult}`;
+      }
       el("mp-progress-badge").textContent = "⏳ 同步緩衝中…";
       el("mp-timer-text").textContent = `${msg.answerSeconds}.0s`;
       el("mp-timer-text").classList.remove("urgent");
@@ -407,7 +411,7 @@ class MultiEngine {
             if (bd.firstBonus > 0) parts.push(`⚡首殺+${bd.firstBonus}`);
             if (bd.catchUpBonus > 0) parts.push(`🔥追分+${bd.catchUpBonus}`);
             if (bd.streakBonus > 0) parts.push(`連勝+${bd.streakBonus}`);
-            if (bd.climaxMult > 1) parts.push(`×${bd.climaxMult}終盤`);
+            if (bd.climaxMult > 1) parts.push(`🔥×${bd.climaxMult}最終題`);
           }
           const detail = parts.length ? `（${parts.join(" · ")}）` : "";
           el("verdict").textContent = `${myRes.isFirstCorrect ? "⚡ 首殺答對！" : "答對了！"} +${myRes.delta} 分${detail}`;
@@ -457,7 +461,11 @@ class MultiEngine {
         msg.answer,
         mode,
         msg.answer.ytIds && msg.answer.ytIds[msg.answer.ytIdx || 0],
-        { firstCorrectNickname: msg.firstCorrectNickname, isClimax: msg.isClimax },
+        {
+          firstCorrectNickname: msg.firstCorrectNickname,
+          isClimax: msg.isClimax,
+          roundMultiplier: msg.roundMultiplier || (msg.isClimax ? 1.5 : 1),
+        },
       );
       if (mode === "audio") {
         showCoverImage(msg.answer.cover, msg.answer.animeDisplay);
@@ -549,7 +557,10 @@ class MultiEngine {
     if (goEl) goEl.classList.remove("hidden");
 
     const isBuzzer = this.currentRound && this.currentRound.rulePreset === "buzzer";
-    el("sync-overlay-title").textContent = "🎯 全員音源就緒！同步開搶倒數";
+    const rMult = Number(this.currentRound && this.currentRound.roundMultiplier) || 1;
+    el("sync-overlay-title").textContent = rMult > 1
+      ? `🔥 最後一題！得分 ×${rMult} 倍大翻盤倒數！`
+      : "🎯 全員音源就緒！同步開搶倒數";
     el("sync-overlay-sub").textContent = isBuzzer
       ? "歸零瞬間全體同時開播！直接點選答案（首位答對即勝・選錯禁選）"
       : "歸零瞬間全體同時開播並解鎖選項！";
