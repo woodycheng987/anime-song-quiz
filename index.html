@@ -14,9 +14,9 @@
       } catch (_) {}
     })();
   </script>
-  <link rel="stylesheet" href="styles/tokens.css?v=2">
+  <link rel="stylesheet" href="styles/tokens.css?v=3">
   <link rel="stylesheet" href="styles/base.css?v=2">
-  <link rel="stylesheet" href="styles/layout.css?v=3">
+  <link rel="stylesheet" href="styles/layout.css?v=4">
   <link rel="stylesheet" href="styles/stage.css?v=6">
   <link rel="stylesheet" href="styles/multiplayer.css?v=2">
 </head>
@@ -61,9 +61,9 @@
         <div class="home-hero-badge">
           <span class="badge">👤 單人無限練歌 · 跨局 200 題去重 · 跨回合零重複選項</span>
         </div>
-        <h1 id="hero-title">動漫 OP/ED &amp; VOCALOID <span class="hl">單人猜歌練功房</span></h1>
+        <h1 id="hero-title">動漫・遊戲・VOCALOID <span class="hl">單人猜歌練功房</span></h1>
         <p id="hero-desc">
-          從 AnimeThemes、Bangumi 台日亞洲榜、Annict 日本原生榜與 VocaDB 即時真隨機抽題：自由切換「聽歌猜動畫」、「看影片猜動畫」、「VOCALOID 猜歌」，獨自挑戰最高連對與歷史高分！
+          從 AnimeThemes、Bangumi 台日榜、Annict 日本榜、VocaDB 與 OSTDB 遊戲原聲帶即時真隨機抽題：自由切換「聽歌猜動畫」、「看影片猜動畫」、「VOCALOID」、「遊戲音樂（零廣告直連）」，挑戰最高連對與歷史高分！
         </p>
       </section>
 
@@ -92,6 +92,11 @@
               <span class="mt-ico">🎤</span>
               <span class="mt-name">VOCALOID</span>
               <span class="mt-sub">VocaDB 原創曲 · 揭曉 PV</span>
+            </button>
+            <button type="button" class="mode-tile" id="mode-vgm" role="tab" aria-selected="false">
+              <span class="mt-ico">🎮</span>
+              <span class="mt-name">遊戲音樂</span>
+              <span class="mt-sub">OSTDB 原聲帶 · 零廣告直連</span>
             </button>
           </div>
 
@@ -142,6 +147,18 @@
               <option value="deep">🕵️ 深度挖掘（前 15000 名，冷門挑戰）</option>
             </select>
             <div class="field-hint">只抽原創曲且有 YouTube PV（最早 2004 年），答題前只聽聲音，作答後揭曉 PV。</div>
+          </div>
+
+          <!-- Video Game Music (OSTDB + iTunes 30s) Options -->
+          <div class="sub-block accent-block hidden" id="vgm-settings-block">
+            <h4>🎮 遊戲音樂猜歌設定（OSTDB × Apple Music 30 秒高音質）</h4>
+            <label class="field-label" for="vgmPool">遊戲曲庫範圍（零廣告、免登入直接播）</label>
+            <select id="vgmPool" class="full">
+              <option value="popular" selected>🔥 全球熱門大作＆經典系列（600+ 款，推薦）</option>
+              <option value="jrpg_acg">🇯🇵 日系／ACG 與獨立神作精選（FF・女神異聞錄・尼爾・魂系・空洞騎士等）</option>
+              <option value="all">🎲 全曲庫真隨機（OSTDB 全部 3,600+ 款官方遊戲 OST）</option>
+            </select>
+            <div class="field-hint">串流 30 秒官方原聲帶高音質精華（免登入、100% 零廣告），揭曉時翻開高解析遊戲原聲帶封面！</div>
           </div>
 
           <!-- Anime Popularity / Seasonal Pool (Bangumi & Annict) -->
@@ -221,11 +238,11 @@
       <section class="home-hero party-hero">
         <div class="deco-note" aria-hidden="true">👥</div>
         <div class="home-hero-badge">
-          <span class="badge party">⚡ 首殺 +40 · 🔥 落後追分最高 +75 · 終盤衝刺 ×1.5 · 最多 12 人同房</span>
+          <span class="badge party">⚡ 首殺 +40 · 🔥 落後追分最高 +75 · 最終題自訂倍率 · 最多 12 人同房</span>
         </div>
         <h1>好友多人 <span class="hl">即時派對大廳</span></h1>
         <p>
-          免註冊 3 秒開房！設定你的派對暱稱與專屬二次元動漫頭像（也支援自行上傳圖片），支援聽歌、看影片、VOCALOID 與派對混搭，揪朋友線上競速或極速搶答！
+          免註冊 3 秒開房！設定你的派對暱稱與專屬二次元動漫頭像（也支援自行上傳圖片），支援聽歌、看影片、VOCALOID、遊戲音樂與派對混搭，揪朋友線上競速或極速搶答！
         </p>
       </section>
 
@@ -291,6 +308,7 @@
               <option value="audio">🎵 聽歌猜動畫</option>
               <option value="video">🎬 看影片猜動畫</option>
               <option value="vocaloid">🎤 VOCALOID 猜歌</option>
+              <option value="vgm">🎮 遊戲音樂猜歌（OSTDB · 零廣告）</option>
               <option value="mix">🎲 派對混搭（全模式隨機輪番！）</option>
             </select>
             <button type="button" class="btn btn-party full" id="btn-create-room" style="margin-top:12px">
@@ -546,6 +564,7 @@
               <button type="button" data-mode="audio" class="on">🎵 聽歌</button>
               <button type="button" data-mode="video">🎬 看影片</button>
               <button type="button" data-mode="vocaloid">🎤 V家</button>
+              <button type="button" data-mode="vgm">🎮 遊戲</button>
               <button type="button" data-mode="mix">🎲 混搭</button>
             </div>
             <div id="lobby-yt-mode-banner" class="hidden" style="font-size:13.5px;font-weight:900;color:var(--accent);padding:6px 2px">
@@ -557,6 +576,7 @@
                 <label class="check"><input type="checkbox" class="lobby-mix-cb" value="audio" checked> 🎵 聽歌</label>
                 <label class="check"><input type="checkbox" class="lobby-mix-cb" value="video" checked> 🎬 看影片</label>
                 <label class="check"><input type="checkbox" class="lobby-mix-cb" value="vocaloid" checked> 🎤 VOCALOID</label>
+                <label class="check"><input type="checkbox" class="lobby-mix-cb" value="vgm"> 🎮 遊戲音樂</label>
               </div>
             </div>
           </div>
@@ -743,6 +763,17 @@
                 </select>
               </div>
             </div>
+          </div>
+
+          <div class="sub-block hidden" id="lobby-vgm-opts">
+            <h4>🎮 遊戲音樂選項（OSTDB × 30 秒零廣告直連）</h4>
+            <label class="field-label" for="lobby-vgm-pool">曲庫範圍</label>
+            <select id="lobby-vgm-pool" class="full">
+              <option value="popular" selected>🔥 全球熱門大作＆經典系列（600+ 款，推薦）</option>
+              <option value="jrpg_acg">🇯🇵 日系／ACG 與獨立神作精選</option>
+              <option value="all">🎲 全曲庫真隨機（3,600+ 款官方 OST）</option>
+            </select>
+            <div class="field-hint">透過伺服器匿名代理預載 30 秒高音質原聲帶，全體 3-2-1 同步開搶、完全零廣告！</div>
           </div>
 
           <div class="sub-block accent-block hidden" id="lobby-yt-opts">

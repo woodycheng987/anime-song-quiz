@@ -26,6 +26,7 @@ import {
   resetPopularPoolCache,
 } from "../api/rankings.js";
 import { VOCA_MIN_YEAR, vocaYearRange, fillPoolVocaloid, fetchVocaDistractors } from "../api/vocadb.js";
+import { fillPoolVgm, fetchVgmDistractors } from "../api/vgm.js";
 import { playlistToSoloQuestions } from "../api/youtube-playlist.js";
 import { blobPool } from "../media/video-pool.js";
 import { mediaController } from "../media/media-controller.js";
@@ -96,6 +97,20 @@ class SoloEngine {
   async ensurePool(min, signal) {
     if (S.cfg.mode === "yt_playlist") return;
     const pinned = mediaController.getPinnedPoolIds();
+    if (S.cfg.mode === "vgm") {
+      let vgmErr = null;
+      for (let r = 0; r < 3 && S.pool.length < min; r++) {
+        try {
+          const added = await fillPoolVgm(S, pinned, signal);
+          if (added === 0) break;
+        } catch (err) {
+          if (signal && signal.aborted) throw err;
+          vgmErr = err;
+        }
+      }
+      if (S.pool.length === 0 && vgmErr) throw vgmErr;
+      return;
+    }
     if (S.cfg.mode === "vocaloid") {
       let vocaErr = null;
       for (let r = 0; r < 5 && S.pool.length < min; r++) {
@@ -197,17 +212,22 @@ class SoloEngine {
     } else if (S.uiMode === "vocaloid") {
       sp.set("mode", "vocaloid");
       if (el("vocaPool").value !== "hot") sp.set("vpool", el("vocaPool").value);
+    } else if (S.uiMode === "vgm") {
+      sp.set("mode", "vgm");
+      if (el("vgmPool") && el("vgmPool").value !== "popular") sp.set("vgmpool", el("vgmPool").value);
     }
-    if (S.uiMode !== "vocaloid" && el("animePool") && el("animePool").value !== "random") {
+    if (S.uiMode !== "vocaloid" && S.uiMode !== "vgm" && el("animePool") && el("animePool").value !== "random") {
       sp.set("apool", el("animePool").value);
       if (el("rankingSource") && el("rankingSource").value !== "bangumi") {
         sp.set("rsrc", el("rankingSource").value);
       }
     }
-    sp.set("from", String(f));
-    sp.set("to", String(t));
+    if (S.uiMode !== "vgm") {
+      sp.set("from", String(f));
+      sp.set("to", String(t));
+    }
     sp.set("diff", el("difficulty").value);
-    if (el("opOnly").checked && S.uiMode !== "vocaloid") sp.set("op", "1");
+    if (el("opOnly").checked && S.uiMode !== "vocaloid" && S.uiMode !== "vgm") sp.set("op", "1");
     const base = location.href.split("?")[0].split("#")[0];
     return `${base}?${sp.toString()}`;
   }
@@ -295,6 +315,7 @@ class SoloEngine {
     S.cfg.videoPreloadCount = Math.min(8, Math.max(0, parseInt(el("videoPreloadCount").value, 10) || 0));
     S.cfg.ncOnly = el("ncOnly").checked;
     S.cfg.vocaPool = el("vocaPool").value;
+    S.cfg.vgmPool = el("vgmPool") ? el("vgmPool").value : "popular";
 
     mediaController.setHooks({
       getPool: () => S.pool,
@@ -345,7 +366,9 @@ class SoloEngine {
     el("loading").classList.remove("hidden");
     el("loadmsg").textContent = S.cfg.mode === "video"
       ? "正在隨機抽取 OP/ED 影片題庫…"
-      : (S.cfg.mode === "vocaloid" ? "正在從 VocaDB 隨機抽取 VOCALOID 曲目…" : "正在隨機抽題…");
+      : (S.cfg.mode === "vocaloid"
+          ? "正在從 VocaDB 隨機抽取 VOCALOID 曲目…"
+          : (S.cfg.mode === "vgm" ? "正在從 OSTDB × Apple Music 抽取零廣告遊戲原聲帶…" : "正在隨機抽題…"));
 
     try {
       await this.ensurePool(this.getDesiredPoolSize() + 2, ctrl.signal);
@@ -369,7 +392,9 @@ class SoloEngine {
         `錯誤：${err && err.message ? err.message : String(err)}`,
         S.cfg.mode === "vocaloid"
           ? "請確認網路連線正常，或稍後再試（VocaDB 伺服器可能暫時忙線）。"
-          : "請確認網路連線正常，或稍後再試（AnimeThemes 伺服器可能暫時忙線）。",
+          : (S.cfg.mode === "vgm"
+              ? "請確認網路連線正常，或稍後再試（OSTDB / iTunes 伺服器可能暫時忙線）。"
+              : "請確認網路連線正常，或稍後再試（AnimeThemes 伺服器可能暫時忙線）。"),
       ]);
     } finally {
       if (gen === S.reqGen) el("startbtn").disabled = false;
@@ -448,7 +473,9 @@ class SoloEngine {
       ? "🎬 觀看 OP/ED 猜動畫"
       : (S.cfg.mode === "vocaloid"
           ? "🎤 聽 VOCALOID 猜曲名"
-          : (S.cfg.mode === "yt_playlist" ? "📺 聽 YouTube 歌單猜歌名" : "🎵 聽歌猜動畫"));
+          : (S.cfg.mode === "vgm"
+              ? "🎮 聽遊戲 BGM 猜作品"
+              : (S.cfg.mode === "yt_playlist" ? "📺 聽 YouTube 歌單猜歌名" : "🎵 聽歌猜動畫")));
     el("qtitle").textContent = "???";
 
     resetHintCards({ isMultiplayer: false, canClick: true, hasYear: Boolean(q.year) });
@@ -500,9 +527,11 @@ class SoloEngine {
 
     const topUpDistractors = S.cfg.mode === "yt_playlist"
       ? null
-      : (S.cfg.mode === "vocaloid"
-          ? fetchVocaDistractors
-          : (S.cfg.animePool && S.cfg.animePool !== "random" ? fetchPopularAnimeDistractors : fetchAnimeDistractors));
+      : (S.cfg.mode === "vgm"
+          ? fetchVgmDistractors
+          : (S.cfg.mode === "vocaloid"
+              ? fetchVocaDistractors
+              : (S.cfg.animePool && S.cfg.animePool !== "random" ? fetchPopularAnimeDistractors : fetchAnimeDistractors)));
 
     let fresh = collectFresh();
     // Proactively fetch fresh distractor names if running low
@@ -629,7 +658,7 @@ class SoloEngine {
       : null;
     renderRevealDetails(q, S.cfg.mode, activeYtId);
 
-    if (S.cfg.mode === "audio") {
+    if (S.cfg.mode === "audio" || S.cfg.mode === "vgm") {
       this.revealCover();
       mediaController.prewarmNextSoloTrack();
     } else if (S.cfg.mode === "video") {
@@ -657,13 +686,13 @@ class SoloEngine {
     if (S.cur.year && !el("tip-year").classList.contains("spent")) this._revealHint("year", S.cur.year);
     else if (!el("tip-song").classList.contains("spent")) this._revealHint("song", S.cur.songTitle);
     else if (!el("tip-artist").classList.contains("spent")) this._revealHint("artist", S.cur.artists);
-    else if (S.cfg.mode === "audio" && !S.coverRevealed) this.revealCover();
+    else if ((S.cfg.mode === "audio" || S.cfg.mode === "vgm") && !S.coverRevealed) this.revealCover();
   }
 
   _recordHistory(q, statusIcon) {
     S.history.unshift({
       icon: statusIcon,
-      modeTag: S.cfg.mode === "video" ? "🎬" : (S.cfg.mode === "vocaloid" ? "🎤" : (S.cfg.mode === "yt_playlist" ? "📺" : "♪")),
+      modeTag: S.cfg.mode === "video" ? "🎬" : (S.cfg.mode === "vocaloid" ? "🎤" : (S.cfg.mode === "vgm" ? "🎮" : (S.cfg.mode === "yt_playlist" ? "📺" : "♪"))),
       animeDisplay: q.animeDisplay,
       type: q.type,
       year: q.year,
@@ -708,7 +737,7 @@ class SoloEngine {
       e.preventDefault();
       el("fwd10").click();
       return true;
-    } else if (e.code === "KeyC" && (S.cfg.mode === "audio" || S.cfg.mode === "vocaloid" || S.cfg.mode === "yt_playlist")) {
+    } else if (e.code === "KeyC" && (S.cfg.mode === "audio" || S.cfg.mode === "vgm" || S.cfg.mode === "vocaloid" || S.cfg.mode === "yt_playlist")) {
       e.preventDefault();
       mediaController.jumpToChorusOrRandom();
       return true;

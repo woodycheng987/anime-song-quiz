@@ -21,8 +21,8 @@ export const ROOM_IDLE_TTL_MS = 30 * 60 * 1000;
 export const EMPTY_ROOM_TTL_MS = 10 * 60 * 1000;
 
 export const ROOM_CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-export const VALID_MODES = ["audio", "video", "vocaloid", "mix", "yt_playlist"];
-export const SUB_MODES = ["audio", "video", "vocaloid"];
+export const VALID_MODES = ["audio", "video", "vocaloid", "vgm", "mix", "yt_playlist"];
+export const SUB_MODES = ["audio", "video", "vocaloid", "vgm"];
 export const YT_ID_RE = /^[A-Za-z0-9_-]{11}$/;
 export const MAX_CUSTOM_PLAYLIST_TRACKS = 2000;
 export const VALID_RULES = ["speed", "buzzer"];
@@ -56,6 +56,7 @@ export const VALID_ANIME_POOLS = [
 ];
 export const VALID_RANKING_SOURCES = ["bangumi", "annict"];
 export const VALID_VOCA_POOLS = ["hot", "recent_hot", "classic_hot", "wide", "deep"];
+export const VALID_VGM_POOLS = ["popular", "jrpg_acg", "all"];
 
 export function getNowYear() {
   return new Date().getFullYear();
@@ -84,6 +85,7 @@ export function createDefaultSettings() {
     ncOnly: false,
     vocaPool: "hot",
     vocaStartPoint: "start",
+    vgmPool: "popular",
     ytStartPoint: "start",
   };
 }
@@ -204,6 +206,9 @@ export function sanitizeSettings(patch, current = createDefaultSettings()) {
   }
   if (p.vocaStartPoint === "start" || p.vocaStartPoint === "chorus") {
     base.vocaStartPoint = p.vocaStartPoint;
+  }
+  if (VALID_VGM_POOLS.includes(p.vgmPool)) {
+    base.vgmPool = p.vgmPool;
   }
   if (p.ytStartPoint === "start" || p.ytStartPoint === "chorus" || p.ytStartPoint === "random") {
     base.ytStartPoint = p.ytStartPoint;

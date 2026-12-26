@@ -24,6 +24,7 @@ import {
 
 const VOCA_MAX_AUTO_SKIP = 6;
 const isYtMode = m => m === "vocaloid" || m === "yt_playlist";
+const isAudioMode = m => m === "audio" || m === "vgm";
 
 export class MediaController {
   constructor() {
@@ -412,7 +413,7 @@ export class MediaController {
   prewarmNextSoloTrack() {
     if (MEDIA_PROXY_PREFIX || this.isMultiplayer) return;
     const pool = this.hooks.getPool();
-    if (this.mode !== "audio" || !this.preloadAudio || pool.length === 0) return;
+    if (!isAudioMode(this.mode) || !this.preloadAudio || pool.length === 0) return;
     const nextQ = pool[pool.length - 1];
     const safeNext = nextQ && safeHttpUrl(nextQ.audio);
     if (safeNext && this.preloadAudio.getAttribute("src") !== safeNext) {
@@ -1237,9 +1238,9 @@ export class MediaController {
     this.mediaToken = token;
     this.mpPreparedStartSec = 0;
 
-    if (mode === "audio") {
+    if (isAudioMode(mode)) {
       this.syncMuteIcon();
-      this.setBuffering(true, "正在同步緩衝歌曲…");
+      this.setBuffering(true, mode === "vgm" ? "正在同步緩衝遊戲原聲帶…" : "正在同步緩衝歌曲…");
       let srcUrl = mediaUrl;
       const pooled = blobPool.take(roundKey);
       if (pooled && pooled.objUrl) {
@@ -1265,8 +1266,8 @@ export class MediaController {
           if (done || this.mediaToken !== token) return;
           done = true;
           try { this.audio.pause(); } catch (_) {}
-          const dur = Number.isFinite(this.audio.duration) && this.audio.duration > 0 ? this.audio.duration : 90;
-          const startSec = startPoint === "chorus"
+          const dur = Number.isFinite(this.audio.duration) && this.audio.duration > 0 ? this.audio.duration : (mode === "vgm" ? 30 : 90);
+          const startSec = mode === "audio" && startPoint === "chorus"
             ? (dur < 60 ? Math.max(0, dur * 0.45) : 45)
             : 0;
           this.mpPreparedStartSec = startSec;
@@ -1432,7 +1433,7 @@ export class MediaController {
       return;
     }
 
-    if (this.mode === "audio") {
+    if (isAudioMode(this.mode)) {
       const target = (this.mpPreparedStartSec || 0) + Math.max(0, elapsedSec);
       if (Math.abs((this.audio.currentTime || 0) - target) > 0.8) {
         try { this.audio.currentTime = target; } catch (_) {}
@@ -1496,8 +1497,10 @@ export class MediaController {
       return;
     }
     if (!this.audio.src) return;
-    const dur = Number.isFinite(this.audio.duration) && this.audio.duration > 0 ? this.audio.duration : 90;
-    const target = dur < 60 ? Math.max(0, dur * 0.45) : 45;
+    const dur = Number.isFinite(this.audio.duration) && this.audio.duration > 0 ? this.audio.duration : (this.mode === "vgm" ? 30 : 90);
+    const target = this.mode === "vgm"
+      ? Math.max(0, dur * 0.42)
+      : (dur < 60 ? Math.max(0, dur * 0.45) : 45);
     this.audio.currentTime = Math.min(dur, target);
     if (this.audio.paused) this.audio.play().catch(() => {});
   }
@@ -1589,8 +1592,11 @@ export class MediaController {
   }
 
   _bindMediaEvents(m, modeName, slotIdx = -1) {
-    const isActive = () => (modeName === "vocaloid" ? isYtMode(this.mode) : this.mode === modeName)
-      && (modeName !== "video" || this.activeVideoIdx === slotIdx);
+    const isActive = () => (
+      modeName === "vocaloid"
+        ? isYtMode(this.mode)
+        : (modeName === "audio" ? isAudioMode(this.mode) : this.mode === modeName)
+    ) && (modeName !== "video" || this.activeVideoIdx === slotIdx);
 
     m.addEventListener("play", () => {
       if (!isActive()) return;
@@ -1617,6 +1623,11 @@ export class MediaController {
       this._setEqPlaying(false);
       if (modeName === "video" && !this.answered && this.clipRange) {
         m.currentTime = this.clipRange.start;
+        m.play().catch(() => {});
+        return;
+      }
+      if (this.mode === "vgm" && !this.answered) {
+        m.currentTime = 0;
         m.play().catch(() => {});
         return;
       }

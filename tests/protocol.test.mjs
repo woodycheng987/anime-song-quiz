@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync, existsSync } from "node:fs";
+import { resolve } from "node:path";
 
 import {
   MAX_CUSTOM_PLAYLIST_TRACKS,
@@ -20,7 +22,8 @@ import {
   computeAwards,
   timingSafeStringEqual,
 } from "../worker/src/protocol.js";
-import { assignUniqueChoices, buildCustomYtDeck } from "../worker/src/quiz-fetcher.js";
+import { assignUniqueChoices, buildCustomYtDeck, fetchMatchDeck } from "../worker/src/quiz-fetcher.js";
+import { extractAppleAlbumId, classifyVgmGame, parseVgmSnapshot, resetVgmSnapshotCache } from "../worker/src/vgm.js";
 import {
   MAX_PLAYLIST_TRACKS,
   mergeYoutubePlaylists,
@@ -415,4 +418,84 @@ test("mergeYoutubePlaylists mixes multiple playlists with dedup, source tags, an
   const countA = capped.tracks.filter(t => t.source === "超大歌單A").length;
   assert.equal(countB, 500);
   assert.equal(countA, 1500);
+});
+
+test("VGM mode settings, OSTDB Apple Music ID parsing, classification, and mocked deck generation", async () => {
+  const s = sanitizeSettings({ mode: "vgm", vgmPool: "jrpg_acg", mixModes: ["audio", "vgm"] });
+  assert.equal(s.mode, "vgm");
+  assert.equal(s.vgmPool, "jrpg_acg");
+  assert.deepEqual(s.mixModes, ["audio", "vgm"]);
+  assert.equal(sanitizeSettings({ vgmPool: "bogus" }).vgmPool, "popular");
+
+  assert.equal(
+    extractAppleAlbumId("https://music.apple.com/us/album/undertale-soundtrack/6813342945?uo=4"),
+    "6813342945",
+  );
+  assert.equal(extractAppleAlbumId("https://open.spotify.com/album/123"), "");
+
+  assert.equal(classifyVgmGame("Persona 5 Royal").isJrpg, true);
+  assert.equal(classifyVgmGame("Hollow Knight: Silksong").isJrpg, true);
+  assert.equal(classifyVgmGame("The Witcher 3: Wild Hunt").isPopular, true);
+  assert.equal(classifyVgmGame("Obscure Indie Test 999").isPopular, false);
+
+  resetVgmSnapshotCache();
+  const mockSnapshot = {
+    v: 1,
+    audioPrefix: "https://audio-ssl.itunes.apple.com/itunes-assets/",
+    coverPrefix: "https://is1-ssl.mzstatic.com/image/thumb/",
+    games: Array.from({ length: 12 }, (_, i) => [
+      5000 + i,
+      `Final Fantasy Test ${i + 1}`,
+      3, // popular | jrpg_acg
+      2020,
+      `FF Test ${i + 1} OST`,
+      `Music/v4/test_${100000 + i}/500x500bb.jpg`,
+      `ff-test-${i + 1}`,
+      String(100000 + i),
+      [[(100000 + i) * 10 + 1, `Battle Theme ${100000 + i}`, "Nobuo Uematsu", `AudioPreview/v4/test_${100000 + i}.m4a`]],
+    ]),
+  };
+
+  const parsed = parseVgmSnapshot(mockSnapshot);
+  assert.equal(parsed.all.length, 12);
+  assert.equal(parsed.popular.length, 12);
+  assert.equal(parsed.jrpg_acg.length, 12);
+
+  const mockFetch = async url => {
+    const u = String(url);
+    if (u.includes("vgm-catalog.json")) {
+      return { ok: true, status: 200, json: async () => mockSnapshot };
+    }
+    return { ok: false, status: 404, json: async () => ({}) };
+  };
+
+  const { deck } = await fetchMatchDeck(
+    sanitizeSettings({ mode: "vgm", vgmPool: "jrpg_acg", rounds: 5, difficulty: "normal" }),
+    mockFetch,
+  );
+  assert.equal(deck.length, 5);
+  for (const q of deck) {
+    assert.equal(q.mode, "vgm");
+    assert.equal(q.choices.length, 4);
+    assert.ok(q.mediaToken && q.mediaToken.length >= 12);
+    assert.match(q.mediaUrl, /^https:\/\/audio-ssl\.itunes\.apple\.com\//);
+    assert.match(q.cover, /500x500bb\.jpg$/);
+    assert.equal(q.artists, "Nobuo Uematsu");
+    assert.equal(q.year, 2020);
+  }
+});
+
+test("Bundled VGM catalog snapshot parses cleanly with rich pools and valid Apple audio URLs", () => {
+  const snapPath = resolve(process.cwd(), "assets/data/vgm-catalog.json");
+  assert.ok(existsSync(snapPath), "assets/data/vgm-catalog.json must exist");
+  const raw = JSON.parse(readFileSync(snapPath, "utf8"));
+  const parsed = parseVgmSnapshot(raw);
+  assert.ok(parsed && parsed.all.length >= 700, `Expected >=700 games, got ${parsed && parsed.all.length}`);
+  assert.ok(parsed.popular.length >= 450, `Expected >=450 popular games, got ${parsed.popular.length}`);
+  assert.ok(parsed.jrpg_acg.length >= 150, `Expected >=150 JRPG/ACG games, got ${parsed.jrpg_acg.length}`);
+  for (const sample of parsed.jrpg_acg.slice(0, 20)) {
+    assert.ok(sample.tracks.length >= 1);
+    assert.match(sample.tracks[0].audioUrl, /^https:\/\/audio-ssl\.itunes\.apple\.com\//);
+    if (sample.cover) assert.match(sample.cover, /^https:\/\/is1-ssl\.mzstatic\.com\//);
+  }
 });

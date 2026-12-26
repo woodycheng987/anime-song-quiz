@@ -19,16 +19,20 @@ const FIXED_ANIME_POOLS = new Set(["popular_top100", "popular_top300", "popular_
 
 export function syncSoloPoolYearState() {
   const isVoca = S.uiMode === "vocaloid";
+  const isVgm = S.uiMode === "vgm";
   const aPool = el("animePool") ? el("animePool").value : "random";
   const rSrc = el("rankingSource") ? el("rankingSource").value : "bangumi";
   const vPool = el("vocaPool") ? el("vocaPool").value : "hot";
-  const override = isVoca ? (vPool === "recent_hot") : FIXED_ANIME_POOLS.has(aPool);
+  const override = isVgm ? false : (isVoca ? (vPool === "recent_hot") : FIXED_ANIME_POOLS.has(aPool));
 
   const yearBlock = el("solo-year-block");
-  if (yearBlock) yearBlock.classList.toggle("pool-override", override);
+  if (yearBlock) {
+    yearBlock.classList.toggle("hidden", isVgm);
+    yearBlock.classList.toggle("pool-override", override);
+  }
   const srcLabel = rSrc === "annict" ? "🇯🇵 Annict 日本原生追番榜" : "🌏 Bangumi 台日／亞洲熱度評分榜";
   const hint = el("anime-pool-hint");
-  if (hint && !isVoca) {
+  if (hint && !isVoca && !isVgm) {
     hint.textContent = override
       ? `✨ 目前使用 ${srcLabel} 固定榜單（不受下方年份區間限制；切回「年份內熱門」或「全曲庫真隨機」可自訂年份）。`
       : `「熱門／高分／當季」採用 ${srcLabel} 對應 AnimeThemes 無損片源，口味更貼近台日動漫圈！`;
@@ -36,9 +40,10 @@ export function syncSoloPoolYearState() {
 }
 
 export function setSoloUiMode(mode) {
-  S.uiMode = (mode === "video" || mode === "vocaloid") ? mode : "audio";
+  S.uiMode = (mode === "video" || mode === "vocaloid" || mode === "vgm") ? mode : "audio";
   const isVideo = S.uiMode === "video";
   const isVoca = S.uiMode === "vocaloid";
+  const isVgm = S.uiMode === "vgm";
   const isAudio = S.uiMode === "audio";
 
   el("mode-audio").classList.toggle("on", isAudio);
@@ -47,14 +52,19 @@ export function setSoloUiMode(mode) {
   el("mode-video").setAttribute("aria-selected", String(isVideo));
   el("mode-vocaloid").classList.toggle("on", isVoca);
   el("mode-vocaloid").setAttribute("aria-selected", String(isVoca));
+  if (el("mode-vgm")) {
+    el("mode-vgm").classList.toggle("on", isVgm);
+    el("mode-vgm").setAttribute("aria-selected", String(isVgm));
+  }
 
   el("video-settings-block").classList.toggle("hidden", !isVideo);
   el("voca-settings-block").classList.toggle("hidden", !isVoca);
-  el("anime-pool-block").classList.toggle("hidden", isVoca);
-  el("op-block").classList.toggle("hidden", isVoca);
+  if (el("vgm-settings-block")) el("vgm-settings-block").classList.toggle("hidden", !isVgm);
+  el("anime-pool-block").classList.toggle("hidden", isVoca || isVgm);
+  el("op-block").classList.toggle("hidden", isVoca || isVgm);
   el("startbtn").textContent = isVideo
     ? "🎬 開始看影片猜題！"
-    : (isVoca ? "🎤 開始 VOCALOID 猜歌！" : "🎵 開始聽歌猜題！");
+    : (isVoca ? "🎤 開始 VOCALOID 猜歌！" : (isVgm ? "🎮 開始遊戲音樂猜歌！" : "🎵 開始聽歌猜題！"));
 
   document.body.dataset.mode = S.uiMode;
   document.body.classList.toggle("mode-video", isVideo);
@@ -96,10 +106,13 @@ function applyUrlQueryParams() {
     }
 
     const qMode = sp.get("mode");
-    setSoloUiMode(qMode === "video" || qMode === "vocaloid" ? qMode : "audio");
+    setSoloUiMode(qMode === "video" || qMode === "vocaloid" || qMode === "vgm" ? qMode : "audio");
 
     const qVpool = sp.get("vpool");
     if (["hot", "recent_hot", "classic_hot", "wide", "deep"].includes(qVpool)) el("vocaPool").value = qVpool;
+
+    const qVgmPool = sp.get("vgmpool");
+    if (["popular", "jrpg_acg", "all"].includes(qVgmPool) && el("vgmPool")) el("vgmPool").value = qVgmPool;
 
     const qApool = sp.get("apool");
     if (["random", "year_popular", "popular_top100", "popular_top300", "popular_top500", "top_rated", "seasonal"].includes(qApool)) {
@@ -223,6 +236,7 @@ export function initHomeView({ onEnterParty }) {
   el("mode-audio").onclick = () => setSoloUiMode("audio");
   el("mode-video").onclick = () => setSoloUiMode("video");
   el("mode-vocaloid").onclick = () => setSoloUiMode("vocaloid");
+  if (el("mode-vgm")) el("mode-vgm").onclick = () => setSoloUiMode("vgm");
   el("animePool").onchange = () => syncSoloPoolYearState();
   if (el("rankingSource")) el("rankingSource").onchange = () => syncSoloPoolYearState();
   el("vocaPool").onchange = () => syncSoloPoolYearState();

@@ -17,6 +17,7 @@ import {
   secureRandomToken,
 } from "./protocol.js";
 import { fetchRankingPool, fetchRankingDistractors } from "./rankings.js";
+import { fetchVgmQuestions } from "./vgm.js";
 
 const GQL_ENDPOINT = "https://graphql.animethemes.moe/";
 const VOCADB_SONGS_API = "https://vocadb.net/api/songs";
@@ -734,6 +735,32 @@ async function fetchVocaloidQuestions(neededCount, settings, seenIds, fetchImpl 
   return assignUniqueChoices(collected, nameMap, choiceCount);
 }
 
+async function fetchVgmDeckQuestions(neededCount, settings, seenIds, fetchImpl = fetch) {
+  const choiceCount = CHOICES_BY_DIFF[settings.difficulty] || 4;
+  const { items, distractors } = await fetchVgmQuestions({
+    pool: settings.vgmPool || "popular",
+    count: neededCount,
+    excludeGameIds: seenIds,
+    fetchImpl,
+  });
+
+  const nameMap = new Map();
+  for (const d of distractors) {
+    if (d && d.id && d.label) nameMap.set(d.id, d.label);
+  }
+  const normalized = items.map(it => {
+    seenIds.add(it.correctId);
+    nameMap.set(it.correctId, it.animeDisplay);
+    return {
+      ...it,
+      mediaToken: secureRandomToken(16),
+      videoNc: false,
+      startRatio: 0,
+    };
+  });
+  return assignUniqueChoices(normalized, nameMap, choiceCount);
+}
+
 /**
  * Fetches full match deck (+ optional spare VOCALOID cards for embed fallback).
  */
@@ -754,10 +781,15 @@ export async function fetchMatchDeck(settings, fetchImpl = fetch, env = {}) {
     };
   }
 
+  if (settings.mode === "vgm") {
+    const deck = await fetchVgmDeckQuestions(rounds, settings, seenIds, fetchImpl);
+    return { deck, vocaSpares: [] };
+  }
+
   const choiceCount = CHOICES_BY_DIFF[settings.difficulty] || 4;
   const seq = planMixModeSequence(rounds, settings.mixModes, secureRandomFloat);
-  const counts = { audio: 0, video: 0, vocaloid: 0 };
-  for (const m of seq) counts[m]++;
+  const counts = { audio: 0, video: 0, vocaloid: 0, vgm: 0 };
+  for (const m of seq) counts[m] = (counts[m] || 0) + 1;
 
   const sharedAnimeNameMap = new Map();
   const sharedAnimeUsedIds = new Set();
@@ -790,21 +822,26 @@ export async function fetchMatchDeck(settings, fetchImpl = fetch, env = {}) {
     ? fetchVocaloidQuestions(counts.vocaloid + 3, settings, seenIds, fetchImpl).catch(() => [])
     : Promise.resolve([]);
 
-  const [animeBuckets, vocaAll] = await Promise.all([animePromise, vocaPromise]);
+  const vgmPromise = counts.vgm > 0
+    ? fetchVgmDeckQuestions(counts.vgm + 2, settings, seenIds, fetchImpl).catch(() => [])
+    : Promise.resolve([]);
+
+  const [animeBuckets, vocaAll, vgmAll] = await Promise.all([animePromise, vocaPromise, vgmPromise]);
 
   const buckets = {
     audio: [...animeBuckets.audio],
     video: [...animeBuckets.video],
     vocaloid: vocaAll.slice(0, counts.vocaloid),
+    vgm: [...vgmAll],
   };
   const vocaSpares = vocaAll.slice(counts.vocaloid);
 
   const deck = [];
   for (const mode of seq) {
-    let pick = buckets[mode].shift();
+    let pick = buckets[mode] && buckets[mode].shift();
     if (!pick) {
-      for (const alt of ["audio", "video", "vocaloid"]) {
-        if (buckets[alt].length) {
+      for (const alt of ["audio", "video", "vocaloid", "vgm"]) {
+        if (buckets[alt] && buckets[alt].length) {
           pick = buckets[alt].shift();
           break;
         }

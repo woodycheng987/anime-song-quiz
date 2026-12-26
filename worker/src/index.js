@@ -7,14 +7,22 @@
  */
 
 import { QuizRoomDO } from "./room-do.js";
-import { generateRoomCode, sanitizeRoomCode, VALID_ANIME_POOLS, VALID_RANKING_SOURCES } from "./protocol.js";
+import {
+  generateRoomCode,
+  sanitizeRoomCode,
+  VALID_ANIME_POOLS,
+  VALID_RANKING_SOURCES,
+  VALID_VGM_POOLS,
+} from "./protocol.js";
 import { fetchRankingPool } from "./rankings.js";
+import { fetchVgmQuestions } from "./vgm.js";
 
 export { QuizRoomDO };
 
 const ALLOWED_MEDIA_HOSTS = new Set([
   "v.animethemes.moe",
   "a.animethemes.moe",
+  "audio-ssl.itunes.apple.com",
 ]);
 
 const DEFAULT_ALLOWED_ORIGINS = [
@@ -338,6 +346,34 @@ export default {
       }
     }
 
+    // ---- Video Game Music (OSTDB + iTunes 30s Preview): GET /api/vgm ----
+    if (pathname === "/api/vgm" && request.method === "GET") {
+      const pool = VALID_VGM_POOLS.includes(reqUrl.searchParams.get("pool"))
+        ? reqUrl.searchParams.get("pool")
+        : "popular";
+      const count = Math.min(30, Math.max(4, parseInt(reqUrl.searchParams.get("count") || "12", 10) || 12));
+      const rawEx = reqUrl.searchParams.get("exclude") || "";
+      const excludeGameIds = new Set(
+        rawEx.split(",").map(s => s.trim()).filter(s => /^vgm_g_\d+$/.test(s)).slice(0, 250)
+      );
+      try {
+        const result = await fetchVgmQuestions({ pool, count, excludeGameIds });
+        return jsonResponse({
+          ok: true,
+          pool,
+          poolTotal: result.poolTotal,
+          items: result.items,
+          distractors: result.distractors,
+        }, 200, cors);
+      } catch (err) {
+        return jsonResponse({
+          ok: false,
+          pool,
+          error: err && err.message ? err.message : "無法取得遊戲音樂題庫",
+        }, 502, cors);
+      }
+    }
+
     // ---- Multiplayer Room REST: POST /api/rooms ----
     if (pathname === "/api/rooms" && request.method === "POST") {
       if (!env || !env.QUIZ_ROOMS) {
@@ -410,7 +446,7 @@ export default {
     const rawTarget = reqUrl.searchParams.get("u");
     if (!rawTarget) {
       const hasAnnict = Boolean(env && env.ANNICT_TOKEN);
-      const features = ["media-proxy", "rankings-bangumi"];
+      const features = ["media-proxy", "rankings-bangumi", "vgm-ostdb"];
       if (hasAnnict) features.push("rankings-annict");
       if (env && env.QUIZ_ROOMS) features.push("multiplayer-do");
       return jsonResponse({

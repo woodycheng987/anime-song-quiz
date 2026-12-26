@@ -201,6 +201,9 @@ export function initLobbyView({ onLeave }) {
   el("lobby-nc-only").onchange = e => sendHostSettingsPatch({ ncOnly: e.target.checked });
   el("lobby-voca-pool").onchange = e => sendHostSettingsPatch({ vocaPool: e.target.value });
   el("lobby-voca-start").onchange = e => sendHostSettingsPatch({ vocaStartPoint: e.target.value });
+  if (el("lobby-vgm-pool")) {
+    el("lobby-vgm-pool").onchange = e => sendHostSettingsPatch({ vgmPool: e.target.value });
+  }
   el("lobby-yt-start").onchange = e => sendHostSettingsPatch({ ytStartPoint: e.target.value });
   const lobbySelAllBtn = el("btn-lobby-yt-select-all");
   if (lobbySelAllBtn) {
@@ -461,6 +464,7 @@ export function renderLobby() {
   syncCheck("lobby-nc-only", st.ncOnly);
   syncSelect("lobby-voca-pool", st.vocaPool ?? "hot");
   syncSelect("lobby-voca-start", st.vocaStartPoint ?? "start");
+  syncSelect("lobby-vgm-pool", st.vgmPool ?? "popular");
   syncSelect("lobby-yt-start", st.ytStartPoint ?? "start");
 
   for (const btn of document.querySelectorAll("#lobby-year-presets .chip")) {
@@ -479,25 +483,29 @@ export function renderLobby() {
 
   // Show mode-relevant option blocks (keep YT Playlist rooms cleanly isolated!)
   const isYtPl = st.mode === "yt_playlist";
+  const isVgmOnly = st.mode === "vgm";
   el("lobby-mode-seg").classList.toggle("hidden", isYtPl);
   const ytBanner = el("lobby-yt-mode-banner");
   if (ytBanner) ytBanner.classList.toggle("hidden", !isYtPl);
   const showAudio = st.mode === "audio" || (isMix && mixSet.has("audio"));
   const showVideo = st.mode === "video" || (isMix && mixSet.has("video"));
   const showVoca = st.mode === "vocaloid" || (isMix && mixSet.has("vocaloid"));
+  const showVgm = isVgmOnly || (isMix && mixSet.has("vgm"));
   const showAnimePool = showAudio || showVideo;
   el("lobby-anime-pool-block").classList.toggle("hidden", !showAnimePool);
   el("lobby-audio-opts").classList.toggle("hidden", !showAudio && !showVideo);
   el("lobby-audio-start").closest("div").classList.toggle("hidden", !showAudio);
   el("lobby-video-opts").classList.toggle("hidden", !showVideo);
   el("lobby-voca-opts").classList.toggle("hidden", !showVoca);
+  if (el("lobby-vgm-opts")) el("lobby-vgm-opts").classList.toggle("hidden", !showVgm);
   el("lobby-yt-opts").classList.toggle("hidden", !isYtPl);
 
-  // Hide year inputs in YT custom playlist mode while keeping difficulty selector visible
+  // Hide year inputs in YT custom playlist or pure VGM mode while keeping difficulty selector visible
+  const hideYears = isYtPl || isVgmOnly;
   const yearHeading = el("lobby-year-heading");
-  if (yearHeading) yearHeading.textContent = isYtPl ? "🎯 選項難度" : "📅 曲庫年份與難度";
+  if (yearHeading) yearHeading.textContent = hideYears ? "🎯 選項難度" : "📅 曲庫年份與難度";
   for (const node of document.querySelectorAll("#lobby-year-block .lobby-year-only")) {
-    node.classList.toggle("hidden", isYtPl);
+    node.classList.toggle("hidden", hideYears);
   }
 
   // Render YT playlist summary & host picker
@@ -515,7 +523,7 @@ export function renderLobby() {
   }
 
   const fixedAnime = ["popular_top100", "popular_top300", "popular_top500", "top_rated", "seasonal"].includes(st.animePool);
-  const yearOverride = !isYtPl && ((showAnimePool && fixedAnime && !showVoca) || (!showAnimePool && showVoca && st.vocaPool === "recent_hot"));
+  const yearOverride = !hideYears && ((showAnimePool && fixedAnime && !showVoca) || (!showAnimePool && showVoca && st.vocaPool === "recent_hot"));
   el("lobby-year-block").classList.toggle("pool-override", yearOverride);
   const rLabel = st.rankingSource === "annict" ? "🇯🇵 Annict 日本原生榜" : "🌏 Bangumi 台日／亞洲榜";
   el("lobby-pool-hint").textContent = fixedAnime

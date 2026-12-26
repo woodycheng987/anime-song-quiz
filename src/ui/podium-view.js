@@ -98,6 +98,10 @@ export function renderPodium(data) {
     const links = [];
     const vdb = safeHttpUrl(item.vocadbUrl);
     if (vdb) links.push(h("a", { href: vdb, target: "_blank", rel: "noopener noreferrer", text: "VocaDB" }));
+    const ostUrl = safeHttpUrl(item.ostdbUrl);
+    if (ostUrl) links.push(h("a", { href: ostUrl, target: "_blank", rel: "noopener noreferrer", text: "OSTDB" }));
+    const amUrl = safeHttpUrl(item.appleMusicUrl);
+    if (amUrl) links.push(h("a", { href: amUrl, target: "_blank", rel: "noopener noreferrer", text: "Apple Music" }));
     if (item.ytId) {
       links.push(h("a", {
         href: `https://www.youtube.com/watch?v=${encodeURIComponent(item.ytId)}`,

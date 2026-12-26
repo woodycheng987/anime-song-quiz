@@ -120,5 +120,6 @@ export const SoloState = {
     videoPreloadCount: 6,
     ncOnly: false,
     vocaPool: "hot",
+    vgmPool: "popular",
   },
 };

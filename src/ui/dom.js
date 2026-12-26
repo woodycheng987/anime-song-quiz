@@ -187,6 +187,12 @@ export const MODE_META = {
     short: "VOCALOID",
     desc: "只聽聲音猜 VocaDB 原創名曲",
   },
+  vgm: {
+    icon: "🎮",
+    label: "遊戲音樂猜歌",
+    short: "遊戲音樂",
+    desc: "OSTDB 遊戲原聲帶 · 30 秒零廣告直連",
+  },
   mix: {
     icon: "🎲",
     label: "派對混搭",

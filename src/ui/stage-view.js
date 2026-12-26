@@ -11,6 +11,7 @@ export function applyStageModeLayout(mode, { isMultiplayer = false, rulePreset =
   const isVideo = mode === "video";
   const isVoca = mode === "vocaloid";
   const isYtPl = mode === "yt_playlist";
+  const isVgm = mode === "vgm";
   const isYt = isVoca || isYtPl;
 
   document.body.dataset.mode = mode;
@@ -24,9 +25,9 @@ export function applyStageModeLayout(mode, { isMultiplayer = false, rulePreset =
   el("play-area").classList.toggle("compact", isVideo || isYt);
 
   const flYear = el("fl-year");
-  if (flYear) flYear.textContent = isYtPl ? "上傳年份" : "播出年份";
-  el("fl-song").textContent = isYtPl ? "頻道名稱" : (isVoca ? "P主名稱" : "歌曲名稱");
-  el("fl-artist").textContent = isYtPl ? "歌名字數" : (isVoca ? "VOCALOID 歌手" : "演唱歌手");
+  if (flYear) flYear.textContent = isYtPl ? "上傳年份" : (isVgm ? "發行年份" : "播出年份");
+  el("fl-song").textContent = isYtPl ? "頻道名稱" : (isVoca ? "P主名稱" : (isVgm ? "曲目名稱" : "歌曲名稱"));
+  el("fl-artist").textContent = isYtPl ? "歌名字數" : (isVoca ? "VOCALOID 歌手" : (isVgm ? "作曲 / 演唱" : "演唱歌手"));
 
   const ytBadge = el("yt-badge");
   if (ytBadge) {
@@ -39,6 +40,9 @@ export function applyStageModeLayout(mode, { isMultiplayer = false, rulePreset =
   if (isVideo) {
     actionBtn.textContent = "🎲 隨機換片段";
     actionBtn.title = "重新隨機跳轉至影片其他片段 (R)";
+  } else if (isVgm) {
+    actionBtn.textContent = "⚡ 跳至中段";
+    actionBtn.title = "跳到 30 秒預覽精華中段 (C)";
   } else if (isYtPl) {
     actionBtn.textContent = "🔥 跳至副歌";
     actionBtn.title = "跳到歌曲中段副歌附近（約 0:55）(C)";
@@ -102,7 +106,7 @@ export function showStageError(titleText, detailLines) {
   e.appendChild(box);
 }
 
-export function resetCoverPlaceholder(allowHintClick = true) {
+export function resetCoverPlaceholder(allowHintClick = true, fallbackLabel = "聽歌猜動畫") {
   const cov = el("cover");
   cov.classList.remove("revealed");
   clear(cov);
@@ -110,7 +114,7 @@ export function resetCoverPlaceholder(allowHintClick = true) {
     h("span"), h("span"), h("span"), h("span"),
   ]);
   const qMark = h("div", { class: "q", text: "?" });
-  const cap = h("div", { class: "cap", text: allowHintClick ? "封面（提示）" : "聽歌猜動畫" });
+  const cap = h("div", { class: "cap", text: allowHintClick ? "封面（提示）" : fallbackLabel });
   cov.append(eq, qMark, cap);
 }
 
@@ -199,10 +203,26 @@ export function renderRevealDetails(answer, mode, activeYtId = null, extraMeta =
 
   if (answer.animeRomaji && answer.animeRomaji !== answer.animeDisplay) {
     meta.appendChild(h("div", {
-      text: `${mode === "vocaloid" ? "原曲名" : "羅馬拼音"}：${answer.animeRomaji}`,
+      text: `${mode === "vocaloid" ? "原曲名" : (mode === "vgm" ? "原聲帶專輯" : "羅馬拼音")}：${answer.animeRomaji}`,
     }));
   }
-  if (mode === "yt_playlist") {
+  if (mode === "vgm") {
+    meta.appendChild(h("div", { text: `曲目：${answer.songTitle || "（無資料）"}` }));
+    meta.appendChild(h("div", { text: `作曲 / 演唱：${answer.artists || "（無資料）"}` }));
+    const links = [];
+    const ostUrl = safeHttpUrl(answer.ostdbUrl);
+    if (ostUrl) links.push(["在 OSTDB 查看", ostUrl]);
+    const amUrl = safeHttpUrl(answer.appleMusicUrl);
+    if (amUrl) links.push(["在 Apple Music 聆聽完整版", amUrl]);
+    if (links.length) {
+      const linkLine = h("div");
+      links.forEach(([txt, href], i) => {
+        if (i > 0) linkLine.appendChild(document.createTextNode(" · "));
+        linkLine.appendChild(h("a", { href, target: "_blank", rel: "noopener noreferrer", text: txt }));
+      });
+      meta.appendChild(linkLine);
+    }
+  } else if (mode === "yt_playlist") {
     meta.appendChild(h("div", { text: `頻道：${answer.songTitle || "（無資料）"}` }));
     const ytId = activeYtId || (answer.ytIds && answer.ytIds[answer.ytIdx || 0]);
     if (ytId && YT_ID_RE.test(ytId)) {
