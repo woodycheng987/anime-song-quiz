@@ -297,7 +297,7 @@ export default {
       from = Math.min(nowY, Math.max(1963, from));
       to = Math.min(nowY, Math.max(1963, to));
       if (from > to) [from, to] = [to, from];
-      const maxItems = Math.min(200, Math.max(40, parseInt(reqUrl.searchParams.get("limit") || "140", 10) || 140));
+      const maxItems = Math.min(400, Math.max(40, parseInt(reqUrl.searchParams.get("limit") || "160", 10) || 160));
 
       const cache = typeof caches !== "undefined" ? caches.default : null;
       const cacheKey = new Request(

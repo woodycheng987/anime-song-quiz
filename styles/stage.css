@@ -1388,6 +1388,20 @@ input[type="range"]:disabled {
   margin-top: 16px;
 }
 
+.choices-loading {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px 14px;
+  border-radius: 15px;
+  border: 2px dashed var(--border-strong);
+  background: var(--surface-2);
+  color: var(--ink-soft);
+  font-size: 14px;
+  font-weight: 800;
+}
+
 @media (max-width: 640px) {
   .choices {
     grid-template-columns: 1fr;

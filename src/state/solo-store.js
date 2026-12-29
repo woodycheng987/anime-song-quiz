@@ -10,7 +10,7 @@ const BEST_KEY = "tanime_quiz_best_v1";
 const RECENT_KEY = "tanime_quiz_recent_v1";
 const VOL_KEY = "tanime_quiz_volume";
 const THEME_KEY = "tanime_theme_v2";
-const RECENT_MAX = 200;
+const RECENT_MAX = 600;
 
 export function loadBest() {
   try {
@@ -69,20 +69,46 @@ function loadRecentIds() {
 const recentIdsList = loadRecentIds();
 export const recentIdsSet = new Set(recentIdsList);
 
+export function getQuestionWorkKey(q) {
+  if (!q) return "";
+  if (q.mode === "vgm") return String(q.animeId || "");
+  if (q.mode === "vocaloid" || q.mode === "yt_playlist") return String(q.id || q.animeId || "");
+  if (q.animeId != null && q.animeId !== "") return `anime:${q.animeId}`;
+  return String(q.id || "");
+}
+
+export function isRecentQuestion(q) {
+  if (!q) return false;
+  if (q.id && recentIdsSet.has(String(q.id))) return true;
+  const wk = getQuestionWorkKey(q);
+  if (wk && recentIdsSet.has(wk)) return true;
+  if (q.malId != null && recentIdsSet.has(`mal:${q.malId}`)) return true;
+  return false;
+}
+
 export function rememberRecentId(themeId) {
   if (!themeId) return;
-  const idx = recentIdsList.indexOf(themeId);
+  const key = String(themeId);
+  const idx = recentIdsList.indexOf(key);
   if (idx !== -1) recentIdsList.splice(idx, 1);
-  recentIdsList.push(themeId);
-  if (recentIdsList.length > RECENT_MAX) recentIdsList.shift();
-  recentIdsSet.add(themeId);
-  if (recentIdsSet.size > RECENT_MAX + 20) {
+  recentIdsList.push(key);
+  while (recentIdsList.length > RECENT_MAX) recentIdsList.shift();
+  recentIdsSet.add(key);
+  if (recentIdsSet.size > RECENT_MAX + 30) {
     recentIdsSet.clear();
     for (const id of recentIdsList) recentIdsSet.add(id);
   }
   try {
     localStorage.setItem(RECENT_KEY, JSON.stringify(recentIdsList));
   } catch (_) {}
+}
+
+export function rememberPlayedQuestion(q) {
+  if (!q) return;
+  if (q.id) rememberRecentId(String(q.id));
+  const wk = getQuestionWorkKey(q);
+  if (wk && wk !== String(q.id || "")) rememberRecentId(wk);
+  if (q.malId != null) rememberRecentId(`mal:${q.malId}`);
 }
 
 const initialBest = loadBest();
@@ -92,9 +118,12 @@ export const SoloState = {
   pool: [],
   queued: new Set(),
   seen: new Set(),
+  seenWorks: new Set(),
+  queuedWorks: new Set(),
   nameMap: new Map(),
   usedChoiceIds: new Set(),
   usedChoiceLabels: new Set(),
+  usedChoiceOrder: [],
   history: [],
   cur: null,
   score: 0,

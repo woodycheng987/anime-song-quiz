@@ -174,16 +174,23 @@ async function fillFromSnapshot(S, pool) {
   const entries = selectPool(snap, pool);
   for (const g of entries) S.nameMap.set(`vgm_g_${g.igdbId}`, g.name);
 
+  const isWorkUsed = aid => S.queued.has(aid) || (S.queuedWorks && S.queuedWorks.has(aid)) || (S.seenWorks && S.seenWorks.has(aid));
   const fresh = shuffle(entries.filter(g => {
     const aid = `vgm_g_${g.igdbId}`;
-    return !S.queued.has(aid) && !recentIdsSet.has(aid);
+    return !isWorkUsed(aid) && !recentIdsSet.has(aid);
   }));
-  const list = fresh.length >= 8 ? fresh : shuffle(entries.filter(g => !S.queued.has(`vgm_g_${g.igdbId}`)));
+  const list = fresh.length >= 8
+    ? fresh
+    : [...fresh, ...shuffle(entries.filter(g => {
+        const aid = `vgm_g_${g.igdbId}`;
+        return !isWorkUsed(aid) && recentIdsSet.has(aid);
+      }))];
   let added = 0;
   for (const g of list.slice(0, 14)) {
     const aid = `vgm_g_${g.igdbId}`;
     const tr = g.tracks[Math.floor(Math.random() * g.tracks.length)] || g.tracks[0];
     S.queued.add(aid);
+    if (S.queuedWorks) S.queuedWorks.add(aid);
     S.pool.push({
       id: `vgm_${g.igdbId}_${tr.trackId}`,
       mode: "vgm",
@@ -211,11 +218,17 @@ export async function fillPoolVgm(S, _pinnedIds = [], signal = null) {
     const entries = selectPool(cat, pool);
     for (const g of entries) S.nameMap.set(`vgm_g_${g.igdbId}`, g.name);
 
+    const isWorkUsed = aid => S.queued.has(aid) || (S.queuedWorks && S.queuedWorks.has(aid)) || (S.seenWorks && S.seenWorks.has(aid));
     const fresh = shuffle(entries.filter(g => {
       const aid = `vgm_g_${g.igdbId}`;
-      return !S.queued.has(aid) && !recentIdsSet.has(aid);
+      return !isWorkUsed(aid) && !recentIdsSet.has(aid);
     }));
-    const candidates = fresh.length >= 12 ? fresh : shuffle(entries.filter(g => !S.queued.has(`vgm_g_${g.igdbId}`)));
+    const candidates = fresh.length >= 12
+      ? fresh
+      : [...fresh, ...shuffle(entries.filter(g => {
+          const aid = `vgm_g_${g.igdbId}`;
+          return !isWorkUsed(aid) && recentIdsSet.has(aid);
+        }))];
     const batch = candidates.slice(0, 14).map(g => {
       const album = g.albums[Math.floor(Math.random() * g.albums.length)];
       return { game: g, album, albumId: album.albumId };
@@ -241,8 +254,9 @@ export async function fillPoolVgm(S, _pinnedIds = [], signal = null) {
       const picked = slice[Math.floor(Math.random() * slice.length)] || poolTr[0];
 
       const aid = `vgm_g_${b.game.igdbId}`;
-      if (S.queued.has(aid)) continue;
+      if (isWorkUsed(aid)) continue;
       S.queued.add(aid);
+      if (S.queuedWorks) S.queuedWorks.add(aid);
 
       const yrMatch = String(picked.releaseDate || "").match(/^(\d{4})-/);
       const yr = yrMatch ? parseInt(yrMatch[1], 10) : null;

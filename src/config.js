@@ -5,7 +5,7 @@
  * when APP_MULTIPLAYER_URL is not explicitly set.
  * ========================================================================= */
 
-const CFG = window.APP_CONFIG || {};
+const CFG = (typeof window !== "undefined" && window.APP_CONFIG) || {};
 const CUSTOM_MP_KEY = "tanime_custom_mp_url_v1";
 
 export const GQL_ENDPOINT = CFG.graphqlUrl || "https://graphql.animethemes.moe/";

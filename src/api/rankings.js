@@ -5,6 +5,7 @@
  * ========================================================================= */
 
 import { getMultiplayerHttpBase } from "../config.js";
+import { recentIdsSet } from "../state/solo-store.js";
 import {
   shuffle,
   pickAnimeJa,
@@ -54,10 +55,20 @@ query ($ids: [Int!]) {
 }
 `;
 
-const poolCache = new Map(); // poolKey -> { malIds, titleByMalId, unmapped, cursor, items }
+const poolCache = new Map(); // poolKey -> { malIds, titleByMalId, unmapped, cursor, unmappedCursor, items, distractorsFetched }
+let globalDistractorsFetchedKey = "";
 
 export function resetPopularPoolCache() {
   poolCache.clear();
+  globalDistractorsFetchedKey = "";
+}
+
+function getTargetLimitForPool(pool) {
+  if (pool === "popular_top500") return 400;
+  if (pool === "popular_top300") return 300;
+  if (pool === "top_rated" || pool === "year_popular") return 260;
+  if (pool === "seasonal") return 140;
+  return 120;
 }
 
 function resolveMalIdFromAnime(anime) {
@@ -140,24 +151,33 @@ async function ensureRankingPool(cfg, signal) {
     pool: cfg.animePool,
     from: cfg.from,
     to: cfg.to,
-    limit: 160,
+    limit: getTargetLimitForPool(cfg.animePool),
   }, signal);
 
   const titleByMalId = new Map();
-  const malList = [];
+  const freshMalIds = [];
+  const recentMalIds = [];
+  const seenMal = new Set();
   const unmapped = [];
   for (const it of items) {
     if (it.malId) {
       titleByMalId.set(it.malId, it.titleJa || it.title);
-      malList.push(it.malId);
+      if (!seenMal.has(it.malId)) {
+        seenMal.add(it.malId);
+        if (recentIdsSet.has(`mal:${it.malId}`)) recentMalIds.push(it.malId);
+        else freshMalIds.push(it.malId);
+      }
     } else if (it.titleJa) {
       unmapped.push(it);
     }
   }
 
+  // Always explore unplayed animes first, putting recently played works at the very tail!
+  const malIds = [...shuffle(freshMalIds), ...shuffle(recentMalIds)];
+
   const entry = {
     items,
-    malIds: shuffle([...new Set(malList)]),
+    malIds,
     titleByMalId,
     unmapped: shuffle(unmapped),
     cursor: 0,
@@ -182,10 +202,11 @@ export async function fillPoolPopularAnime(state, pinnedIds, signal, allowRecent
 
   if (entry.malIds.length > 0) {
     if (entry.cursor >= entry.malIds.length) {
+      if (!allowRecentFallback) return 0;
       shuffle(entry.malIds);
       entry.cursor = 0;
     }
-    const batch = entry.malIds.slice(entry.cursor, entry.cursor + 35);
+    const batch = entry.malIds.slice(entry.cursor, entry.cursor + 20);
     entry.cursor += batch.length;
     if (batch.length) {
       const data = await postGraphQL(GQL_BY_MAL_QUERY, { ids: batch }, signal);
@@ -198,7 +219,9 @@ export async function fillPoolPopularAnime(state, pinnedIds, signal, allowRecent
         const themes = extractThemes(a, state.cfg, fallbackJa);
         if (themes.length) {
           shuffle(themes);
-          candidates.push(themes[0]);
+          const picked = themes[0];
+          if (malId) picked.malId = malId;
+          candidates.push(picked);
         }
       }
     }
@@ -220,17 +243,22 @@ export async function fillPoolPopularAnime(state, pinnedIds, signal, allowRecent
     }
   }
 
-  return enqueueCandidates(state, candidates, pinnedIds, allowRecentFallback, 10);
+  // Enqueue every valid fresh anime from this batch (never throw away 70% of the fetched batch!)
+  return enqueueCandidates(state, candidates, pinnedIds, allowRecentFallback, 24);
 }
 
 export async function fetchPopularAnimeDistractors(state, signal) {
   const source = state.cfg.rankingSource === "annict" ? "annict" : "bangumi";
+  const fetchKey = `${source}:${state.cfg.from}-${state.cfg.to}`;
+  if (globalDistractorsFetchedKey === fetchKey) return 0;
+  globalDistractorsFetchedKey = fetchKey;
+
   const list = await fetchWorkerRankings({
     source,
     pool: "popular_top500",
     from: state.cfg.from,
     to: state.cfg.to,
-    limit: 160,
+    limit: 320,
   }, signal);
   let added = 0;
   for (const it of list) {

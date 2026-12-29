@@ -10,7 +10,9 @@ import {
   NOW_YEAR,
   CHOICES_BY_DIFF,
   SoloState as S,
-  rememberRecentId,
+  recentIdsSet,
+  getQuestionWorkKey,
+  rememberPlayedQuestion,
   saveBest,
 } from "../state/solo-store.js";
 import {
@@ -25,9 +27,15 @@ import {
   fetchPopularAnimeDistractors,
   resetPopularPoolCache,
 } from "../api/rankings.js";
-import { VOCA_MIN_YEAR, vocaYearRange, fillPoolVocaloid, fetchVocaDistractors } from "../api/vocadb.js";
+import { VOCA_MIN_YEAR, vocaYearRange, fillPoolVocaloid, fetchVocaDistractors, resetVocaCaches } from "../api/vocadb.js";
 import { fillPoolVgm, fetchVgmDistractors } from "../api/vgm.js";
 import { playlistToSoloQuestions } from "../api/youtube-playlist.js";
+import {
+  countAvailableDistractors,
+  orderPlaylistFreshFirst,
+  selectSoloChoices,
+  withTimeout,
+} from "./solo-choices.js";
 import { blobPool } from "../media/video-pool.js";
 import { mediaController } from "../media/media-controller.js";
 import { soundFx } from "../net/sound-fx.js";
@@ -47,6 +55,7 @@ class SoloEngine {
   constructor() {
     this.active = false;
     this.activeAbort = null;
+    this.bgRefillAbort = null;
     this.poolRefillInFlight = false;
     this.onNavigateStage = () => {};
   }
@@ -85,7 +94,31 @@ class SoloEngine {
       this.activeAbort.abort();
       this.activeAbort = null;
     }
+    if (this.bgRefillAbort) {
+      this.bgRefillAbort.abort();
+      this.bgRefillAbort = null;
+    }
+    this.poolRefillInFlight = false;
     mediaController.stopAll();
+  }
+
+  _triggerBackgroundRefill(minSize) {
+    if (!this.active || S.cfg.mode === "yt_playlist" || this.poolRefillInFlight) return Promise.resolve();
+    if (!this.bgRefillAbort || this.bgRefillAbort.signal.aborted) {
+      this.bgRefillAbort = new AbortController();
+    }
+    const bgSignal = this.bgRefillAbort.signal;
+    this.poolRefillInFlight = true;
+    return this.ensurePool(minSize, bgSignal)
+      .then(() => {
+        if (!this.active || bgSignal.aborted) return;
+        mediaController.prewarmNextSoloTrack();
+        mediaController.schedulePreloadVideos(mediaController.getPreloadDelays().firstMs);
+      })
+      .catch(() => {})
+      .finally(() => {
+        this.poolRefillInFlight = false;
+      });
   }
 
   getDesiredPoolSize() {
@@ -242,6 +275,9 @@ class SoloEngine {
 
     soundFx.unlock();
     if (this.activeAbort) this.activeAbort.abort();
+    if (this.bgRefillAbort) this.bgRefillAbort.abort();
+    this.bgRefillAbort = new AbortController();
+    this.poolRefillInFlight = false;
     const ctrl = new AbortController();
     this.activeAbort = ctrl;
     const gen = ++S.reqGen;
@@ -266,13 +302,16 @@ class SoloEngine {
     setStageKind(false);
     applyStageModeLayout("yt_playlist", { isMultiplayer: false });
 
-    S.pool = shuffle([...questions]);
+    S.pool = orderPlaylistFreshFirst(questions, recentIdsSet);
     S.queued.clear();
     S.seen.clear();
+    S.seenWorks.clear();
+    S.queuedWorks.clear();
     S.nameMap.clear();
     for (const q of questions) S.nameMap.set(q.animeId, q.animeDisplay);
     S.usedChoiceIds.clear();
     S.usedChoiceLabels.clear();
+    S.usedChoiceOrder = [];
     S.history = [];
     el("history-card").classList.add("hidden");
     clear(el("history-list"));
@@ -292,6 +331,9 @@ class SoloEngine {
   async startGame() {
     soundFx.unlock();
     if (this.activeAbort) this.activeAbort.abort();
+    if (this.bgRefillAbort) this.bgRefillAbort.abort();
+    this.bgRefillAbort = new AbortController();
+    this.poolRefillInFlight = false;
     const ctrl = new AbortController();
     this.activeAbort = ctrl;
     const gen = ++S.reqGen;
@@ -319,15 +361,7 @@ class SoloEngine {
 
     mediaController.setHooks({
       getPool: () => S.pool,
-      ensurePool: async () => {
-        if (this.poolRefillInFlight) return;
-        this.poolRefillInFlight = true;
-        try {
-          await this.ensurePool(this.getDesiredPoolSize() + 2, this.activeAbort && this.activeAbort.signal);
-        } finally {
-          this.poolRefillInFlight = false;
-        }
-      },
+      ensurePool: async () => this._triggerBackgroundRefill(this.getDesiredPoolSize() + 3),
       onSoloVocaAutoSkip: () => {
         if (this.active && !S.answered) this.nextQuestion();
       },
@@ -347,11 +381,15 @@ class SoloEngine {
     S.pool = [];
     S.queued.clear();
     S.seen.clear();
+    S.seenWorks.clear();
+    S.queuedWorks.clear();
     S.nameMap.clear();
     S.usedChoiceIds.clear();
     S.usedChoiceLabels.clear();
+    S.usedChoiceOrder = [];
     resetPaginationCaches();
     resetPopularPoolCache();
+    resetVocaCaches();
     S.history = [];
     el("history-card").classList.add("hidden");
     clear(el("history-list"));
@@ -424,10 +462,7 @@ class SoloEngine {
       el("loading").classList.remove("hidden");
       try { await this.ensurePool(this.getDesiredPoolSize() + 2, signal); } catch (_) {}
     } else if (S.pool.length < this.getDesiredPoolSize()) {
-      this.ensurePool(this.getDesiredPoolSize() + 3, signal).then(() => {
-        mediaController.prewarmNextSoloTrack();
-        mediaController.schedulePreloadVideos(mediaController.getPreloadDelays().firstMs);
-      }).catch(() => {});
+      this._triggerBackgroundRefill(this.getDesiredPoolSize() + 4);
     }
 
     if (gen !== S.reqGen || !this.active) return;
@@ -444,7 +479,9 @@ class SoloEngine {
 
     const q = S.pool.pop();
     S.seen.add(q.id);
-    rememberRecentId(q.id);
+    const workKey = getQuestionWorkKey(q);
+    if (workKey) S.seenWorks.add(workKey);
+    rememberPlayedQuestion(q);
     S.cur = q;
     S.answered = false;
     S.coverRevealed = false;
@@ -484,7 +521,9 @@ class SoloEngine {
     el("cur").textContent = "00:00";
     el("dur").textContent = "00:00";
     el("playbtn").textContent = "▶";
-    clear(el("choices"));
+
+    // Build & render choices FIRST whenever titles are already cached (0 ms, never blank!)
+    const choicesPromise = this._buildSoloChoices(q, gen, signal);
 
     if (S.cfg.mode === "video") {
       mediaController.loadSoloVideo(q);
@@ -497,33 +536,12 @@ class SoloEngine {
       mediaController.prewarmNextSoloTrack();
     }
 
-    await this._buildSoloChoices(q, gen, signal);
+    await choicesPromise;
   }
 
   async _buildSoloChoices(q, gen, signal) {
     const n = CHOICES_BY_DIFF[S.cfg.difficulty] || 4;
     const need = n - 1;
-    // In large custom YT playlists (up to 2,000 tracks), S.pool holds the entire remaining playlist;
-    // only shield the next 20 upcoming songs from appearing early as distractors so the rest stay fresh!
-    const upcomingPool = S.cfg.mode === "yt_playlist" ? S.pool.slice(-20) : S.pool;
-    const upcomingIds = new Set(upcomingPool.map(item => String(item.animeId)));
-    const upcomingLabels = new Set(upcomingPool.map(item => (item.animeDisplay || "").trim().toLowerCase()).filter(Boolean));
-    const curNorm = (q.animeDisplay || "").trim().toLowerCase();
-
-    const collectFresh = () => {
-      const fresh = [];
-      const seenNorms = new Set([curNorm]);
-      for (const [id, disp] of S.nameMap.entries()) {
-        const sid = String(id);
-        const norm = (disp || "").trim().toLowerCase();
-        if (!norm || sid === String(q.animeId) || seenNorms.has(norm)) continue;
-        if (S.usedChoiceIds.has(sid) || S.usedChoiceLabels.has(norm)) continue;
-        if (upcomingIds.has(sid) || upcomingLabels.has(norm)) continue;
-        seenNorms.add(norm);
-        fresh.push({ id, label: disp, norm });
-      }
-      return fresh;
-    };
 
     const topUpDistractors = S.cfg.mode === "yt_playlist"
       ? null
@@ -533,71 +551,46 @@ class SoloEngine {
               ? fetchVocaDistractors
               : (S.cfg.animePool && S.cfg.animePool !== "random" ? fetchPopularAnimeDistractors : fetchAnimeDistractors)));
 
-    let fresh = collectFresh();
-    // Proactively fetch fresh distractor names if running low
-    if (topUpDistractors && fresh.length < need) {
-      try {
-        await topUpDistractors(S, signal);
-      } catch (_) {}
-      if (gen !== S.reqGen || !this.active) return;
-      fresh = collectFresh();
-    } else if (topUpDistractors && fresh.length < need * 3) {
-      // Background top-up for upcoming rounds
-      topUpDistractors(S, signal).catch(() => {});
-    }
-
-    shuffle(fresh);
-    const roundUsedIds = new Set([String(q.animeId)]);
-    const roundUsedLabels = new Set([curNorm]);
-    const picks = [];
-
-    for (const c of fresh) {
-      if (picks.length >= need) break;
-      roundUsedIds.add(String(c.id));
-      roundUsedLabels.add(c.norm);
-      picks.push({ id: c.id, label: c.label });
-    }
-
-    // Tier 2 fallback: prefer unused titles (even if queued soon in smaller playlists) before repeating
-    if (picks.length < need) {
-      const unusedOthers = shuffle([...S.nameMap.entries()]);
-      for (const [id, disp] of unusedOthers) {
-        if (picks.length >= need) break;
-        const sid = String(id);
-        const norm = (disp || "").trim().toLowerCase();
-        if (!norm || roundUsedIds.has(sid) || roundUsedLabels.has(norm)) continue;
-        if (S.usedChoiceIds.has(sid) || S.usedChoiceLabels.has(norm)) continue;
-        roundUsedIds.add(sid);
-        roundUsedLabels.add(norm);
-        picks.push({ id, label: disp });
+    const paintChoices = options => {
+      if (gen !== S.reqGen || !this.active || S.cur !== q) return;
+      if (S.answered) {
+        // User skipped during a rare initial top-up wait — render revealed choices cleanly!
+        renderChoices(options, () => {}, { disabled: true });
+        document.querySelectorAll("#choices .choice").forEach(c => {
+          if (c.dataset.aid === String(q.animeId)) c.classList.add("correct");
+          else c.classList.add("dim");
+        });
+        return;
       }
-    }
+      renderChoices(options, (btn, aid) => this.answer(btn, aid, q));
+    };
 
-    // Tier 3 fallback: only if ultra-narrow year range / tiny playlist truly exhausted all unused titles
-    if (picks.length < need) {
-      const others = shuffle([...S.nameMap.entries()]);
-      for (const [id, disp] of others) {
-        if (picks.length >= need) break;
-        const sid = String(id);
-        const norm = (disp || "").trim().toLowerCase();
-        if (!norm || roundUsedIds.has(sid) || roundUsedLabels.has(norm)) continue;
-        roundUsedIds.add(sid);
-        roundUsedLabels.add(norm);
-        picks.push({ id, label: disp });
+    const availableNow = countAvailableDistractors(S.nameMap, q);
+
+    // Fast path (99.9% of rounds): S.nameMap already has enough titles -> render in 0ms!
+    if (availableNow >= need || !topUpDistractors) {
+      const { options, needsBackgroundTopUp } = selectSoloChoices(S, q, n);
+      paintChoices(options);
+      if (needsBackgroundTopUp && topUpDistractors) {
+        topUpDistractors(S, signal).catch(() => {});
       }
+      return;
     }
 
-    // Mark every displayed option (answer + all distractors) as used so they won't repeat later!
-    S.usedChoiceIds.add(String(q.animeId));
-    if (curNorm) S.usedChoiceLabels.add(curNorm);
-    for (const p of picks) {
-      S.usedChoiceIds.add(String(p.id));
-      const pNorm = (p.label || "").trim().toLowerCase();
-      if (pNorm) S.usedChoiceLabels.add(pNorm);
-    }
+    // Rare initial-pool path: truly fewer than `need` distractor titles loaded yet.
+    // Show explicit loading pill (NEVER blank) and cap upstream wait at 2.5s!
+    const box = el("choices");
+    clear(box);
+    box.appendChild(h("div", { class: "choices-loading", text: "⏳ 載入選項中…" }));
 
-    const opts = shuffle([{ id: q.animeId, label: q.animeDisplay }, ...picks]);
-    renderChoices(opts, (btn, aid) => this.answer(btn, aid, q));
+    try {
+      await withTimeout(topUpDistractors(S, signal).catch(() => 0), 2500);
+    } catch (_) {}
+
+    if (gen !== S.reqGen || !this.active || S.cur !== q) return;
+
+    const { options } = selectSoloChoices(S, q, n);
+    paintChoices(options);
   }
 
   answer(btn, aid, q) {

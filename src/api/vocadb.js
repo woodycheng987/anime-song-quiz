@@ -10,9 +10,35 @@ export const VOCA_POOL_WINDOW = { hot: 500, recent_hot: 400, classic_hot: 350, w
 export const YT_ID_RE = /^[A-Za-z0-9_-]{11}$/;
 
 const VOCA_BATCH = 80;
-const VOCA_PER_FILL = 12;
+const VOCA_PER_FILL = 20;
 const VOCA_NON_VOCAL_RE = /instrumental|off\s*-?\s*vocal|karaoke|カラオケ|オフボーカル|インスト/i;
 const vocaTotalCache = new Map();
+const visitedVocaOffsets = new Map(); // key -> Set<number>
+const visitedVocaDistOffsets = new Map(); // key -> Set<number>
+
+export function resetVocaCaches() {
+  visitedVocaOffsets.clear();
+  visitedVocaDistOffsets.clear();
+}
+
+function pickUnvisitedOffset(cacheMap, key, windowSize, batchSize) {
+  const maxStart = Math.max(0, windowSize - batchSize);
+  const bucketCount = Math.max(1, Math.ceil(windowSize / batchSize));
+  if (!cacheMap.has(key)) cacheMap.set(key, new Set());
+  const visited = cacheMap.get(key);
+  const unvisited = [];
+  for (let b = 0; b < bucketCount; b++) {
+    if (!visited.has(b)) unvisited.push(b);
+  }
+  if (unvisited.length === 0) {
+    visited.clear();
+    for (let b = 0; b < bucketCount; b++) unvisited.push(b);
+  }
+  const chosenBucket = unvisited[Math.floor(Math.random() * unvisited.length)];
+  visited.add(chosenBucket);
+  const jitter = bucketCount > 1 ? Math.floor(Math.random() * Math.min(20, Math.floor(batchSize / 4))) : 0;
+  return Math.min(maxStart, chosenBucket * batchSize + jitter);
+}
 
 export function vocaYearRange(cfg) {
   if (cfg.vocaPool === "recent_hot") {
@@ -121,7 +147,7 @@ export async function fillPoolVocaloid(state, pinnedIds, signal, allowRecentFall
   if (total === 0) return 0;
 
   const windowSize = Math.min(total, VOCA_POOL_WINDOW[state.cfg.vocaPool] || VOCA_POOL_WINDOW.hot);
-  const start = Math.floor(Math.random() * Math.max(1, windowSize - VOCA_BATCH + 1));
+  const start = pickUnvisitedOffset(visitedVocaOffsets, key, windowSize, VOCA_BATCH);
   const data = await fetchVocaJson(buildVocaParams(state.cfg, { start, maxResults: VOCA_BATCH, fields: "PVs,Artists" }), signal);
 
   const candidates = [];
@@ -146,7 +172,7 @@ export async function fetchVocaDistractors(state, signal) {
   }
   if (total === 0) return 0;
   const windowSize = Math.min(total, Math.max(VOCA_POOL_WINDOW[state.cfg.vocaPool] || VOCA_POOL_WINDOW.hot, 1000));
-  const start = Math.floor(Math.random() * Math.max(1, windowSize - 80 + 1));
+  const start = pickUnvisitedOffset(visitedVocaDistOffsets, key, windowSize, 80);
   const data = await fetchVocaJson(buildVocaParams(state.cfg, { start, maxResults: 80 }), signal);
   let added = 0;
   for (const song of (Array.isArray(data && data.items) ? data.items : [])) {

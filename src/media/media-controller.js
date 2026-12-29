@@ -433,7 +433,7 @@ export class MediaController {
     const token = Symbol("audio");
     this.mediaToken = token;
 
-    if (MEDIA_PROXY_PREFIX) {
+    if (MEDIA_PROXY_PREFIX && this.mode !== "vgm") {
       let loaded = false;
       let fallbackDirect = false;
       while (this.mediaToken === token) {

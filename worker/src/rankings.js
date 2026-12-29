@@ -147,9 +147,9 @@ export async function fetchBangumiRankings({
     totalWindow = 120;
   }
 
-  // Bangumi caps search limit at 20 per page. Fetch up to 8 balanced pages (~160 works)
+  // Bangumi caps search limit at 20 per page. Fetch up to 15 balanced pages (~300 works)
   const pageCount = Math.max(1, Math.ceil(totalWindow / 20));
-  const desiredPages = Math.min(pageCount, Math.max(3, Math.min(8, Math.ceil(maxItems / 20))));
+  const desiredPages = Math.min(pageCount, Math.max(3, Math.min(15, Math.ceil(maxItems / 20))));
   const offsets = [];
   if (desiredPages >= pageCount) {
     for (let p = 0; p < pageCount; p++) offsets.push(p * 20);
@@ -168,9 +168,9 @@ export async function fetchBangumiRankings({
 
   const seen = new Set();
   const items = [];
-  // Run in waves of 4 to stay polite to api.bgm.tv
-  for (let i = 0; i < offsets.length; i += 4) {
-    const wave = offsets.slice(i, i + 4);
+  // Run in waves of 5 to stay polite to api.bgm.tv while staying fast
+  for (let i = 0; i < offsets.length; i += 5) {
+    const wave = offsets.slice(i, i + 5);
     const results = await Promise.all(
       wave.map(offset => fetchBangumiPage({ sort, filter, offset, limit: 20 }, fetchImpl).catch(() => []))
     );
@@ -291,7 +291,7 @@ export async function fetchAnnictRankings({
     else if (pool === "popular_top500") pageCount = 10;
     else if (pool === "top_rated") pageCount = 6;
 
-    const desiredPages = Math.min(pageCount, Math.max(2, Math.min(6, Math.ceil(maxItems / 50))));
+    const desiredPages = Math.min(pageCount, Math.max(2, Math.min(8, Math.ceil(maxItems / 50))));
     const pages = [];
     if (desiredPages >= pageCount) {
       for (let p = 1; p <= pageCount; p++) pages.push(p);
@@ -361,7 +361,7 @@ export async function fetchRankingDistractors({
     return await fetchRankingPool({
       source: cleanSource,
       pool: "popular_top500",
-      maxItems: 160,
+      maxItems: 300,
       env,
       fetchImpl,
     });

@@ -4,7 +4,7 @@
 
 import { GQL_ENDPOINT } from "../config.js";
 import { safeHttpUrl } from "../ui/dom.js";
-import { recentIdsSet } from "../state/solo-store.js";
+import { getQuestionWorkKey, isRecentQuestion } from "../state/solo-store.js";
 
 const GQL_SHUFFLE_QUERY = `
 query ($gte: Int!, $lte: Int!, $first: Int!, $types: [ThemeType!]) {
@@ -90,7 +90,7 @@ query ($year: Int!, $page: Int!, $first: Int!) {
 const CJK = /[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff\uff66-\uff9d]/;
 const SHUFFLE_BATCH = 50;
 const FETCH_SIZE = 15;
-const PER_FILL = 8;
+const PER_FILL = 14;
 
 const GQL_DISTRACTOR_QUERY = `
 query ($gte: Int!, $lte: Int!, $first: Int!) {
@@ -310,26 +310,56 @@ export async function postGraphQL(query, variables, signal) {
 }
 
 export function enqueueCandidates(state, candidates, pinnedIds, allowRecentFallback = false, perFill = PER_FILL) {
-  const fresh = [];
-  const recents = [];
-  const usedAnimeInBatch = new Set();
+  const tier1FreshWork = [];   // Unseen track + unseen work this session + NOT in cross-session recent history
+  const tier2RecentWork = [];  // Unseen track + unseen work this session (was played in an older session)
+  const tier3SameWork = [];    // Unseen track (different OP/ED of a work already heard this session — last resort)
+
+  const usedWorksInBatch = new Set();
+  const usedNormsInBatch = new Set();
+  const seenWorks = state.seenWorks || new Set();
+  const queuedWorks = state.queuedWorks || new Set();
 
   shuffle(candidates);
   for (const th of candidates) {
     if (!th || state.seen.has(th.id) || state.queued.has(th.id)) continue;
-    if (th.animeId != null && usedAnimeInBatch.has(th.animeId)) continue;
-    usedAnimeInBatch.add(th.animeId);
-    if (recentIdsSet.has(th.id)) recents.push(th);
-    else fresh.push(th);
+    const wk = getQuestionWorkKey(th);
+    const norm = String(th.animeDisplay || "").trim().toLowerCase();
+    if (wk && usedWorksInBatch.has(wk)) continue;
+    if (norm && usedNormsInBatch.has(norm)) continue;
+
+    const alreadyThisSession = Boolean(wk && (seenWorks.has(wk) || queuedWorks.has(wk)));
+    if (alreadyThisSession) {
+      tier3SameWork.push(th);
+      continue;
+    }
+
+    if (wk) usedWorksInBatch.add(wk);
+    if (norm) usedNormsInBatch.add(norm);
+
+    if (isRecentQuestion(th)) tier2RecentWork.push(th);
+    else tier1FreshWork.push(th);
   }
 
-  const chosen = fresh.slice(0, perFill);
-  if (allowRecentFallback && chosen.length < 3 && recents.length > 0) {
-    chosen.push(...recents.slice(0, perFill - chosen.length));
+  const chosen = tier1FreshWork.slice(0, perFill);
+  if (allowRecentFallback && chosen.length < 3 && tier2RecentWork.length > 0) {
+    chosen.push(...tier2RecentWork.slice(0, perFill - chosen.length));
+  }
+  if (allowRecentFallback && chosen.length === 0 && tier3SameWork.length > 0) {
+    // Ultra-narrow filter fallback: allow another OP/ED from an anime already played, max 1 per anime per batch
+    const seenT3Works = new Set();
+    for (const th of tier3SameWork) {
+      if (chosen.length >= Math.min(perFill, 4)) break;
+      const wk = getQuestionWorkKey(th);
+      if (wk && seenT3Works.has(wk)) continue;
+      if (wk) seenT3Works.add(wk);
+      chosen.push(th);
+    }
   }
 
   for (const th of chosen) {
     state.queued.add(th.id);
+    const wk = getQuestionWorkKey(th);
+    if (wk && state.queuedWorks) state.queuedWorks.add(wk);
     state.pool.push(th);
   }
   shufflePreservingPinned(state.pool, pinnedIds);

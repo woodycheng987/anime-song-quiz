@@ -10,6 +10,7 @@ import { soloEngine } from "../game/solo-engine.js";
 const MOVABLE_IDS = [
   "video-settings-block",
   "voca-settings-block",
+  "vgm-settings-block",
   "anime-pool-block",
 ];
 
