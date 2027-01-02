@@ -49,6 +49,8 @@ export class MediaController {
     this.scrubberLocked = false;
 
     this.savedVol = loadVolume();
+    this.userMuted = false;
+    this.mpWaitingForGo = false;
     this.curObjUrl = null;
     this.mediaToken = null;
     this.activeVideoRetry = null;
@@ -111,6 +113,7 @@ export class MediaController {
   setAnswered(answered) {
     this.answered = Boolean(answered);
     if (answered) {
+      this.mpWaitingForGo = false;
       this.scrubberLocked = false;
       this._syncControlLocks();
       if (isYtMode(this.mode)) this.revealVocaloidPv();
@@ -183,6 +186,10 @@ export class MediaController {
   }
 
   syncMuteIcon() {
+    if (this.isMultiplayer && this.mpWaitingForGo) {
+      el("mutebtn").textContent = (this.userMuted || this.savedVol === 0) ? "🔇" : "🔊";
+      return;
+    }
     const m = this.getActiveMedia();
     if (!m) return;
     el("mutebtn").textContent = (m.muted || m.volume === 0) ? "🔇" : "🔊";
@@ -372,6 +379,7 @@ export class MediaController {
 
   stopActive() {
     this._releaseIframeFocus();
+    this.mpWaitingForGo = false;
     this.mediaToken = Symbol("stopped");
     this.clipRange = null;
     this._clearActiveRetry();
@@ -423,6 +431,8 @@ export class MediaController {
 
   async loadSoloAudio(orig) {
     this.stopActive();
+    this.audio.muted = this.userMuted;
+    this.audio.volume = this.savedVol;
     const safeOrig = safeHttpUrl(orig);
     if (!safeOrig) {
       this.setBuffering(false, "音訊網址無效，請按「略過」換一首。");
@@ -1237,8 +1247,11 @@ export class MediaController {
     const token = Symbol("mp-round");
     this.mediaToken = token;
     this.mpPreparedStartSec = 0;
+    this.mpWaitingForGo = true; // Hard silent gate until synchronized GO!
 
     if (isAudioMode(mode)) {
+      this.audio.muted = true; // Never emit a sample while buffering/seeking
+      try { this.audio.pause(); } catch (_) {}
       this.syncMuteIcon();
       this.setBuffering(true, mode === "vgm" ? "正在同步緩衝遊戲原聲帶…" : "正在同步緩衝歌曲…");
       let srcUrl = mediaUrl;
@@ -1291,7 +1304,8 @@ export class MediaController {
     if (mode === "video") {
       const v = this.getActiveVideo();
       v.classList.add("active");
-      v.muted = audioMode === "muted";
+      v.muted = true; // Hard-muted until synchronized GO!
+      try { v.pause(); } catch (_) {}
       v.volume = this.savedVol;
       this.syncMuteIcon();
       el("video-frame").classList.add("seeking");
@@ -1384,8 +1398,9 @@ export class MediaController {
         this.ytMedia.addEventListener("cued", finish, { once: true });
         this.ytMedia.addEventListener("error", finish, { once: true });
         setTimeout(finish, 7500);
-        this.ytMedia.volume = this.savedVol;
-        // Silently pre-buffer real audio chunks before signalling client_ready!
+        // Store desired audio WITHOUT calling unMute() on the live iframe before prebuffer!
+        this.ytMedia.setDesiredAudio(this.savedVol, this.userMuted);
+        // Silently pre-buffer real audio chunks (verified mute + volume=0) before signalling client_ready!
         this.ytMedia.loadVideoId(targetId, { startSeconds: startSec, autoplay: false, prebuffer: true }).catch(finish);
       });
     }
@@ -1398,22 +1413,32 @@ export class MediaController {
     const targetId = (ytIds || [])[ytIdx];
     if (!targetId || !YT_ID_RE.test(targetId)) return;
     const baseStart = (this.vocaAttempt && this.vocaAttempt.startSec) || 0;
-    const seekSec = Math.max(0, baseStart + elapsedSec);
     if (this.vocaAttempt) this.vocaAttempt.idx = ytIdx;
     this.setVocaMask("🔄 切換備用 YouTube 音源中…", true);
     try {
-      await this.ytMedia.loadVideoId(targetId, { startSeconds: seekSec, autoplay: true });
+      if (this.mpWaitingForGo) {
+        // Still in PREPARING / 3-2-1 countdown: keep hard-silent prebuffer, NEVER autoplay!
+        this.ytMedia.setDesiredAudio(this.savedVol, this.userMuted);
+        await this.ytMedia.loadVideoId(targetId, { startSeconds: baseStart, autoplay: false, prebuffer: true });
+      } else {
+        const seekSec = Math.max(0, baseStart + elapsedSec);
+        await this.ytMedia.loadVideoId(targetId, { startSeconds: seekSec, autoplay: true });
+      }
     } catch (_) {}
   }
 
   async startSynchronizedPlayback(elapsedSec = 0) {
     this._releaseIframeFocus();
+    this.mpWaitingForGo = false;
     const m = this.getActiveMedia();
     if (!m) return;
 
     if (this.mode === "video") {
       el("video-frame").classList.remove("seeking");
       const v = this.getActiveVideo();
+      v.volume = this.savedVol;
+      v.muted = (this.videoAudioMode === "muted") || this.userMuted;
+      this.syncMuteIcon();
       if (this.clipRange) {
         let target = this.clipRange.start + Math.max(0, elapsedSec);
         if (this.videoPlayMode === "clip10" && this.clipRange.end != null && this.clipRange.end > this.clipRange.start) {
@@ -1434,6 +1459,9 @@ export class MediaController {
     }
 
     if (isAudioMode(this.mode)) {
+      this.audio.volume = this.savedVol;
+      this.audio.muted = this.userMuted;
+      this.syncMuteIcon();
       const target = (this.mpPreparedStartSec || 0) + Math.max(0, elapsedSec);
       if (Math.abs((this.audio.currentTime || 0) - target) > 0.8) {
         try { this.audio.currentTime = target; } catch (_) {}
@@ -1452,9 +1480,10 @@ export class MediaController {
         false,
       );
       const target = (this.mpPreparedStartSec || 0) + Math.max(0, elapsedSec);
+      this.ytMedia.setDesiredAudio(this.savedVol, this.userMuted);
+      this.syncMuteIcon();
       try {
-        await this.ytMedia.play();
-        if (elapsedSec > 1.2) this.ytMedia.currentTime = target;
+        await this.ytMedia.play(target);
       } catch (_) {
         this.hooks.onMpAutoplayBlocked();
       }
@@ -1466,6 +1495,7 @@ export class MediaController {
    * ===================================================================== */
 
   togglePlayPause() {
+    if (this.isMultiplayer && this.mpWaitingForGo) return;
     const m = this.getActiveMedia();
     if (!m || !m.src) return;
     if (m.paused) {
@@ -1480,7 +1510,7 @@ export class MediaController {
   }
 
   jumpToChorusOrRandom() {
-    if (this.isMultiplayer && this.scrubberLocked && !this.answered) return;
+    if (this.isMultiplayer && (this.mpWaitingForGo || (this.scrubberLocked && !this.answered))) return;
     if (isYtMode(this.mode)) {
       if (!this.ytMedia.src) return;
       const vdur = Number.isFinite(this.ytMedia.duration) && this.ytMedia.duration > 0 ? this.ytMedia.duration : 180;
@@ -1508,7 +1538,14 @@ export class MediaController {
   toggleMute() {
     const m = this.getActiveMedia();
     if (!m) return;
+    if (this.isMultiplayer && this.mpWaitingForGo) {
+      this.userMuted = !this.userMuted;
+      this.ytMedia.setDesiredAudio(this.savedVol, this.userMuted);
+      this.syncMuteIcon();
+      return;
+    }
     m.muted = !m.muted;
+    this.userMuted = Boolean(m.muted);
     this.syncMuteIcon();
   }
 
@@ -1532,6 +1569,7 @@ export class MediaController {
     el("chorusbtn").onclick = () => this.jumpToChorusOrRandom();
 
     el("video-unmute-pill").onclick = () => {
+      if (this.isMultiplayer && this.mpWaitingForGo) return;
       const v = this.getActiveVideo();
       v.muted = false;
       if (v.volume === 0) {
@@ -1547,13 +1585,19 @@ export class MediaController {
     el("vol").oninput = e => {
       const v = Math.min(1, Math.max(0, +e.target.value));
       this.savedVol = v;
+      if (v > 0) this.userMuted = false;
+      saveVolume(v);
+      if (this.isMultiplayer && this.mpWaitingForGo) {
+        this.ytMedia.setDesiredAudio(v, this.userMuted);
+        this.syncMuteIcon();
+        return;
+      }
       this.audio.volume = v;
       for (const vs of this.videoSlots) vs.volume = v;
       this.ytMedia.volume = v;
       const m = this.getActiveMedia();
       if (v > 0 && m && m.muted) m.muted = false;
       this.syncMuteIcon();
-      saveVolume(v);
     };
 
     el("back10").onclick = () => {
@@ -1600,6 +1644,14 @@ export class MediaController {
 
     m.addEventListener("play", () => {
       if (!isActive()) return;
+      if (this.isMultiplayer && this.mpWaitingForGo && (modeName === "audio" || modeName === "video")) {
+        // Hard guard: never let <audio>/<video> emit sound before synchronized GO!
+        try {
+          m.muted = true;
+          m.pause();
+        } catch (_) {}
+        return;
+      }
       el("playbtn").textContent = "⏸";
       el("bufmsg").textContent = "";
       this._setEqPlaying(true);

@@ -14,6 +14,7 @@ import {
   selectSoloChoices,
   withTimeout,
 } from "../src/game/solo-choices.js";
+import { YouTubeAudioAdapter } from "../src/media/youtube-adapter.js";
 
 function makeSoloState(mode = "audio") {
   return {
@@ -254,4 +255,100 @@ test("AnimeThemes GraphQL v2 extractor parses imagesV2, entries, and Performance
   assert.equal(item.artists, "鈴木このみ × Ashnikko");
   assert.equal(item.cover, "https://pub.animethemes.moe/frieren.jpg");
   assert.equal(item.audio, "https://a.animethemes.moe/Frieren-OP1.ogg");
+});
+
+test("YouTubeAudioAdapter hard silent lock prevents ANY unmute, seekTo resume, or audio leak during multiplayer prepare", async () => {
+  const adapter = new YouTubeAudioAdapter(null);
+  const calls = [];
+  let mutedState = false;
+  let volState = 80;
+  let playerState = 2;
+
+  // Simulate an existing Round 2+ iframe player (currently UNMUTED at vol 80 from Round 1!)
+  adapter._ready = true;
+  adapter.player = {
+    mute() { mutedState = true; calls.push("mute"); },
+    unMute() { mutedState = false; calls.push("unMute"); },
+    isMuted() { return mutedState; },
+    setVolume(v) { volState = v; calls.push(`setVolume:${v}`); },
+    getVolume() { return volState; },
+    getPlayerState() { return playerState; },
+    getCurrentTime() { return 35.4; },
+    getDuration() { return 210; },
+    getVideoData() { return { video_id: adapter.videoId }; },
+    loadVideoById(opts) {
+      // CRITICAL INVARIANT: player MUST already be muted & volume 0 BEFORE loadVideoById!
+      assert.equal(mutedState, true, "loadVideoById called while unmuted!");
+      assert.equal(volState, 0, "loadVideoById called with non-zero volume!");
+      calls.push(`loadVideoById:${opts.videoId}@${opts.startSeconds}`);
+      playerState = 1;
+    },
+    cueVideoById(opts) { calls.push(`cueVideoById:${opts.videoId}`); playerState = 5; },
+    playVideo() { calls.push("playVideo"); playerState = 1; },
+    pauseVideo() { calls.push("pauseVideo"); playerState = 2; },
+    stopVideo() { calls.push("stopVideo"); playerState = 0; },
+    seekTo(t) { calls.push(`seekTo:${t}`); },
+  };
+
+  let cuedCount = 0;
+  adapter.addEventListener("cued", () => { cuedCount++; });
+
+  try {
+    adapter.setDesiredAudio(0.85, false);
+    await adapter.loadVideoId("dQw4w9WgXcQ", { startSeconds: 35, autoplay: false, prebuffer: true });
+
+    // Trying to change volume or unmute during prepare MUST NOT call unMute() or setVolume(>0)!
+    adapter.volume = 0.9;
+    adapter.muted = false;
+    assert.equal(calls.includes("unMute"), false, "Must NEVER unMute during prebuffer!");
+    assert.equal(volState, 0, "Volume must remain 0 during prebuffer!");
+
+    // Simulate YouTube firing state=1 (PLAYING) once buffered: must pause cleanly WITHOUT seekTo()!
+    adapter._onState(1);
+    assert.equal(cuedCount, 1);
+    assert.equal(adapter._prebufferState, "parked");
+    assert.equal(calls.some(c => c.startsWith("seekTo:")), false, "Must NEVER seekTo while parking (triggers YouTube auto-resume!)");
+    assert.equal(calls.includes("unMute"), false, "Must remain muted after parking!");
+
+    // Stray state=1 while parked must be immediately paused & kept silent
+    adapter._onState(1);
+    assert.equal(calls.includes("unMute"), false);
+    assert.equal(playerState, 2);
+
+    // ONLY when synchronized GO calls play() should it restore volume, unMute, and play!
+    await adapter.play(35);
+    assert.equal(mutedState, false);
+    assert.equal(volState, 90);
+    assert.equal(playerState, 1);
+    assert.ok(calls.includes("unMute"));
+  } finally {
+    adapter.stop();
+  }
+});
+
+test("YouTubeAudioAdapter falls back to cueVideoById if iframe fails to confirm silence before prebuffer", async () => {
+  const adapter = new YouTubeAudioAdapter(null);
+  const calls = [];
+  adapter._ready = true;
+  adapter.player = {
+    mute() { calls.push("mute"); },
+    unMute() { calls.push("unMute"); },
+    isMuted() { return false; }, // Stubbornly refuses to confirm mute!
+    setVolume() {},
+    getVolume() { return 80; },
+    getPlayerState() { return 2; },
+    loadVideoById() { calls.push("loadVideoById"); },
+    cueVideoById(opts) { calls.push(`cueVideoById:${opts.videoId}`); },
+    playVideo() { calls.push("playVideo"); },
+    pauseVideo() { calls.push("pauseVideo"); },
+    stopVideo() {},
+  };
+
+  try {
+    await adapter.loadVideoId("dQw4w9WgXcQ", { startSeconds: 10, autoplay: false, prebuffer: true });
+    assert.equal(calls.includes("loadVideoById"), false, "Must NEVER call loadVideoById if silence is unconfirmed!");
+    assert.ok(calls.includes("cueVideoById:dQw4w9WgXcQ"), "Must safely fall back to cueVideoById!");
+  } finally {
+    adapter.stop();
+  }
 });

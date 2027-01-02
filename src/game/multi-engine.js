@@ -861,7 +861,7 @@ class MultiEngine {
       e.preventDefault();
       mediaController.togglePlayPause();
       return true;
-    } else if (e.code === "KeyM") {
+    } else if (e.code === "KeyM" && (phase === "REVEAL" || this.roundLaunched)) {
       e.preventDefault();
       mediaController.toggleMute();
       return true;

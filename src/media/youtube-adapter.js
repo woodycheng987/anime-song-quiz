@@ -57,6 +57,7 @@ export class YouTubeAudioAdapter extends EventTarget {
     this._pendingCueOnly = false;
     this._prebufferState = "idle"; // "idle" | "buffering" | "parked"
     this._prebufferStartSec = 0;
+    this._silentLock = false;
   }
 
   get src() { return this.videoId; }
@@ -94,13 +95,57 @@ export class YouTubeAudioAdapter extends EventTarget {
     this._applyAudioSettings();
   }
 
+  /**
+   * Stores user's desired volume/mute purely in JS state WITHOUT touching the
+   * live YouTube iframe (applied only when synchronized play() fires!).
+   */
+  setDesiredAudio(volume, muted) {
+    if (Number.isFinite(volume)) this._volume = Math.min(1, Math.max(0, volume));
+    if (typeof muted === "boolean") this._muted = muted;
+  }
+
+  _enforceSilence() {
+    if (!this.player || !this._ready) return;
+    try { this.player.mute(); } catch (_) {}
+    try { this.player.setVolume(0); } catch (_) {}
+  }
+
   _applyAudioSettings() {
     if (!this.player || !this._ready) return;
+    if (this._silentLock || this._prebufferState !== "idle") {
+      // Hard silent lock: NEVER unmute or raise volume while preparing/parked!
+      this._enforceSilence();
+      return;
+    }
     try {
       this.player.setVolume(Math.round(this._volume * 100));
       if (this._muted) this.player.mute();
       else this.player.unMute();
     } catch (_) {}
+  }
+
+  async _waitForConfirmedSilence(token, maxWaitMs = 450) {
+    if (!this.player || !this._ready) return false;
+    try { this.player.pauseVideo(); } catch (_) {}
+    this._enforceSilence();
+    const deadline = Date.now() + maxWaitMs;
+    while (Date.now() < deadline) {
+      if (token !== this._loadToken) return false;
+      let isMuted = false;
+      let vol = 100;
+      try {
+        isMuted = Boolean(this.player.isMuted && this.player.isMuted());
+        vol = typeof this.player.getVolume === "function" ? Number(this.player.getVolume()) : 0;
+      } catch (_) {}
+      if (isMuted && vol === 0) {
+        // Extra settle tick so cross-origin iframe state is 100% latched before loadVideoById
+        await new Promise(r => setTimeout(r, 40));
+        return token === this._loadToken;
+      }
+      this._enforceSilence();
+      await new Promise(r => setTimeout(r, 25));
+    }
+    return false;
   }
 
   async _createPlayer(videoId, { startSeconds = 0, autoplay = true, prebuffer = false } = {}) {
@@ -139,15 +184,13 @@ export class YouTubeAudioAdapter extends EventTarget {
               this._ready = true;
               if (this.videoId !== videoId) {
                 try { this.player.stopVideo(); } catch (_) {}
-              } else if (this._prebufferState === "buffering") {
-                // Keep muted while silently downloading & decoding audio buffer
-                try {
-                  this.player.mute();
-                  this.player.playVideo();
-                } catch (_) {}
+              } else if (this._prebufferState === "buffering" || this._silentLock) {
+                // Keep hard-muted at volume 0 while silently decoding audio buffer
+                this._enforceSilence();
+                try { this.player.playVideo(); } catch (_) {}
               } else if (!autoplay) {
+                this._enforceSilence();
                 try { this.player.cueVideoById({ videoId, startSeconds: Math.max(0, startSeconds || 0) }); } catch (_) {}
-                this._applyAudioSettings();
               } else {
                 this._applyAudioSettings();
               }
@@ -193,33 +236,60 @@ export class YouTubeAudioAdapter extends EventTarget {
     this._pendingCueOnly = !autoplay && !prebuffer;
     this._prebufferState = prebuffer ? "buffering" : "idle";
     this._prebufferStartSec = cleanStart;
+    this._silentLock = !autoplay; // Hard-lock silence whenever NOT explicitly playing live!
     this._stopPoll();
+
+    if (this.player && this._ready && this._silentLock) {
+      this._enforceSilence();
+    }
 
     const created = await this._ensurePlayer(videoId, { startSeconds: cleanStart, autoplay, prebuffer });
     if (token !== this._loadToken) return;
     if (!created) {
       if (prebuffer) {
-        // Mute first, then trigger real stream download + decode before parking at startSeconds
-        try { this.player.mute(); } catch (_) {}
-        this.player.loadVideoById({ videoId, startSeconds: cleanStart });
-      } else {
-        this._applyAudioSettings();
-        if (autoplay) {
+        // Wait for iframe to CONFIRM mute + volume=0 BEFORE sending loadVideoById!
+        // If not confirmed within 450ms, fall back to cueVideoById so audio can NEVER leak.
+        const silentConfirmed = await this._waitForConfirmedSilence(token, 450);
+        if (token !== this._loadToken) return;
+        if (silentConfirmed) {
+          this._enforceSilence();
           this.player.loadVideoById({ videoId, startSeconds: cleanStart });
         } else {
+          this._prebufferState = "parked";
+          this._pendingCueOnly = true;
+          this._enforceSilence();
           this.player.cueVideoById({ videoId, startSeconds: cleanStart });
         }
+      } else if (autoplay) {
+        this._applyAudioSettings();
+        this.player.loadVideoById({ videoId, startSeconds: cleanStart });
+      } else {
+        this._enforceSilence();
+        this.player.cueVideoById({ videoId, startSeconds: cleanStart });
       }
     }
     this._startPoll();
   }
 
-  play() {
+  play(targetStartSec = null) {
+    const wasParked = this._prebufferState === "parked" || this._prebufferState === "buffering";
+    const expectedStart = Number.isFinite(targetStartSec) ? Math.max(0, targetStartSec) : this._prebufferStartSec;
     this._pendingCueOnly = false;
     this._prebufferState = "idle";
+    this._silentLock = false;
     if (!this.player || !this._ready || !this.videoId) return Promise.reject(new Error("尚未載入曲目"));
     this._applyAudioSettings();
-    try { this.player.playVideo(); } catch (err) { return Promise.reject(err); }
+    try {
+      if (wasParked && Number.isFinite(expectedStart)) {
+        const cur = this.currentTime;
+        if (Math.abs(cur - expectedStart) > 0.45) {
+          this.player.seekTo(expectedStart, true);
+        }
+      }
+      this.player.playVideo();
+    } catch (err) {
+      return Promise.reject(err);
+    }
     return Promise.resolve();
   }
 
@@ -232,6 +302,7 @@ export class YouTubeAudioAdapter extends EventTarget {
     this._loadToken++;
     this._pendingCueOnly = false;
     this._prebufferState = "idle";
+    this._silentLock = false;
     const wasPlaying = !this._paused;
     this.videoId = "";
     this._paused = true;
@@ -239,6 +310,7 @@ export class YouTubeAudioAdapter extends EventTarget {
     this._metaSent = false;
     this._stopPoll();
     if (this.player && this._ready) {
+      try { this.player.pauseVideo(); } catch (_) {}
       try { this.player.stopVideo(); } catch (_) {}
     }
     if (wasPlaying) this.dispatchEvent(new Event("pause"));
@@ -265,32 +337,28 @@ export class YouTubeAudioAdapter extends EventTarget {
     if (!this._isCurrentVideo()) return;
     if (state === 5) { // CUED
       this._refreshDuration();
-      if (this._prebufferState === "buffering") {
-        // Keep muted and force active buffering so audio chunks are actually decoded in memory
-        try {
-          this.player.mute();
-          this.player.playVideo();
-        } catch (_) {}
+      if (this._prebufferState === "buffering" && this._silentLock) {
+        // Keep hard-muted at volume 0 and force active buffering so audio chunks decode in memory
+        this._enforceSilence();
+        try { this.player.playVideo(); } catch (_) {}
         return;
       }
+      if (this._silentLock) this._enforceSilence();
       this.dispatchEvent(new Event("cued"));
     } else if (state === 1) { // PLAYING
       if (this._prebufferState === "buffering") {
-        // Real audio stream is now decoded & hot in memory! Park silently at exact startSeconds.
+        // Real audio stream is now decoded & hot in memory! Park silently WITHOUT seekTo()
+        // (calling seekTo() on a paused YouTube iframe auto-resumes playback and leaks audio!).
         this._prebufferState = "parked";
         this._refreshDuration();
-        try {
-          this.player.pauseVideo();
-          const cur = this.player.getCurrentTime ? this.player.getCurrentTime() : 0;
-          if (Math.abs(cur - this._prebufferStartSec) > 0.25) {
-            this.player.seekTo(this._prebufferStartSec, true);
-          }
-        } catch (_) {}
+        this._enforceSilence();
+        try { this.player.pauseVideo(); } catch (_) {}
         this.dispatchEvent(new Event("cued"));
         return;
       }
-      if (this._prebufferState === "parked" || this._pendingCueOnly) {
-        // Prevent seekTo() or stray resume from leaking sound before synchronized GO!
+      if (this._silentLock || this._prebufferState === "parked" || this._pendingCueOnly) {
+        // Hard block: never allow stray resume or sound leak before synchronized GO!
+        this._enforceSilence();
         try { this.player.pauseVideo(); } catch (_) {}
         return;
       }
@@ -306,18 +374,20 @@ export class YouTubeAudioAdapter extends EventTarget {
       }
       this.dispatchEvent(new Event("playing"));
     } else if (state === 2) { // PAUSED
-      if (this._prebufferState !== "idle") return;
+      if (this._silentLock || this._prebufferState !== "idle") return;
       if (!this._paused) {
         this._paused = true;
         this.dispatchEvent(new Event("pause"));
       }
     } else if (state === 0) { // ENDED
+      if (this._silentLock) return;
       const wasPlaying = !this._paused;
       this._paused = true;
       if (wasPlaying) this.dispatchEvent(new Event("pause"));
       this.dispatchEvent(new Event("ended"));
     } else if (state === 3) { // BUFFERING
-      if (this._prebufferState === "idle") this.dispatchEvent(new Event("waiting"));
+      if (this._silentLock) this._enforceSilence();
+      if (this._prebufferState === "idle" && !this._silentLock) this.dispatchEvent(new Event("waiting"));
     }
   }
 
@@ -334,8 +404,20 @@ export class YouTubeAudioAdapter extends EventTarget {
     this._pollTimer = setInterval(() => {
       if (!this.videoId || !this.player || !this._ready) return;
       this._refreshDuration();
+      if (this._silentLock) {
+        // Belt-and-suspenders watchdog: guarantee silence & parked pause until GO!
+        this._enforceSilence();
+        if (this._prebufferState === "parked" || this._pendingCueOnly) {
+          try {
+            if (this.player.getPlayerState && this.player.getPlayerState() === 1) {
+              this.player.pauseVideo();
+            }
+          } catch (_) {}
+        }
+        return;
+      }
       if (!this._paused) this.dispatchEvent(new Event("timeupdate"));
-    }, 250);
+    }, 200);
   }
 
   _stopPoll() {
