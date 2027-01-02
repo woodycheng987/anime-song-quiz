@@ -34,7 +34,7 @@ const ANIME_FIELDS_FRAGMENT = `
   year
   title { romaji native english }
   synonyms { text language }
-  images { nodes { facet link } }
+  imagesV2 { facet link }
 `;
 
 const THEME_FIELDS_FRAGMENT = `
@@ -43,13 +43,15 @@ const THEME_FIELDS_FRAGMENT = `
   sequence
   song {
     title { romaji native }
-    performances {
+    staff {
       alias
       as
+      role
+      relevance
       artist { name { main native } }
     }
   }
-  animethemeentries {
+  entries {
     nsfw
     spoiler
     videos {
@@ -66,8 +68,8 @@ const THEME_FIELDS_FRAGMENT = `
 `;
 
 const GQL_SHUFFLE_QUERY = `
-query ($gte: Int!, $lte: Int!, $first: Int!, $types: [ThemeType!]) {
-  animethemeShuffle(year_gte: $gte, year_lte: $lte, type: $types, first: $first) {
+query ($first: Int!, $input: ThemeShuffleInput) {
+  themeShuffle(first: $first, input: $input) {
     ${THEME_FIELDS_FRAGMENT}
     anime { ${ANIME_FIELDS_FRAGMENT} }
   }
@@ -76,17 +78,17 @@ query ($gte: Int!, $lte: Int!, $first: Int!, $types: [ThemeType!]) {
 
 const GQL_BY_MAL_QUERY = `
 query ($ids: [Int!]) {
-  findAnimeByExternalSite(site: MAL, id: $ids) {
+  filterAnimeByExternalSite(site: MAL, id: $ids) {
     ${ANIME_FIELDS_FRAGMENT}
-    resources { nodes { site externalId } }
-    animethemes { ${THEME_FIELDS_FRAGMENT} }
+    resourcesV2 { site externalId }
+    themes { ${THEME_FIELDS_FRAGMENT} }
   }
 }
 `;
 
 const GQL_DISTRACTOR_QUERY = `
-query ($gte: Int!, $lte: Int!, $first: Int!) {
-  animethemeShuffle(year_gte: $gte, year_lte: $lte, first: $first) {
+query ($first: Int!, $input: ThemeShuffleInput) {
+  themeShuffle(first: $first, input: $input) {
     anime {
       id
       title { romaji native english }
@@ -96,13 +98,12 @@ query ($gte: Int!, $lte: Int!, $first: Int!) {
 }
 `;
 
-const GQL_PAGINATION_QUERY = `
-query ($year: Int!, $page: Int!, $first: Int!) {
-  animePagination(year: $year, first: $first, page: $page) {
-    paginatorInfo { lastPage total }
-    data {
+const GQL_CONNECTION_QUERY = `
+query ($year: Int!, $first: Int!) {
+  animeConnection(filter: { year: $year }, pagination: { first: $first }, sort: [RANDOM]) {
+    nodes {
       ${ANIME_FIELDS_FRAGMENT}
-      animethemes { ${THEME_FIELDS_FRAGMENT} }
+      themes { ${THEME_FIELDS_FRAGMENT} }
     }
   }
 }
@@ -162,7 +163,9 @@ function getAnimeRomaji(anime) {
 }
 
 function resolveMalIdFromAnime(anime) {
-  const nodes = (anime && anime.resources && anime.resources.nodes) || [];
+  const nodes = (anime && Array.isArray(anime.resourcesV2) && anime.resourcesV2)
+    || (anime && anime.resources && anime.resources.nodes)
+    || [];
   const malNode = nodes.find(r => r && r.site === "MAL" && r.externalId != null);
   return malNode ? Number(malNode.externalId) : null;
 }
@@ -201,8 +204,9 @@ function extractAnimeTheme(th, anime, mode, settings, fallbackDisplayJa = null) 
   if (!th || !anime) return null;
   if (settings.opOnly && th.type !== "OP") return null;
 
+  const entries = th.entries || th.animethemeentries || [];
   let audioUrl = null;
-  for (const en of (th.animethemeentries || [])) {
+  for (const en of entries) {
     const vids = (en && en.videos && en.videos.nodes) || [];
     for (const vid of vids) {
       const link = safeHttps(vid && vid.audio && vid.audio.link);
@@ -214,12 +218,14 @@ function extractAnimeTheme(th, anime, mode, settings, fallbackDisplayJa = null) 
     if (audioUrl) break;
   }
 
-  const rankedVideos = rankVideos(th.animethemeentries, mode === "video" && settings.ncOnly);
+  const rankedVideos = rankVideos(entries, mode === "video" && settings.ncOnly);
   const bestVid = rankedVideos.length ? rankedVideos[0] : null;
   if (mode === "video" && !bestVid) return null;
   if (mode === "audio" && !audioUrl) return null;
 
-  const imgNodes = (anime.images && anime.images.nodes) || [];
+  const imgNodes = (Array.isArray(anime.imagesV2) && anime.imagesV2)
+    || (anime.images && anime.images.nodes)
+    || [];
   const coverObj = imgNodes.find(im => im && /large_cover|cover/i.test(im.facet || "")) || imgNodes[0];
   const cover = coverObj ? safeHttps(coverObj.link) : null;
 
@@ -228,12 +234,20 @@ function extractAnimeTheme(th, anime, mode, settings, fallbackDisplayJa = null) 
   const song = th.song || {};
   const songTitle = (song.title && (song.title.native || song.title.romaji)) || "（無資料）";
 
-  const artistList = (song.performances || []).map(p => {
-    if (!p) return null;
+  const rawStaff = Array.isArray(song.staff) ? song.staff : (song.performances || []);
+  const perfOnly = rawStaff.filter(p => p && String(p.role || "").toLowerCase() === "performance");
+  const sortedStaff = (perfOnly.length ? perfOnly : rawStaff)
+    .slice()
+    .sort((a, b) => (Number(a && a.relevance) || 99) - (Number(b && b.relevance) || 99));
+  const artistList = [];
+  for (const p of sortedStaff) {
+    if (!p) continue;
     const aName = p.artist && p.artist.name;
-    if (aName && typeof aName === "object") return aName.native || p.alias || aName.main || null;
-    return p.alias || null;
-  }).filter(Boolean);
+    const resolved = (aName && typeof aName === "object")
+      ? (aName.native || p.alias || aName.main || null)
+      : (p.alias || null);
+    if (resolved && !artistList.includes(resolved)) artistList.push(resolved);
+  }
 
   return {
     id: `th${th.id}`,
@@ -275,12 +289,12 @@ async function searchAnimeThemesByTitles(entries, fetchImpl = fetch) {
   const slice = (entries || []).filter(e => e && e.titleJa).slice(0, 12);
   if (!slice.length) return [];
   const fields = slice.map((e, i) =>
-    `q${i}: animePagination(search: ${JSON.stringify(e.titleJa)}, first: 2) { data { ${ANIME_FIELDS_FRAGMENT} animethemes { ${THEME_FIELDS_FRAGMENT} } } }`
+    `q${i}: search(search: ${JSON.stringify(e.titleJa)}, first: 2, page: 1) { anime { data { ${ANIME_FIELDS_FRAGMENT} themes { ${THEME_FIELDS_FRAGMENT} } } } }`
   ).join("\n");
   const data = await postGraphQL(GQL_ENDPOINT, `query {\n${fields}\n}`, {}, fetchImpl).catch(() => ({}));
   const out = [];
   for (let i = 0; i < slice.length; i++) {
-    const hits = (data[`q${i}`] && data[`q${i}`].data) || [];
+    const hits = (data[`q${i}`] && data[`q${i}`].anime && data[`q${i}`].anime.data) || [];
     if (!hits.length) continue;
     const exact = hits.find(a => a && a.title && a.title.native === slice[i].titleJa) || hits[0];
     if (exact) out.push({ anime: exact, fallbackTitle: slice[i].titleJa });
@@ -399,15 +413,14 @@ async function harvestAnimeDistractors(items, nameMap, choiceCount, settings, fe
     const results = await Promise.all(
       Array.from({ length: reqs }, () =>
         postGraphQL(GQL_ENDPOINT, GQL_DISTRACTOR_QUERY, {
-          gte: settings.from,
-          lte: settings.to,
           first: 100,
+          input: { yearGte: settings.from, yearLte: settings.to },
         }, fetchImpl).catch(() => ({}))
       )
     );
     let added = 0;
     for (const data of results) {
-      for (const th of (data.animethemeShuffle || [])) {
+      for (const th of (data.themeShuffle || data.animethemeShuffle || [])) {
         const a = th && th.anime;
         if (!a || a.id == null) continue;
         const sid = String(a.id);
@@ -457,7 +470,7 @@ async function collectPopularAnimeItems(mode, neededCount, settings, seenIds, sh
     if (collected.length >= neededCount) return;
     if (sharedUsedAnimeIds.has(String(a.id))) return;
 
-    const themes = shuffle([...(a.animethemes || [])]);
+    const themes = shuffle([...(a.themes || a.animethemes || [])]);
     for (const th of themes) {
       const item = extractAnimeTheme(th, a, mode, settings, fallbackJa);
       if (!item || seenIds.has(item.id)) continue;
@@ -471,7 +484,7 @@ async function collectPopularAnimeItems(mode, neededCount, settings, seenIds, sh
   for (let offset = 0; offset < malIds.length && collected.length < neededCount; offset += 50) {
     const batch = malIds.slice(offset, offset + 50);
     const data = await postGraphQL(GQL_ENDPOINT, GQL_BY_MAL_QUERY, { ids: batch }, fetchImpl).catch(() => ({}));
-    const animes = shuffle([...(data.findAnimeByExternalSite || [])]);
+    const animes = shuffle([...(data.filterAnimeByExternalSite || data.findAnimeByExternalSite || [])]);
     for (const a of animes) {
       const malId = resolveMalIdFromAnime(a);
       absorbAnime(a, malId ? titleByMalId.get(malId) : null);
@@ -515,22 +528,22 @@ async function collectAnimeItems(mode, neededCount, settings, seenIds, sharedUse
   for (let b = 0; b < maxBatches && collected.length < neededCount; b++) {
     let list = [];
     try {
+      const input = { yearGte: settings.from, yearLte: settings.to };
+      if (settings.opOnly) input.type = ["OP"];
       const data = await postGraphQL(GQL_ENDPOINT, GQL_SHUFFLE_QUERY, {
-        gte: settings.from,
-        lte: settings.to,
         first: batchSize,
-        types: settings.opOnly ? ["OP"] : null,
+        input,
       }, fetchImpl);
-      list = data.animethemeShuffle || [];
+      list = data.themeShuffle || data.animethemeShuffle || [];
     } catch (_) {
       const span = Math.max(1, settings.to - settings.from + 1);
       const yr = settings.from + Math.floor(secureRandomFloat() * span);
-      const data = await postGraphQL(GQL_ENDPOINT, GQL_PAGINATION_QUERY, { year: yr, page: 1, first: 25 }, fetchImpl);
-      const animes = (data.animePagination && data.animePagination.data) || [];
+      const data = await postGraphQL(GQL_ENDPOINT, GQL_CONNECTION_QUERY, { year: yr, first: 25 }, fetchImpl);
+      const animes = (data.animeConnection && data.animeConnection.nodes) || [];
       for (const a of animes) {
         if (!a) continue;
         nameMap.set(String(a.id), pickAnimeJa(a) || getAnimeRomaji(a));
-        for (const th of (a.animethemes || [])) {
+        for (const th of (a.themes || a.animethemes || [])) {
           list.push({ ...th, anime: a });
         }
       }

@@ -45,7 +45,8 @@ export function h(tag, attrs = {}, children = []) {
 export function safeHttpUrl(raw) {
   if (!raw || typeof raw !== "string") return null;
   try {
-    const u = new URL(raw, location.href);
+    const base = typeof location !== "undefined" ? location.href : undefined;
+    const u = base ? new URL(raw, base) : new URL(raw);
     return (u.protocol === "https:" || u.protocol === "http:") ? u.href : null;
   } catch (_) {
     return null;

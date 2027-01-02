@@ -7,7 +7,7 @@ import {
   isRecentQuestion,
   rememberPlayedQuestion,
 } from "../src/state/solo-store.js";
-import { enqueueCandidates } from "../src/api/animethemes.js";
+import { enqueueCandidates, extractSongArtists, extractSingleTheme } from "../src/api/animethemes.js";
 import {
   countAvailableDistractors,
   orderPlaylistFreshFirst,
@@ -203,4 +203,55 @@ test("orderPlaylistFreshFirst places unheard tracks at top of stack (popped firs
   for (const q of firstTen) {
     assert.equal(recent.has(q.id), false, `Expected fresh track first, got recently played ${q.id}`);
   }
+});
+
+test("AnimeThemes GraphQL v2 extractor parses imagesV2, entries, and Performance-only song.staff cleanly", () => {
+  const staff = [
+    { role: "Composition", relevance: 3, artist: { name: { main: "Composer", native: "作曲家" } } },
+    { role: "Performance", relevance: 2, artist: { name: { main: "Ashnikko", native: null } } },
+    { role: "Lyrics", relevance: 2, artist: { name: { main: "Lyricist", native: "作詞家" } } },
+    { role: "Performance", relevance: 1, artist: { name: { main: "Konomi Suzuki", native: "鈴木このみ" } } },
+  ];
+  assert.deepEqual(extractSongArtists({ staff }), ["鈴木このみ", "Ashnikko"]);
+
+  const item = extractSingleTheme(
+    {
+      id: 9999,
+      type: "OP",
+      sequence: 1,
+      song: { title: { native: "勇者", romaji: "Yuusha" }, staff },
+      entries: [
+        {
+          nsfw: false,
+          spoiler: false,
+          videos: {
+            nodes: [
+              {
+                link: "https://v.animethemes.moe/Frieren-OP1.webm",
+                nc: true,
+                lyrics: false,
+                subbed: false,
+                resolution: 720,
+                audio: { link: "https://a.animethemes.moe/Frieren-OP1.ogg" },
+              },
+            ],
+          },
+        },
+      ],
+    },
+    {
+      id: 4136,
+      year: 2023,
+      title: { romaji: "Sousou no Frieren", native: "葬送のフリーレン" },
+      imagesV2: [{ facet: "LARGE_COVER", link: "https://pub.animethemes.moe/frieren.jpg" }],
+    },
+    { mode: "audio", opOnly: false, ncOnly: false },
+  );
+
+  assert.ok(item);
+  assert.equal(item.animeDisplay, "葬送のフリーレン");
+  assert.equal(item.songTitle, "勇者");
+  assert.equal(item.artists, "鈴木このみ × Ashnikko");
+  assert.equal(item.cover, "https://pub.animethemes.moe/frieren.jpg");
+  assert.equal(item.audio, "https://a.animethemes.moe/Frieren-OP1.ogg");
 });

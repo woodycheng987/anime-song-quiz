@@ -7,8 +7,8 @@ import { safeHttpUrl } from "../ui/dom.js";
 import { getQuestionWorkKey, isRecentQuestion } from "../state/solo-store.js";
 
 const GQL_SHUFFLE_QUERY = `
-query ($gte: Int!, $lte: Int!, $first: Int!, $types: [ThemeType!]) {
-  animethemeShuffle(year_gte: $gte, year_lte: $lte, type: $types, first: $first) {
+query ($first: Int!, $input: ThemeShuffleInput) {
+  themeShuffle(first: $first, input: $input) {
     id
     type
     sequence
@@ -17,17 +17,19 @@ query ($gte: Int!, $lte: Int!, $first: Int!, $types: [ThemeType!]) {
       year
       title { romaji native english }
       synonyms { text language }
-      images { nodes { facet link } }
+      imagesV2 { facet link }
     }
     song {
       title { romaji native }
-      performances {
+      staff {
         alias
         as
+        role
+        relevance
         artist { name { main native } }
       }
     }
-    animethemeentries {
+    entries {
       nsfw
       spoiler
       videos {
@@ -45,29 +47,31 @@ query ($gte: Int!, $lte: Int!, $first: Int!, $types: [ThemeType!]) {
 }
 `;
 
-const GQL_PAGINATION_QUERY = `
-query ($year: Int!, $page: Int!, $first: Int!) {
-  animePagination(year: $year, first: $first, page: $page) {
-    paginatorInfo { lastPage total }
-    data {
+const GQL_CONNECTION_QUERY = `
+query ($year: Int!, $first: Int!, $after: String) {
+  animeConnection(filter: { year: $year }, pagination: { first: $first, after: $after }, sort: [RANDOM]) {
+    pageInfo { hasNextPage endCursor }
+    nodes {
       id
       year
       title { romaji native english }
       synonyms { text language }
-      images { nodes { facet link } }
-      animethemes {
+      imagesV2 { facet link }
+      themes {
         id
         type
         sequence
         song {
           title { romaji native }
-          performances {
+          staff {
             alias
             as
+            role
+            relevance
             artist { name { main native } }
           }
         }
-        animethemeentries {
+        entries {
           nsfw
           spoiler
           videos {
@@ -89,12 +93,12 @@ query ($year: Int!, $page: Int!, $first: Int!) {
 
 const CJK = /[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff\uff66-\uff9d]/;
 const SHUFFLE_BATCH = 50;
-const FETCH_SIZE = 15;
+const FETCH_SIZE = 20;
 const PER_FILL = 14;
 
 const GQL_DISTRACTOR_QUERY = `
-query ($gte: Int!, $lte: Int!, $first: Int!) {
-  animethemeShuffle(year_gte: $gte, year_lte: $lte, first: $first) {
+query ($first: Int!, $input: ThemeShuffleInput) {
+  themeShuffle(first: $first, input: $input) {
     anime {
       id
       title { romaji native english }
@@ -104,13 +108,11 @@ query ($gte: Int!, $lte: Int!, $first: Int!) {
 }
 `;
 
-const pageCache = new Map();
-const yearLastPage = new Map();
-const visitedYearPages = new Set();
+const yearNextCursor = new Map();
 let recentYears = [];
 
 export function resetPaginationCaches() {
-  visitedYearPages.clear();
+  yearNextCursor.clear();
   recentYears = [];
 }
 
@@ -202,13 +204,41 @@ export function rankVideos(entries, ncOnly = false) {
   return candidates;
 }
 
+export function extractSongArtists(song) {
+  if (!song || typeof song !== "object") return [];
+  const rawStaff = Array.isArray(song.staff)
+    ? song.staff
+    : (Array.isArray(song.performances) ? song.performances : null);
+  if (rawStaff) {
+    const perfOnly = rawStaff.filter(p => p && String(p.role || "").toLowerCase() === "performance");
+    const list = (perfOnly.length ? perfOnly : rawStaff)
+      .slice()
+      .sort((a, b) => (Number(a && a.relevance) || 99) - (Number(b && b.relevance) || 99));
+    const names = [];
+    for (const p of list) {
+      if (!p) continue;
+      const aName = p.artist && p.artist.name;
+      const resolved = (aName && typeof aName === "object")
+        ? (aName.native || p.alias || aName.main || null)
+        : (p.alias || (p.artist && p.artist.name) || null);
+      if (resolved && !names.includes(resolved)) names.push(resolved);
+    }
+    return names;
+  }
+  if (Array.isArray(song.artists)) {
+    return song.artists.map(a => a && a.name).filter(Boolean);
+  }
+  return [];
+}
+
 export function extractSingleTheme(th, anime, cfg, fallbackDisplayJa = null) {
   if (!th || !anime) return null;
   if (cfg.opOnly && th.type !== "OP") return null;
 
   const isVideoMode = cfg.mode === "video";
+  const entries = th.entries || th.animethemeentries || [];
   let audioUrl = null;
-  for (const en of (th.animethemeentries || [])) {
+  for (const en of entries) {
     const vids = (en && en.videos && en.videos.nodes) || (en && en.videos) || [];
     for (const vid of vids) {
       const safeLink = safeHttpUrl(vid && vid.audio && vid.audio.link);
@@ -220,7 +250,7 @@ export function extractSingleTheme(th, anime, cfg, fallbackDisplayJa = null) {
     if (audioUrl) break;
   }
 
-  const rankedVideos = rankVideos(th.animethemeentries, isVideoMode && cfg.ncOnly);
+  const rankedVideos = rankVideos(entries, isVideoMode && cfg.ncOnly);
   const bestVid = rankedVideos.length ? rankedVideos[0] : null;
   if (isVideoMode) {
     if (!bestVid) return null;
@@ -228,7 +258,9 @@ export function extractSingleTheme(th, anime, cfg, fallbackDisplayJa = null) {
     return null;
   }
 
-  const imgNodes = (anime.images && anime.images.nodes) || anime.images || [];
+  const imgNodes = (Array.isArray(anime.imagesV2) && anime.imagesV2)
+    || (anime.images && anime.images.nodes)
+    || (Array.isArray(anime.images) ? anime.images : []);
   const coverObj = imgNodes.find(im => im && /large_cover|cover/i.test(im.facet || "")) || imgNodes[0];
   const coverUrl = coverObj ? safeHttpUrl(coverObj.link) : null;
 
@@ -244,19 +276,7 @@ export function extractSingleTheme(th, anime, cfg, fallbackDisplayJa = null) {
     songTitle = song.title_native || song.title || "（無資料）";
   }
 
-  let artistList = [];
-  if (Array.isArray(song.performances)) {
-    artistList = song.performances.map(p => {
-      if (!p) return null;
-      const aName = p.artist && p.artist.name;
-      if (aName && typeof aName === "object") {
-        return aName.native || p.alias || aName.main || null;
-      }
-      return p.alias || (p.artist && p.artist.name) || null;
-    }).filter(Boolean);
-  } else if (Array.isArray(song.artists)) {
-    artistList = song.artists.map(a => a && a.name).filter(Boolean);
-  }
+  const artistList = extractSongArtists(song);
 
   return {
     id: "th" + th.id,
@@ -280,7 +300,7 @@ export function extractSingleTheme(th, anime, cfg, fallbackDisplayJa = null) {
 export function extractThemes(anime, cfg, fallbackDisplayJa = null) {
   const out = [];
   if (!anime) return out;
-  for (const th of (anime.animethemes || [])) {
+  for (const th of (anime.themes || anime.animethemes || [])) {
     const item = extractSingleTheme(th, anime, cfg, fallbackDisplayJa);
     if (item) out.push(item);
   }
@@ -367,14 +387,13 @@ export function enqueueCandidates(state, candidates, pinnedIds, allowRecentFallb
 }
 
 export async function fillPoolShuffle(state, pinnedIds, signal, allowRecentFallback = false) {
-  const vars = {
-    gte: state.cfg.from,
-    lte: state.cfg.to,
-    first: SHUFFLE_BATCH,
-    types: state.cfg.opOnly ? ["OP"] : null,
+  const input = {
+    yearGte: state.cfg.from,
+    yearLte: state.cfg.to,
   };
-  const data = await postGraphQL(GQL_SHUFFLE_QUERY, vars, signal);
-  const list = data.animethemeShuffle || [];
+  if (state.cfg.opOnly) input.type = ["OP"];
+  const data = await postGraphQL(GQL_SHUFFLE_QUERY, { first: SHUFFLE_BATCH, input }, signal);
+  const list = data.themeShuffle || [];
   const candidates = [];
   for (const th of list) {
     const a = th && th.anime;
@@ -390,12 +409,11 @@ export async function fillPoolShuffle(state, pinnedIds, signal, allowRecentFallb
 
 export async function fetchAnimeDistractors(state, signal) {
   const data = await postGraphQL(GQL_DISTRACTOR_QUERY, {
-    gte: state.cfg.from,
-    lte: state.cfg.to,
     first: 80,
+    input: { yearGte: state.cfg.from, yearLte: state.cfg.to },
   }, signal);
   let added = 0;
-  for (const th of (data.animethemeShuffle || [])) {
+  for (const th of (data.themeShuffle || [])) {
     const a = th && th.anime;
     if (!a || a.id == null) continue;
     if (!state.nameMap.has(a.id)) {
@@ -421,51 +439,20 @@ function pickYear(cfg) {
   return from + Math.floor(Math.random() * span);
 }
 
-async function fetchYearGraphQL(year, page, signal) {
-  const key = `${year}:${page}`;
-  if (pageCache.has(key)) return pageCache.get(key);
-  const data = await postGraphQL(GQL_PAGINATION_QUERY, { year, page, first: FETCH_SIZE }, signal);
-  const pageData = data.animePagination || {};
-  const lastPage = Math.max(1, (pageData.paginatorInfo && pageData.paginatorInfo.lastPage) || 1);
-  const list = pageData.data || [];
-  yearLastPage.set(year, lastPage);
-  const result = { lastPage, list };
-  if (pageCache.size > 60) pageCache.clear();
-  pageCache.set(key, result);
-  return result;
-}
-
 export async function fillPoolPagination(state, pinnedIds, signal, allowRecentFallback = false) {
   const year = pickYear(state.cfg);
-  let knownLast = yearLastPage.get(year);
-
-  if (!knownLast) {
-    const firstRes = await fetchYearGraphQL(year, 1, signal);
-    knownLast = firstRes.lastPage;
-    if (knownLast === 1) {
-      visitedYearPages.add(`${year}:1`);
-      const bucket = [];
-      for (const a of firstRes.list) {
-        if (!a) continue;
-        if (a.id != null) state.nameMap.set(a.id, pickAnimeJa(a) || getAnimeRomaji(a));
-        bucket.push(...extractThemes(a, state.cfg));
-      }
-      return enqueueCandidates(state, bucket, pinnedIds, allowRecentFallback);
-    }
+  const after = yearNextCursor.get(year) || null;
+  const data = await postGraphQL(GQL_CONNECTION_QUERY, { year, first: FETCH_SIZE, after }, signal);
+  const conn = data.animeConnection || {};
+  const pageInfo = conn.pageInfo || {};
+  if (pageInfo.hasNextPage && pageInfo.endCursor) {
+    yearNextCursor.set(year, pageInfo.endCursor);
+  } else {
+    yearNextCursor.delete(year);
   }
 
-  const unvisited = [];
-  for (let p = 1; p <= knownLast; p++) {
-    if (!visitedYearPages.has(`${year}:${p}`)) unvisited.push(p);
-  }
-  const page = unvisited.length
-    ? unvisited[Math.floor(Math.random() * unvisited.length)]
-    : (1 + Math.floor(Math.random() * knownLast));
-  visitedYearPages.add(`${year}:${page}`);
-
-  const { list } = await fetchYearGraphQL(year, page, signal);
   const bucket = [];
-  for (const a of list) {
+  for (const a of (conn.nodes || [])) {
     if (!a) continue;
     if (a.id != null) state.nameMap.set(a.id, pickAnimeJa(a) || getAnimeRomaji(a));
     bucket.push(...extractThemes(a, state.cfg));

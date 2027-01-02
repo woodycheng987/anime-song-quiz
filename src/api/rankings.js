@@ -17,26 +17,28 @@ import {
 
 const GQL_BY_MAL_QUERY = `
 query ($ids: [Int!]) {
-  findAnimeByExternalSite(site: MAL, id: $ids) {
+  filterAnimeByExternalSite(site: MAL, id: $ids) {
     id
     year
     title { romaji native english }
     synonyms { text language }
-    images { nodes { facet link } }
-    resources { nodes { site externalId } }
-    animethemes {
+    imagesV2 { facet link }
+    resourcesV2 { site externalId }
+    themes {
       id
       type
       sequence
       song {
         title { romaji native }
-        performances {
+        staff {
           alias
           as
+          role
+          relevance
           artist { name { main native } }
         }
       }
-      animethemeentries {
+      entries {
         nsfw
         spoiler
         videos {
@@ -72,7 +74,9 @@ function getTargetLimitForPool(pool) {
 }
 
 function resolveMalIdFromAnime(anime) {
-  const nodes = (anime && anime.resources && anime.resources.nodes) || [];
+  const nodes = (anime && Array.isArray(anime.resourcesV2) && anime.resourcesV2)
+    || (anime && anime.resources && anime.resources.nodes)
+    || [];
   const malNode = nodes.find(r => r && r.site === "MAL" && r.externalId != null);
   return malNode ? Number(malNode.externalId) : null;
 }
@@ -107,25 +111,27 @@ async function fetchWorkerRankings({ source, pool, from, to, limit = 160 }, sign
 async function searchUnmappedByTitle(entries, signal) {
   const slice = (entries || []).filter(e => e && e.titleJa).slice(0, 10);
   if (!slice.length) return [];
-  const fields = slice.map((e, i) => `q${i}: animePagination(search: ${JSON.stringify(e.titleJa)}, first: 2) {
-    data {
-      id
-      year
-      title { romaji native english }
-      synonyms { text language }
-      images { nodes { facet link } }
-      animethemes {
+  const fields = slice.map((e, i) => `q${i}: search(search: ${JSON.stringify(e.titleJa)}, first: 2, page: 1) {
+    anime {
+      data {
         id
-        type
-        sequence
-        song {
-          title { romaji native }
-          performances { alias as artist { name { main native } } }
-        }
-        animethemeentries {
-          nsfw
-          spoiler
-          videos { nodes { link nc lyrics subbed resolution audio { link } } }
+        year
+        title { romaji native english }
+        synonyms { text language }
+        imagesV2 { facet link }
+        themes {
+          id
+          type
+          sequence
+          song {
+            title { romaji native }
+            staff { alias as role relevance artist { name { main native } } }
+          }
+          entries {
+            nsfw
+            spoiler
+            videos { nodes { link nc lyrics subbed resolution audio { link } } }
+          }
         }
       }
     }
@@ -133,7 +139,7 @@ async function searchUnmappedByTitle(entries, signal) {
   const data = await postGraphQL(`query {\n${fields}\n}`, {}, signal).catch(() => ({}));
   const out = [];
   for (let i = 0; i < slice.length; i++) {
-    const hits = (data[`q${i}`] && data[`q${i}`].data) || [];
+    const hits = (data[`q${i}`] && data[`q${i}`].anime && data[`q${i}`].anime.data) || [];
     if (!hits.length) continue;
     const exact = hits.find(a => a && a.title && a.title.native === slice[i].titleJa) || hits[0];
     if (exact) out.push({ anime: exact, fallbackJa: slice[i].titleJa });
@@ -210,7 +216,7 @@ export async function fillPoolPopularAnime(state, pinnedIds, signal, allowRecent
     entry.cursor += batch.length;
     if (batch.length) {
       const data = await postGraphQL(GQL_BY_MAL_QUERY, { ids: batch }, signal);
-      const animes = data.findAnimeByExternalSite || [];
+      const animes = data.filterAnimeByExternalSite || data.findAnimeByExternalSite || [];
       for (const a of animes) {
         if (!a) continue;
         const malId = resolveMalIdFromAnime(a);
