@@ -40,6 +40,7 @@ jobs:
           mkdir -p _site
           cp index.html config.js _headers _site/
           cp -r styles src assets _site/
+          node scripts/stamp-site.mjs _site "${GITHUB_SHA:-$(date +%s)}"
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
